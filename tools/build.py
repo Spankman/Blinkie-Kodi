@@ -39,15 +39,16 @@ def main():
         if not default.exists():
             raise RuntimeError("Upstream default palette missing")
         if default.exists():
-            for theme, accent in {"Monty": "FFD4AF37", "Helios Gate": "FFEEAD55", "Blinkie": "FF24C9BD"}.items():
+            for theme, (accent, background, secondary) in {"Monty": ("FFD4AF37", "FF101014", "332E2410"), "Helios Gate": ("FFEEAD55", "FF080F24", "33416DAD"), "Blinkie": ("FF24C9BD", "FF151519", "3324C9BD")}.items():
                 palette = ET.parse(default)
                 changed = 0
                 for color in palette.getroot().findall("color"):
                     name = color.get("name", "").lower()
-                    if name in {"blue", "selected", "highlight", "focus", "accent"}:
-                        color.text = accent
+                    values = {"blue": accent, "selected": accent, "button_focus": accent, "button_alt_focus": "80" + accent[2:], "primary_background": background, "secondary_background": secondary}
+                    if name in values:
+                        color.text = values[name]
                         changed += 1
-                if not changed:
+                if changed != 6:
                     raise RuntimeError(f"{theme}: no matching upstream accent entries; inspect palette")
                 print(f"{theme}: {changed} palette entries changed")
                 palette.write(colors / (theme + ".xml"), encoding="utf-8", xml_declaration=True)
