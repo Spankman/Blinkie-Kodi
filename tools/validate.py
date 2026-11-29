@@ -108,7 +108,9 @@ def validate_skin(archive, addon_id, release, publish):
                 require(any(value.text == path and f"Control.HasFocus({HOME_BASE + index})" in value.get("condition", "")
                             for value in home_art.findall("value")), f"Missing focus condition for {path}")
     if publish:
-        required_art = set(CATEGORY_ART.values()) | {"blinkie.jpg", "blinkie-logo.png"}
+        required_art = {path for (_, category), path in CATEGORY_ART.items()
+                        if not category.startswith("shortcut-")}
+        required_art.update(("blinkie.jpg", "blinkie-logo.png"))
         missing_art = sorted(name for name in required_art if f"{addon_id}/media/blinkie/{name}" not in entries)
         require(not missing_art, "Approved artwork required for publication: " + ", ".join(missing_art))
 

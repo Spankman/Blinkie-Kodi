@@ -16,9 +16,9 @@ Home renders the individual marks in the artwork area and reserves a separate bo
 ## v0.3.0 category artwork
 
 Place owner-approved JPEGs at `categories/{monty,helios,blinkie}/<category>.jpg`.
-The ten filenames for each theme are `movies.jpg`, `tv-shows.jpg`, `sports.jpg`,
-`live-tv.jpg`, `music.jpg`, `add-ons.jpg`, `favourites.jpg`, `settings.jpg`,
-`shortcut-1.jpg` and `shortcut-2.jpg`. These images fill the screen while
+The eight required category filenames for each theme are `movies.jpg`, `tv-shows.jpg`, `sports.jpg`,
+`live-tv.jpg`, `music.jpg`, `add-ons.jpg`, `favourites.jpg` and `settings.jpg`.
+Optional shortcut artwork uses `shortcut-1.jpg` and `shortcut-2.jpg`. These images fill the screen while
 preserving aspect ratio, so compose important subjects within the central region.
 Kodi chooses category art on focus. The development package falls back to the
 approved theme wallpaper where category artwork is pending.
