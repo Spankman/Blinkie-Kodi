@@ -10,6 +10,7 @@ on:
     branches: [main]
     paths:
       - 'tools/**'
+      - 'artwork/**'
       - '.github/workflows/build.yml'
 permissions:
   contents: read
@@ -44,6 +45,12 @@ jobs:
           name: blinkie-omega-prototype
           path: docs/
           include-hidden-files: true
+      - name: Require complete artwork before publication
+        if: github.event_name == 'workflow_dispatch' && inputs.publish
+        run: |
+          for asset in monty.jpg helios.jpg blinkie.jpg monty.png helios.png blinkie.png; do
+            test -s "artwork/$asset" || { echo "Missing artwork/$asset"; exit 1; }
+          done
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name == 'workflow_dispatch' && inputs.publish
         with:
