@@ -26,13 +26,24 @@ def main():
     original = ET.parse(source / "addon.xml").getroot()
     if original.get("id") != "skin.estuary":
         raise ValueError("Expected original Estuary source")
+    gui = original.find("./requires/import[@addon='xbmc.gui']")
+    if gui is None or gui.get("version") != "5.17.0":
+        raise RuntimeError("Unexpected Kodi Omega skin API")
     with tempfile.TemporaryDirectory() as tmp:
         skin = Path(tmp) / "skin.blinkie"
         shutil.copytree(source, skin, ignore=shutil.ignore_patterns(".git"))
         original.set("id", "skin.blinkie")
         original.set("name", "Blinkie Media Centre")
         original.set("version", VERSION)
-        # Preserve original provider and attribution.
+        original.set("provider-name", "Blinkie Kodi; based on Estuary by phil65 and Ichabod Fletchman")
+        metadata = original.find("./extension[@point='xbmc.addon.metadata']")
+        for child in list(metadata):
+            if child.tag in {"summary", "description", "disclaimer", "source"}:
+                metadata.remove(child)
+        ET.SubElement(metadata, "source").text = "https://github.com/Spankman/Blinkie-Kodi"
+        ET.SubElement(metadata, "summary", lang="en_GB").text = "Experimental Blinkie Media Centre skin"
+        ET.SubElement(metadata, "description", lang="en_GB").text = "Modified Estuary for Kodi Omega. Upstream authors and licenses retained. Prototype only."
+        # Preserve upstream license and artwork attribution.
         ET.ElementTree(original).write(skin / "addon.xml", encoding="utf-8", xml_declaration=True)
         colors = skin / "colors"
         default = colors / "defaults.xml"
