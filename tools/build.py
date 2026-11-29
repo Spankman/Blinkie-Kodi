@@ -96,6 +96,17 @@ def main():
             for tag, value in {"left":"0", "top":"0", "width":"1920", "height":"1080", "aspectratio":"scale", "texture":"blinkie/" + filename, "visible":f"!Player.HasMedia + String.IsEmpty(Skin.String(BlinkieWallpaper)) + String.IsEqual(Skin.String(BlinkieArtwork),{theme})"}.items():
                 ET.SubElement(image, tag).text = value
             controls.insert(background + 2, image)
+        # Theme-specific logos remain above the wallpaper and never take focus.
+        for theme, filename in (("Monty", "monty.png"), ("Helios Gate", "helios.png"), ("Blinkie", "blinkie.png")):
+            asset = artwork_dir / filename
+            if not asset.is_file():
+                continue
+            target = skin / "media" / "blinkie" / filename
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(asset, target)
+            logo = ET.SubElement(controls, "control", type="image")
+            for tag, value in {"left":"1450", "top":"40", "width":"400", "height":"160", "aspectratio":"keep", "texture":"blinkie/" + filename, "visible":f"!Player.HasMedia + String.IsEqual(Skin.String(BlinkieArtwork),{theme})"}.items():
+                ET.SubElement(logo, tag).text = value
         tree.write(home, encoding="utf-8", xml_declaration=True)
         settings = skin / "xml" / "SkinSettings.xml"
         settings_tree = ET.parse(settings)
