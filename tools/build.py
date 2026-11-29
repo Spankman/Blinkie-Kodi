@@ -83,6 +83,19 @@ def main():
         if background is None:
             raise RuntimeError("Home background anchor missing")
         controls.insert(background + 2, wallpaper)
+        # Bundled artwork is optional until approved assets are available.
+        artwork_dir = ROOT / "artwork"
+        for theme, filename in (("Monty", "monty.jpg"), ("Helios Gate", "helios.jpg"), ("Blinkie", "blinkie.jpg")):
+            asset = artwork_dir / filename
+            if not asset.is_file():
+                continue
+            target = skin / "media" / "blinkie" / filename
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(asset, target)
+            image = ET.Element("control", type="image")
+            for tag, value in {"left":"0", "top":"0", "width":"1920", "height":"1080", "aspectratio":"scale", "texture":"blinkie/" + filename, "visible":f"!Player.HasMedia + String.IsEmpty(Skin.String(BlinkieWallpaper)) + Skin.HasTheme({theme})"}.items():
+                ET.SubElement(image, tag).text = value
+            controls.insert(background + 2, image)
         tree.write(home, encoding="utf-8", xml_declaration=True)
         settings = skin / "xml" / "SkinSettings.xml"
         settings_tree = ET.parse(settings)
