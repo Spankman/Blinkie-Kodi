@@ -1,0 +1,61 @@
+"""Build an experimental Blinkie skin from a locally supplied Kodi 21.2 Estuary tree.
+Usage: python tools/build.py /path/to/skin.estuary
+No network access or third-party addon installation.
+"""
+import hashlib
+import shutil
+import sys
+import tempfile
+import zipfile
+from pathlib import Path
+import xml.etree.ElementTree as ET
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "docs"
+VERSION = "0.1.0"
+
+def package(folder, dest):
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED) as z:
+        for p in sorted(folder.rglob("*")):
+            if p.is_file():
+                z.write(p, p.relative_to(folder.parent))
+
+def main():
+    source = Path(sys.argv[1]).resolve()
+    original = ET.parse(source / "addon.xml").getroot()
+    if original.get("id") != "skin.estuary":
+        raise ValueError("Expected original Estuary source")
+    with tempfile.TemporaryDirectory() as tmp:
+        skin = Path(tmp) / "skin.blinkie"
+        shutil.copytree(source, skin, ignore=shutil.ignore_patterns(".git"))
+        original.set("id", "skin.blinkie")
+        original.set("name", "Blinkie Media Centre")
+        original.set("version", VERSION)
+        # Preserve original provider and attribution.
+        ET.ElementTree(original).write(skin / "addon.xml", encoding="utf-8", xml_declaration=True)
+        package(skin, OUT / "skin.blinkie" / f"skin.blinkie-{VERSION}.zip")
+        repo = Path(tmp) / "repository.blinkie"
+        repo.mkdir()
+        base = "https://spankman.github.io/Blinkie-Kodi/"
+        addon = ET.Element("addon", id="repository.blinkie", name="Blinkie Repository", version=VERSION, **{"provider-name":"Blinkie Kodi"})
+        ext = ET.SubElement(addon, "extension", point="xbmc.addon.repository")
+        directory = ET.SubElement(ext, "dir")
+        ET.SubElement(directory, "info", compressed="false").text = base + "addons.xml"
+        ET.SubElement(directory, "checksum").text = base + "addons.xml.md5"
+        ET.SubElement(directory, "datadir", zip="true").text = base
+        meta = ET.SubElement(addon, "extension", point="xbmc.addon.metadata")
+        ET.SubElement(meta, "summary", lang="en_GB").text = "Blinkie skin repository"
+        ET.SubElement(meta, "platform").text = "all"
+        ET.ElementTree(addon).write(repo / "addon.xml", encoding="utf-8", xml_declaration=True)
+        package(repo, OUT / "repository.blinkie" / f"repository.blinkie-{VERSION}.zip")
+        shutil.copyfile(OUT / "repository.blinkie" / f"repository.blinkie-{VERSION}.zip", OUT / f"repository.blinkie-{VERSION}.zip")
+        index = ET.Element("addons")
+        index.extend([original, addon])
+        ET.ElementTree(index).write(OUT / "addons.xml", encoding="utf-8", xml_declaration=True)
+        (OUT / "addons.xml.md5").write_text(hashlib.md5((OUT / "addons.xml").read_bytes()).hexdigest())
+        (OUT / "index.html").write_text(f'<html><body><a href="repository.blinkie-{VERSION}.zip">Blinkie repository {VERSION}</a></body></html>')
+        (OUT / ".nojekyll").touch()
+
+if __name__ == "__main__":
+    main()
