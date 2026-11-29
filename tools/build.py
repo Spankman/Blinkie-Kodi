@@ -114,13 +114,17 @@ def main():
         if group is None:
             raise RuntimeError("Background settings group missing")
         for cid, label, action in (("19601", "Choose custom home wallpaper", "Skin.SetImage(BlinkieWallpaper)"), ("19602", "Reset custom home wallpaper", "Skin.Reset(BlinkieWallpaper)"), ("19603", "Monty artwork", "Skin.SetString(BlinkieArtwork,Monty)"), ("19604", "Helios Gate artwork", "Skin.SetString(BlinkieArtwork,Helios Gate)"), ("19605", "Blinkie artwork", "Skin.SetString(BlinkieArtwork,Blinkie)"), ("19606", "Disable bundled artwork", "Skin.Reset(BlinkieArtwork)")):
-            if cid in {"19603", "19604", "19605"} and not (artwork_dir / {"19603":"monty.jpg", "19604":"helios.jpg", "19605":"blinkie.jpg"}[cid]).is_file():
-                continue
+            if cid in {"19603", "19604", "19605"}:
+                stem = {"19603":"monty", "19604":"helios", "19605":"blinkie"}[cid]
+                if not all((artwork_dir / (stem + suffix)).is_file() for suffix in (".jpg", ".png")):
+                    continue
             if settings_tree.getroot().find(f".//control[@id='{cid}']") is not None:
                 raise RuntimeError("Settings control ID collision")
             button = ET.SubElement(group, "control", type="button", id=cid)
             for tag, value in {"label":label, "include":"DefaultSettingButton", "onclick":action}.items():
                 ET.SubElement(button, tag).text = value
+            if cid in {"19603", "19604", "19605"}:
+                ET.SubElement(button, "onclick").text = "Skin.Reset(BlinkieWallpaper)"
         settings_tree.write(settings, encoding="utf-8", xml_declaration=True)
         ET.parse(home)
         ET.parse(settings)
