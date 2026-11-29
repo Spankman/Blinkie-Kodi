@@ -2,13 +2,17 @@
 
 import argparse
 import hashlib
+from io import BytesIO
 import re
 from pathlib import Path, PurePosixPath
 import xml.etree.ElementTree as ET
 import zipfile
 
+from PIL import Image
+
 from build import OUT, REPOSITORY_INDEX, REPOSITORY_URL, REPOSITORY_VERSION
-from skin import SHARED_LOGO, SHORTCUTS, SHORTCUT_DIALOG, THEME_DIALOG, THEME_SETTING, THEMES
+from skin import (CATEGORY_ART, DESTINATIONS, HOME_BASE, HOME_ENTRIES, SHARED_LOGO,
+                  SHORTCUT_DIALOG, THEME_DIALOG, THEME_SETTING, THEMES)
 
 
 def require(condition, message):
@@ -28,7 +32,7 @@ def controls(window):
     return buttons
 
 
-def validate_skin(archive, addon_id, release):
+def validate_skin(archive, addon_id, release, publish):
     def read_xml(name):
         return ET.fromstring(archive.read(f"{addon_id}/xml/{name}.xml"))
 
@@ -45,13 +49,31 @@ def validate_skin(archive, addon_id, release):
         require([action.text for action in button.findall("onclick")] == [
             f"Skin.SetString({THEME_SETTING},{theme})", f"Dialog.Close({THEME_DIALOG})"
         ], f"Incorrect selection handler for {theme}")
-    edit_actions = {button.findtext("onclick") for button in shortcuts.values()}
-    for setting in SHORTCUTS.values():
-        require(f"Skin.SetAddon({setting},xbmc.addon.video)" in edit_actions,
-                f"Missing selector for {setting}")
-        require(f"Skin.Reset({setting})" in edit_actions, f"Missing reset for {setting}")
-        require(f"RunAddon($INFO[Skin.String({setting})])" in actions,
-                f"Missing Home launch for {setting}")
+    options = list(shortcuts.values())
+    for index, (title, (setting, native, addon_type)) in enumerate(DESTINATIONS.items(), 1162):
+        entry = options[index - 1162]
+        require(entry.findtext("label") == title and entry.findtext("onclick") == f"ActivateWindow({index})",
+                f"Missing editor entry for {title}")
+        edit_buttons = controls(read_xml(f"Custom_{index}_Blinkie"))
+        edit_actions = {button.findtext("onclick") for button in edit_buttons.values()}
+        require({f"Skin.SetAddon({setting},{addon_type})", f"Skin.Reset({setting})",
+                 f"Skin.SetString({setting},favourites)"} <= edit_actions, f"Missing destination modes for {title}")
+        require(f"RunAddon($INFO[Skin.String({setting})])" in actions, f"Missing Home launch for {title}")
+        if not native:
+            require({f"Skin.SetString({setting}Name)", f"Skin.Reset({setting}Name)"} <= edit_actions,
+                    f"Missing independent label controls for {title}")
+    shared_image = next((node for node in home.findall("./controls/control[@type='image']")
+                         if node.findtext("texture") == f"blinkie/{SHARED_LOGO}"), None)
+    if release and shared_image is not None:
+        require(shared_image.find("visible") is None and shared_image.findtext("aspectratio") == "keep",
+                "Monty Vision must be visible across themes without stretching")
+    home_background = home.find("./controls/control/control/texture")
+    require(home_background is not None and home_background.text == "$VAR[BlinkieHomeArtwork]",
+            "Missing full-screen Home background")
+    for index, (_, _, icon, _) in enumerate(HOME_ENTRIES):
+        button = buttons[str(HOME_BASE + index)]
+        for texture in (f"icons/{icon}.png", button.findtext("texturefocus"), button.findtext("texturenofocus")):
+            require(f"{addon_id}/media/{texture}" in archive.namelist(), f"Missing Home texture {texture}")
     variables = read_xml("Includes")
     for name in ("BlinkieWallpaper", "BlinkieAccent", "BlinkieBackground"):
         values = variables.findall(f"./variable[@name='{name}']/value")
@@ -61,6 +83,34 @@ def validate_skin(archive, addon_id, release):
         if name == "BlinkieWallpaper":
             for value in values:
                 require(f"{addon_id}/media/{value.text}" in archive.namelist(), f"Missing {value.text}")
+
+    entries = set(archive.namelist())
+    for name in sorted(entries):
+        if name.startswith(f"{addon_id}/media/blinkie/") and name.endswith((".jpg", ".png")):
+            with Image.open(BytesIO(archive.read(name))) as image:
+                expected = "JPEG" if name.endswith(".jpg") else "PNG"
+                require(image.format == expected, f"Unexpected image format for {name}")
+                image.verify()
+            with Image.open(BytesIO(archive.read(name))) as image:
+                image.load()
+    home_art = variables.find("./variable[@name='BlinkieHomeArtwork']")
+    native_art = variables.find("./variable[@name='BlinkieNativeArtwork']")
+    require(home_art is not None and native_art is not None, "Missing category artwork variables")
+    for artwork in (home_art, native_art):
+        for value in artwork.findall("value[@condition]"):
+            require(f"{addon_id}/media/{value.text}" in entries, f"Missing category artwork {value.text}")
+    for index, (_, category, _, _) in enumerate(HOME_ENTRIES):
+        if not category:
+            continue
+        for theme in THEMES:
+            path = f"blinkie/{CATEGORY_ART[theme, category]}"
+            if f"{addon_id}/media/{path}" in entries:
+                require(any(value.text == path and f"Control.HasFocus({HOME_BASE + index})" in value.get("condition", "")
+                            for value in home_art.findall("value")), f"Missing focus condition for {path}")
+    if publish:
+        required_art = set(CATEGORY_ART.values()) | {"blinkie.jpg", "blinkie-logo.png"}
+        missing_art = sorted(name for name in required_art if f"{addon_id}/media/blinkie/{name}" not in entries)
+        require(not missing_art, "Approved artwork required for publication: " + ", ".join(missing_art))
 
     # The supplied Blinkie banner includes its individual mark in the upper right.
     # An approved clean wallpaper, if used, must have the separate Blinkie mark.
@@ -80,7 +130,7 @@ def validate_skin(archive, addon_id, release):
         print(f"Preview only. Release branding pending: {', '.join(missing_logos)}")
 
 
-def main(output, release=False):
+def main(output, release=False, publish=False):
     index = output / "addons.xml"
     require(hashlib.md5(index.read_bytes()).hexdigest() ==
             (output / "addons.xml.md5").read_text().strip(), "Repository checksum mismatch")
@@ -107,7 +157,7 @@ def main(output, release=False):
                 gui = manifest.find("./requires/import[@addon='xbmc.gui']")
                 require(gui is not None and gui.get("version") == "5.17.0", "Wrong Omega GUI API")
                 require(f"{addon_id}/LICENSE.txt" in archive.namelist(), "Estuary licence missing")
-                validate_skin(archive, addon_id, release)
+                validate_skin(archive, addon_id, release or publish, publish)
             else:
                 require(version == REPOSITORY_VERSION, "Incorrect repository installer version")
                 dependency = manifest.find("./requires/import[@addon='xbmc.addon']")
@@ -138,12 +188,13 @@ def main(output, release=False):
                                      listing, re.IGNORECASE)
                 require(any(href == label == filename for href, label, _ in entries),
                         "Root listing needs a Kodi-readable filename link to the installer")
-    print("Validated both ZIPs, repository index and checksum, Home navigation, themes and shortcut wiring.")
+    print("Validated ZIPs, repository indexes and checksums, Home, theme assets, and destination settings.")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", type=Path, default=OUT)
     parser.add_argument("--release", action="store_true")
+    parser.add_argument("--publish", action="store_true")
     args = parser.parse_args()
-    main(args.output, args.release)
+    main(args.output, args.release, args.publish)

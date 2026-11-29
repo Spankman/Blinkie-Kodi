@@ -7,9 +7,9 @@ on:
         type: boolean
         default: false
   pull_request:
-    branches: [main]
-  push:
     branches: [main, cody/omega-delivery]
+  push:
+    branches: [main, cody/v0.3.0]
     paths:
       - 'tools/**'
       - 'artwork/**'
@@ -21,6 +21,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Obtain upstream Kodi 21.2
         run: |
           git clone --depth 1 --filter=blob:none --sparse --branch 21.2-Omega https://github.com/xbmc/xbmc.git upstream
@@ -28,19 +30,29 @@ jobs:
           git -C upstream rev-parse HEAD
       - name: Package Blinkie Kodi
         run: python tools/build.py upstream/addons/skin.estuary
+      - name: Install image validator
+        run: python -m pip install Pillow
       - name: Validate packages and release artwork
         run: python tools/validate.py --release
+      - name: Require approved v0.3.0 artwork and retain the rollback ZIP
+        if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
+        run: |
+          python tools/validate.py --publish
+          git worktree add --detach rollback ee9022c
+          python rollback/tools/build.py upstream/addons/skin.estuary
+          python rollback/tools/validate.py --release
+          cp rollback/docs/skin.blinkie/skin.blinkie-0.2.0.zip docs/skin.blinkie/
       - uses: actions/upload-artifact@v4
         with:
           name: blinkie-omega-prototype
           path: docs/
           include-hidden-files: true
       - uses: actions/upload-pages-artifact@v3
-        if: (github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'push' && github.ref == 'refs/heads/cody/omega-delivery')
+        if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
         with:
           path: docs
   deploy:
-    if: (github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'push' && github.ref == 'refs/heads/cody/omega-delivery')
+    if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     permissions:

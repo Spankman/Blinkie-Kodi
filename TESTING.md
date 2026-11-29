@@ -14,3 +14,12 @@ Record Kodi version, device, theme and outcome in the [Final Delivery Register](
 8. After Pages deployment, install using the public file-manager source. Verify the repository index, skin installation, and an upgrade from the preceding installed version.
 
 The automated package checks and physical device acceptance are recorded independently. See [README.md](README.md) for installation and rollback.
+
+## v0.3.0 update acceptance
+
+- Begin with repository 0.2.1 and skin 0.2.0. Record the theme and configure both shortcuts, including The Crew and Daddy Live if installed. Verify that the existing catalogue offers 0.3.0 after release. Install through Kodi's update screen without reinstalling the repository, then confirm settings and library contents.
+- Navigate all sixteen Home tiles with the remote. Verify labels at TV distance, focus outlines, icon placement, artwork legibility and overscan. Move between categories without pressing OK and confirm approved artwork changes where supplied.
+- Rename one shortcut and leave the other automatic. Reassign both, restart Kodi, switch themes and confirm that the manual name survives reassignment and the automatic name follows the destination.
+- For Movies, TV Shows, Sports, Live TV and Music, test launch of an installed compatible add-on, Kodi Favourites and the native default. Confirm Back returns correctly and that setting a native route remains reversible.
+- In native library, PVR, music, favourites and add-on browsing, verify the themed backdrop and preserve posters and thumbnails. Toggle Kodi browsing fanart back on and verify the original backdrop returns. Test playback and any add-on-specific screens independently.
+- Confirm rollback ZIP availability, retest on the Android box and Android TV and record results in Issue #1. Development CI validates package structure. It cannot verify physical navigation, colours, persistence, proprietary add-on screens or Kodi's automatic updater in use.

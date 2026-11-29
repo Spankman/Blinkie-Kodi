@@ -24,3 +24,28 @@ Choose **Home → Settings → Interface → Skin → Estuary** and confirm. To 
 ## Build
 
 Use the upstream [Kodi 21.2 Omega](https://github.com/xbmc/xbmc/tree/21.2-Omega/addons/skin.estuary) Estuary tree. Run `python tools/build.py /path/to/skin.estuary` and `python tools/validate.py`. The release check is `python tools/validate.py --release`. The workflow packages the preview on pull requests. Pages deployment is manually dispatched after release acceptance.
+
+## v0.3.0 development candidate
+
+Install Pillow with `python -m pip install Pillow` before running the package validator.
+
+**Home → Edit Shortcuts** configures Movies, TV Shows, Sports, Live TV, Music and
+the two shortcuts. Main destinations can open an installed add-on, Kodi
+Favourites or their Kodi default. The shortcut name follows the assigned add-on
+unless you choose **Rename shortcut**. Renaming and reassignment are independent.
+
+The themed artwork applies in skin-controlled Kodi browsing windows. If you
+prefer Kodi and add-on fanart in those windows, use **Toggle Kodi browsing
+fanart**. Posters, thumbnails, playback and screens drawn independently by
+add-ons or external players retain their own content and styling.
+
+The update keeps the `skin.blinkie` and `repository.blinkie` identifiers and
+the existing 0.2.1 catalogue URL, so an installed repository can discover the
+new skin version. The future publication retains the 0.2.0 ZIP at
+`skin.blinkie/skin.blinkie-0.2.0.zip`. For rollback, back up Kodi userdata,
+switch to Estuary and disable automatic updates for Blinkie before installing
+the previous ZIP. If Kodi declines the older version, keep Estuary active
+while restoring the backup or manually reinstalling the old version.
+
+Deployment requires a manual release from main after artwork and device
+acceptance. The development PR does not update the public catalogue.
