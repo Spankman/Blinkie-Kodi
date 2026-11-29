@@ -1,6 +1,11 @@
 name: Build Omega prototype
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'tools/**'
+      - '.github/workflows/build.yml'
 permissions:
   contents: read
 jobs:
