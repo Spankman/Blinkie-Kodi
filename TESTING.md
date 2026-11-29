@@ -14,3 +14,7 @@ Prototype is an Estuary derivative with palette and label changes, not the appro
 - Check upper-right logo placement against home widgets, clock and notifications on both Android targets.
 - Confirm D-pad navigation, Back, playback and existing add-ons remain functional.
 - Do not mark unified switching or Android compatibility as passed without device evidence.
+
+## Existing add-on preservation
+
+Before installing Blinkie, record installed add-ons and favourites. Switch from Estuary to Blinkie and verify native Add-ons and Favourites menus remain accessible. Launch a user-selected installed add-on, return Home, restart Kodi, and confirm its settings persist. Switch back to Estuary and confirm no add-ons were removed or modified. Test without installing external repositories or changing dependency versions.
