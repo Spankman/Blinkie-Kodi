@@ -36,6 +36,8 @@ def main():
         ET.ElementTree(original).write(skin / "addon.xml", encoding="utf-8", xml_declaration=True)
         colors = skin / "colors"
         default = colors / "defaults.xml"
+        if not default.exists():
+            raise RuntimeError("Upstream default palette missing")
         if default.exists():
             for theme, accent in {"Monty": "FFD4AF37", "Helios Gate": "FFEEAD55", "Blinkie": "FF24C9BD"}.items():
                 palette = ET.parse(default)
@@ -45,6 +47,8 @@ def main():
                     if name in {"blue", "selected", "highlight", "focus", "accent"}:
                         color.text = accent
                         changed += 1
+                if not changed:
+                    raise RuntimeError(f"{theme}: no matching upstream accent entries; inspect palette")
                 print(f"{theme}: {changed} palette entries changed")
                 palette.write(colors / (theme + ".xml"), encoding="utf-8", xml_declaration=True)
         package(skin, OUT / "skin.blinkie" / f"skin.blinkie-{VERSION}.zip")
