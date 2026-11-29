@@ -13,3 +13,6 @@ Build a standalone Estuary-derived skin with a unique ID `skin.blinkie` and repo
 Preserve existing add-ons and settings; configurable shortcuts to installed add-ons; no bundled third-party streaming plugins. Remote-friendly menus, library, search, favourites, playback, safe return to Estuary. Test all screens on target Kodi before release. Publish versioned ZIPs, addons.xml and checksum via GitHub Pages with browsable root index. Verify installation and update before claiming readiness.
 
 References: https://kodi.wiki/view/Skin_development_introduction and https://kodi.wiki/view/Add-on_repositories .
+
+## Owner requirement: easy theme switching
+Provide a readily accessible remote-friendly theme chooser with three named choices: Monty, Helios Gate, Blinkie. One selection must apply matching approved wallpaper, logo and palette together, persist after restart, and preserve installed add-ons, favourites and shortcuts. Aim for a few remote clicks from Home. No separate palette selection in the finished experience. Device verification required.
