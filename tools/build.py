@@ -34,6 +34,15 @@ def main():
         original.set("version", VERSION)
         # Preserve original provider and attribution.
         ET.ElementTree(original).write(skin / "addon.xml", encoding="utf-8", xml_declaration=True)
+        colors = skin / "colors"
+        default = colors / "defaults.xml"
+        if default.exists():
+            palette = ET.parse(default)
+            for color in palette.getroot().findall("color"):
+                name = color.get("name", "").lower()
+                if name in {"blue", "selected", "highlight", "focus", "accent"}:
+                    color.text = "FFD4AF37"
+            palette.write(colors / "Monty.xml", encoding="utf-8", xml_declaration=True)
         package(skin, OUT / "skin.blinkie" / f"skin.blinkie-{VERSION}.zip")
         repo = Path(tmp) / "repository.blinkie"
         repo.mkdir()
