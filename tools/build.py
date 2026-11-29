@@ -50,7 +50,7 @@ def main():
         if not default.exists():
             raise RuntimeError("Upstream default palette missing")
         if default.exists():
-            for theme, (accent, background, secondary) in {"Monty": ("FFD4AF37", "FF101014", "332E2410"), "Helios Gate": ("FFEEAD55", "FF080F24", "33416DAD"), "Blinkie": ("FF24C9BD", "FF151519", "3324C9BD")}.items():
+            for theme, (accent, background, secondary) in {"Monty": ("FFD4AF37", "FF101014", "332E2410"), "Helios Gate": ("FFEEAD55", "FF080F24", "33416DAD"), "Blinkie": ("FFE4B66D", "FF201A17", "335E3920")}.items():
                 palette = ET.parse(default)
                 changed = 0
                 for color in palette.getroot().findall("color"):
@@ -75,6 +75,14 @@ def main():
         brand = ET.SubElement(controls, "control", type="label")
         for tag, value in {"left":"30", "top":"1015", "width":"400", "height":"40", "font":"font12", "textcolor":"blue", "label":"BLINKIE MEDIA CENTRE", "visible":"!Player.HasMedia"}.items():
             ET.SubElement(brand, tag).text = value
+        # Optional custom wallpaper selected independently of the colour palette.
+        wallpaper = ET.Element("control", type="image")
+        for tag, value in {"left":"0", "top":"0", "width":"1920", "height":"1080", "aspectratio":"scale", "texture":"$INFO[Skin.String(BlinkieWallpaper)]", "visible":"!Player.HasMedia + !String.IsEmpty(Skin.String(BlinkieWallpaper))"}.items():
+            ET.SubElement(wallpaper, tag).text = value
+        background = next((i for i, node in enumerate(controls) if node.tag == "include" and node.text == "DefaultBackground"), None)
+        if background is None:
+            raise RuntimeError("Home background anchor missing")
+        controls.insert(background + 1, wallpaper)
         tree.write(home, encoding="utf-8", xml_declaration=True)
         ET.parse(home)
         for theme in ("Monty", "Helios Gate", "Blinkie"):
