@@ -16,3 +16,6 @@ References: https://kodi.wiki/view/Skin_development_introduction and https://kod
 
 ## Owner requirement: easy theme switching
 Provide a readily accessible remote-friendly theme chooser with three named choices: Monty, Helios Gate, Blinkie. One selection must apply matching approved wallpaper, logo and palette together, persist after restart, and preserve installed add-ons, favourites and shortcuts. Aim for a few remote clicks from Home. No separate palette selection in the finished experience. Device verification required.
+
+## Shared Monty Vision branding
+Owner requires the approved Monty Vision logo on all three themes, in addition to each individual theme logo. Suggested placement: discreet bottom-right, subject to owner review and TV safe-area testing. Use the existing approved Monty Vision asset, not a substitute. Preserve visibility across theme changes.
