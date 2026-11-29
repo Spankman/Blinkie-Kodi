@@ -1,15 +1,14 @@
 # Theme artwork
 
-Required release assets:
+The approved `blinkie-artwork.zip` supplied the three unchanged JPEGs. Each is 1672 × 941 and under 400 KiB. The Blinkie banner already includes the approved upper-right gold Blinkie Media Centre mark and preserves Blinkie's likeness.
 
-| Theme | Wallpaper | Transparent logo |
-|---|---|---|
-| Monty | monty.jpg | monty-logo.png |
-| Helios Gate | helios.jpg | helios-logo.png |
-| Blinkie | blinkie.jpg | blinkie-logo.png |
+| Asset | Source or status |
+| --- | --- |
+| `monty.jpg` | Owner artwork pack |
+| `helios.jpg` | Owner artwork pack |
+| `blinkie-banner.jpg` | Owner artwork pack with approved Blinkie mark |
+| `monty-logo.png` | Existing Minimalist M Logo with Horse Swoosh artwork, matching the approved rounded-square horse-head M |
+| `helios-logo.png` | Approved Helios Gate portal emblem and wordmark needed |
+| `monty-vision-logo.png` | Approved Monty Vision channel mark needed |
 
-Use clean 16:9 wallpapers without simulated menus. Preserve approved Monty horse-head M branding, Helios Gate solar portal identity and Blinkie Media Centre branding. Blinkie wallpaper must use AI likenesses of the three dogs, not original photographs. Logos must remain separate from wallpaper, readable at television distance and visible in their matching themes. Test remote navigation, contrast, overscan and custom wallpaper overrides. Do not release the finished skin until all six assets are bundled and verified on Kodi Omega.
-
-## Owner-approved Blinkie branding
-
-Use the final approved sunset illustration of Blinkie lying on grass, predominantly white speckled coat, upright dark ears, green collar tag, relaxed open mouth and crossed front paws. Gold BLINKIE MEDIA CENTRE lettering and paw emblem. Supersedes all earlier concepts. Do not substitute generic cattle-dog artwork. Preserve the approved banner as a branding asset; separate wallpaper and logo derivatives require visual review.
+Home renders the individual marks in the artwork area and reserves a separate bottom-right area for Monty Vision. An approved clean `blinkie.jpg` paired with its standalone `blinkie-logo.png` can be supplied in place of the combined banner.

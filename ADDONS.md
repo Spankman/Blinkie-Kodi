@@ -11,3 +11,7 @@ Owner supplied repository.thecrew-0.3.8.zip. Inspected archive: addon.xml, icon,
 ## Catalogue inspection — 29 November 2026
 
 All five manifest indexes were accessible through GitHub. Counts: Crew 18, Gujal 5, Unhinged 31, Animaniac 6, Dobbelina 5 (65 entries, including duplicate IDs). ResolveURL and its adult extension appear in multiple indexes with differing versions. Do not flatten indexes or pin conflicting dependencies blindly. Catalogue visibility does not establish redistribution rights, content authorization, package security or Omega compatibility. Prefer configurable access to independently installed add-ons; no packages mirrored.
+
+## Blinkie skin integration
+
+The build copies the Omega Estuary skin and the owner artwork only. The repository index lists only Blinkie Media Centre and Blinkie Repository. Kodi's video add-on selector supplies Sports and the two Home shortcut assignments. Their selections are saved as skin settings. The skin makes no changes to the package versions or configurations of the selected add-ons. Package-level redistribution, security and Kodi 21.2 compatibility remain unverified for the upstream catalogues, so the build includes none of their packages.

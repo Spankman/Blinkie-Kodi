@@ -1,0 +1,121 @@
+"""Check the generated repository and the Blinkie controls in the skin ZIP."""
+
+import argparse
+import hashlib
+from pathlib import Path, PurePosixPath
+import xml.etree.ElementTree as ET
+import zipfile
+
+from build import OUT
+from skin import SHARED_LOGO, SHORTCUTS, SHORTCUT_DIALOG, THEME_DIALOG, THEME_SETTING, THEMES
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def controls(window):
+    buttons = {
+        node.get("id"): node for node in window.findall("./controls/control[@type='button']")
+    }
+    require(window.findtext("defaultcontrol") in buttons, "Window default focus is missing")
+    for button in buttons.values():
+        for direction in ("onup", "ondown", "onleft", "onright"):
+            target = button.findtext(direction)
+            require(target is None or target in buttons, f"Invalid {direction} target {target}")
+    return buttons
+
+
+def validate_skin(archive, addon_id, release):
+    def read_xml(name):
+        return ET.fromstring(archive.read(f"{addon_id}/xml/{name}.xml"))
+
+    home = read_xml("Home")
+    buttons = controls(home)
+    actions = {action.text for button in buttons.values() for action in button.findall("onclick")}
+    require(f"ActivateWindow({THEME_DIALOG})" in actions, "Home theme selector is unreachable")
+    require(f"ActivateWindow({SHORTCUT_DIALOG})" in actions, "Home shortcut editor is unreachable")
+    theme_buttons = controls(read_xml(f"Custom_{THEME_DIALOG}_Blinkie"))
+    shortcuts = controls(read_xml(f"Custom_{SHORTCUT_DIALOG}_Blinkie"))
+    require([button.findtext("label") for button in theme_buttons.values()] == list(THEMES),
+            "Incorrect theme chooser entries")
+    for theme, button in zip(THEMES, theme_buttons.values()):
+        require([action.text for action in button.findall("onclick")] == [
+            f"Skin.SetString({THEME_SETTING},{theme})", f"Dialog.Close({THEME_DIALOG})"
+        ], f"Incorrect selection handler for {theme}")
+    edit_actions = {button.findtext("onclick") for button in shortcuts.values()}
+    for setting in SHORTCUTS.values():
+        require(f"Skin.SetAddon({setting},xbmc.addon.video)" in edit_actions,
+                f"Missing selector for {setting}")
+        require(f"Skin.Reset({setting})" in edit_actions, f"Missing reset for {setting}")
+        require(f"RunAddon($INFO[Skin.String({setting})])" in actions,
+                f"Missing Home launch for {setting}")
+    variables = read_xml("Includes")
+    for name in ("BlinkieWallpaper", "BlinkieAccent", "BlinkieBackground"):
+        values = variables.findall(f"./variable[@name='{name}']/value")
+        require(len(values) == len(THEMES) + 1, f"{name} needs three values and a fallback")
+        require(all(THEME_SETTING in value.get("condition", "") for value in values[:-1]),
+                f"{name} is not driven by the shared theme setting")
+        if name == "BlinkieWallpaper":
+            for value in values:
+                require(f"{addon_id}/media/{value.text}" in archive.namelist(), f"Missing {value.text}")
+
+    # The supplied Blinkie banner includes its individual mark in the upper right.
+    # An approved clean wallpaper, if used, must have the separate Blinkie mark.
+    required_logos = {THEMES["Monty"][1], THEMES["Helios Gate"][1], SHARED_LOGO}
+    blinkie_wallpaper = variables.findall("./variable[@name='BlinkieWallpaper']/value")[2].text
+    if blinkie_wallpaper == "blinkie/blinkie.jpg":
+        required_logos.add(THEMES["Blinkie"][1])
+    home_textures = {control.findtext("texture") for control in home.findall("./controls/control")}
+    missing_logos = sorted(
+        name for name in required_logos
+        if (f"{addon_id}/media/blinkie/{name}" not in archive.namelist()
+            or f"blinkie/{name}" not in home_textures)
+    )
+    if release:
+        require(not missing_logos, f"Missing release branding: {', '.join(missing_logos)}")
+    elif missing_logos:
+        print(f"Preview only. Release branding pending: {', '.join(missing_logos)}")
+
+
+def main(output, release=False):
+    index = output / "addons.xml"
+    require(hashlib.md5(index.read_bytes()).hexdigest() ==
+            (output / "addons.xml.md5").read_text().strip(), "Repository checksum mismatch")
+    addons = list(ET.parse(index).getroot())
+    require({addon.get("id") for addon in addons} == {"skin.blinkie", "repository.blinkie"},
+            "Unexpected repository catalogue entries")
+    for addon in addons:
+        addon_id, version = addon.get("id"), addon.get("version")
+        filename = f"{addon_id}-{version}.zip"
+        path = output / addon_id / filename
+        with zipfile.ZipFile(path) as archive:
+            require(archive.testzip() is None, f"Corrupt ZIP: {filename}")
+            for member in archive.namelist():
+                parts = PurePosixPath(member).parts
+                require(parts and parts[0] == addon_id and ".." not in parts,
+                        f"Invalid path in {filename}: {member}")
+                if member.endswith(".xml"):
+                    ET.fromstring(archive.read(member))
+            manifest = ET.fromstring(archive.read(f"{addon_id}/addon.xml"))
+            require(ET.tostring(manifest) == ET.tostring(addon), f"Index mismatch for {addon_id}")
+            if addon_id == "skin.blinkie":
+                gui = manifest.find("./requires/import[@addon='xbmc.gui']")
+                require(gui is not None and gui.get("version") == "5.17.0", "Wrong Omega GUI API")
+                require(f"{addon_id}/LICENSE.txt" in archive.namelist(), "Estuary licence missing")
+                validate_skin(archive, addon_id, release)
+            else:
+                require(path.read_bytes() == (output / filename).read_bytes(),
+                        "Root repository installer differs")
+                require(filename in (output / "index.html").read_text(),
+                        "Root Kodi file-manager index is missing the installer")
+    print("Validated both ZIPs, repository index and checksum, Home navigation, themes and shortcut wiring.")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--output", type=Path, default=OUT)
+    parser.add_argument("--release", action="store_true")
+    args = parser.parse_args()
+    main(args.output, args.release)
