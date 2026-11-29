@@ -9,6 +9,7 @@ THEMES = {
     "Helios Gate": ("helios.jpg", "helios-logo.png", "FF83C6FF", "FF080F24", "33416DAD"),
     "Blinkie": ("blinkie-banner.jpg", "blinkie-logo.png", "FFE4B66D", "FF201A17", "335E3920"),
 }
+THEME_LABELS = {"Monty": "Monty Racing", "Helios Gate": "Helios Gate", "Blinkie": "Blinkie Kodi"}
 SHARED_LOGO = "monty-vision-logo.png"
 THEME_SETTING = "BlinkieTheme"
 THEME_DIALOG = "1160"
@@ -46,13 +47,16 @@ HOME_ENTRIES = [
     ("Music Library", None, "sidemenu/music", "ActivateWindow(Music,root,return)"),
     ("Now Playing", None, "sidemenu/disc", "Fullscreen"),
     ("Power", None, "power", "ActivateWindow(shutdownmenu)"),
+    ("Home", "home", "sidemenu/videos", None),
 ]
+REQUIRED_CATEGORIES = ("home", "movies", "tv-shows", "sports", "live-tv", "music", "add-ons", "settings")
 CATEGORY_ART = {
     (theme, category): f"categories/{slug}/{category}.jpg"
     for theme, slug in zip(THEMES, ("monty", "helios", "blinkie"))
     for _, category, _, _ in HOME_ENTRIES if category
 }
 HOME_BASE = 9100
+HOME_TILE = HOME_BASE + len(HOME_ENTRIES) - 1
 NATIVE_ART_SETTING = "BlinkieUseKodiFanart"
 
 
@@ -138,7 +142,7 @@ def cinematic(parent, variable_name, native=False):
 
 def home(xml, assets):
     root = ET.Element("window")
-    element(root, "defaultcontrol").text = str(HOME_BASE)
+    element(root, "defaultcontrol").text = str(HOME_TILE)
     element(root, "backgroundcolor").text = "FF08080C"
     controls = element(root, "controls")
     cinematic(controls, "BlinkieHomeArtwork")
@@ -152,8 +156,11 @@ def home(xml, assets):
     label(controls, "$VAR[BlinkieThemeName]", 75, 165, 600, 56, "font32")
     label(controls, "$INFO[System.Time]", 1450, 934, 185, 56, "font32", align="right")
     cols = 4
-    rows = len(HOME_ENTRIES) // cols
-    for index, (title, _, icon, action) in enumerate(HOME_ENTRIES):
+    rows = (len(HOME_ENTRIES) - 1) // cols
+    title, _, icon, _ = HOME_ENTRIES[-1]
+    button(controls, HOME_TILE, title, [(f"SetFocus({HOME_TILE})", None)],
+           72, 232, 426, 72, {"onup": HOME_BASE + (rows - 1) * cols, "ondown": HOME_BASE}, icon)
+    for index, (title, _, icon, action) in enumerate(HOME_ENTRIES[:-1]):
         row, col = divmod(index, cols)
         text = f"$VAR[BlinkieShortcutLabel{title[-1]}]" if title.startswith("Shortcut ") else title
         actions = destination_actions(*DESTINATIONS[title]) if title in DESTINATIONS else [(action, None)]
@@ -162,8 +169,8 @@ def home(xml, assets):
         navigation = {
             "onleft": HOME_BASE + row * cols + (col - 1) % cols,
             "onright": HOME_BASE + row * cols + (col + 1) % cols,
-            "onup": HOME_BASE + ((row - 1) % rows) * cols + col,
-            "ondown": HOME_BASE + ((row + 1) % rows) * cols + col,
+            "onup": HOME_BASE + (row - 1) * cols + col if row else HOME_TILE,
+            "ondown": HOME_BASE + (row + 1) * cols + col if row + 1 < rows else HOME_TILE,
         }
         button(controls, HOME_BASE + index, text, actions, 72 + col * 450,
                324 + row * 141, 426, 116, navigation, icon)
@@ -235,6 +242,10 @@ def category_variables(includes, assets):
             path = CATEGORY_ART[theme, category]
             if path in assets:
                 element(native_var, "value", {"condition": f"[{condition(theme)}] + [{window}]"}).text = f"blinkie/{path}"
+    for theme in THEMES:
+        path = CATEGORY_ART[theme, "home"]
+        if path in assets:
+            element(home_var, "value", {"condition": condition(theme)}).text = f"blinkie/{path}"
     for node in (home_var, native_var):
         element(node, "value").text = "$VAR[BlinkieWallpaper]"
     for suffix in (1, 2):
@@ -272,7 +283,7 @@ def apply_skin(skin: Path, artwork: Path):
         print("Preview missing approved standalone branding: " + ", ".join(sorted(requested - assets)))
 
     includes = ET.parse(xml / "Includes.xml").getroot()
-    variable(includes, "BlinkieThemeName", list(THEMES))
+    variable(includes, "BlinkieThemeName", list(THEME_LABELS.values()))
     variable(includes, "BlinkieWallpaper", [
         "blinkie/blinkie.jpg" if theme == "Blinkie" and {"blinkie.jpg", "blinkie-logo.png"} <= assets
         else f"blinkie/{values[0]}" for theme, values in THEMES.items()
@@ -316,7 +327,7 @@ def apply_skin(skin: Path, artwork: Path):
     home(xml, assets)
     close_theme = (f"Dialog.Close({THEME_DIALOG})", None)
     dialog(xml, THEME_DIALOG, "Choose a theme", [
-        (theme, [(f"Skin.SetString({THEME_SETTING},{theme})", None), close_theme])
+        (THEME_LABELS[theme], [(f"Skin.SetString({THEME_SETTING},{theme})", None), close_theme])
         for theme in THEMES
     ])
     edit_destinations(xml)

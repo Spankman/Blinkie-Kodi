@@ -11,8 +11,8 @@ import zipfile
 from PIL import Image
 
 from build import OUT, REPOSITORY_INDEX, REPOSITORY_URL, REPOSITORY_VERSION
-from skin import (CATEGORY_ART, DESTINATIONS, HOME_BASE, HOME_ENTRIES, SHARED_LOGO,
-                  SHORTCUT_DIALOG, THEME_DIALOG, THEME_SETTING, THEMES)
+from skin import (CATEGORY_ART, DESTINATIONS, HOME_BASE, HOME_ENTRIES, HOME_TILE, REQUIRED_CATEGORIES, SHARED_LOGO,
+                  SHORTCUT_DIALOG, THEME_DIALOG, THEME_LABELS, THEME_SETTING, THEMES, condition)
 
 
 def require(condition, message):
@@ -38,12 +38,13 @@ def validate_skin(archive, addon_id, release, publish):
 
     home = read_xml("Home")
     buttons = controls(home)
+    require(home.findtext("defaultcontrol") == str(HOME_TILE), "Home tile must have initial focus")
     actions = {action.text for button in buttons.values() for action in button.findall("onclick")}
     require(f"ActivateWindow({THEME_DIALOG})" in actions, "Home theme selector is unreachable")
     require(f"ActivateWindow({SHORTCUT_DIALOG})" in actions, "Home shortcut editor is unreachable")
     theme_buttons = controls(read_xml(f"Custom_{THEME_DIALOG}_Blinkie"))
     shortcuts = controls(read_xml(f"Custom_{SHORTCUT_DIALOG}_Blinkie"))
-    require([button.findtext("label") for button in theme_buttons.values()] == list(THEMES),
+    require([button.findtext("label") for button in theme_buttons.values()] == list(THEME_LABELS.values()),
             "Incorrect theme chooser entries")
     for theme, button in zip(THEMES, theme_buttons.values()):
         require([action.text for action in button.findall("onclick")] == [
@@ -64,8 +65,9 @@ def validate_skin(archive, addon_id, release, publish):
                     f"Missing independent label controls for {title}")
     shared_image = next((node for node in home.findall("./controls/control[@type='image']")
                          if node.findtext("texture") == f"blinkie/{SHARED_LOGO}"), None)
-    if release and shared_image is not None:
-        require(shared_image.find("visible") is None and shared_image.findtext("aspectratio") == "keep",
+    if release:
+        require(shared_image is not None and shared_image.find("visible") is None
+                and shared_image.findtext("aspectratio") == "keep",
                 "Monty Vision must be visible across themes without stretching")
     home_background = home.find("./controls/control/control/texture")
     require(home_background is not None and home_background.text == "$VAR[BlinkieHomeArtwork]",
@@ -105,11 +107,13 @@ def validate_skin(archive, addon_id, release, publish):
         for theme in THEMES:
             path = f"blinkie/{CATEGORY_ART[theme, category]}"
             if f"{addon_id}/media/{path}" in entries:
-                require(any(value.text == path and f"Control.HasFocus({HOME_BASE + index})" in value.get("condition", "")
+                require(any(value.text == path and value.get("condition") ==
+                            f"[{condition(theme)}] + Control.HasFocus({HOME_BASE + index})"
                             for value in home_art.findall("value")), f"Missing focus condition for {path}")
     if publish:
         required_art = {path for (_, category), path in CATEGORY_ART.items()
-                        if not category.startswith("shortcut-")}
+                        if category in REQUIRED_CATEGORIES}
+        require(len(required_art) == 24, "Expected eight categories for each of the three themes")
         required_art.update(("blinkie.jpg", "blinkie-logo.png"))
         missing_art = sorted(name for name in required_art if f"{addon_id}/media/blinkie/{name}" not in entries)
         require(not missing_art, "Approved artwork required for publication: " + ", ".join(missing_art))
