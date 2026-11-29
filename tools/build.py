@@ -93,7 +93,7 @@ def main():
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(asset, target)
             image = ET.Element("control", type="image")
-            for tag, value in {"left":"0", "top":"0", "width":"1920", "height":"1080", "aspectratio":"scale", "texture":"blinkie/" + filename, "visible":f"!Player.HasMedia + String.IsEmpty(Skin.String(BlinkieWallpaper)) + Skin.HasTheme({theme})"}.items():
+            for tag, value in {"left":"0", "top":"0", "width":"1920", "height":"1080", "aspectratio":"scale", "texture":"blinkie/" + filename, "visible":f"!Player.HasMedia + String.IsEmpty(Skin.String(BlinkieWallpaper)) + String.IsEqual(Skin.String(BlinkieArtwork),{theme})"}.items():
                 ET.SubElement(image, tag).text = value
             controls.insert(background + 2, image)
         tree.write(home, encoding="utf-8", xml_declaration=True)
@@ -102,7 +102,9 @@ def main():
         group = settings_tree.getroot().find(".//control[@id='600']")
         if group is None:
             raise RuntimeError("Background settings group missing")
-        for cid, label, action in (("19601", "Choose custom home wallpaper", "Skin.SetImage(BlinkieWallpaper)"), ("19602", "Reset custom home wallpaper", "Skin.Reset(BlinkieWallpaper)")):
+        for cid, label, action in (("19601", "Choose custom home wallpaper", "Skin.SetImage(BlinkieWallpaper)"), ("19602", "Reset custom home wallpaper", "Skin.Reset(BlinkieWallpaper)"), ("19603", "Monty artwork", "Skin.SetString(BlinkieArtwork,Monty)"), ("19604", "Helios Gate artwork", "Skin.SetString(BlinkieArtwork,Helios Gate)"), ("19605", "Blinkie artwork", "Skin.SetString(BlinkieArtwork,Blinkie)"), ("19606", "Disable bundled artwork", "Skin.Reset(BlinkieArtwork)")):
+            if cid in {"19603", "19604", "19605"} and not (artwork_dir / {"19603":"monty.jpg", "19604":"helios.jpg", "19605":"blinkie.jpg"}[cid]).is_file():
+                continue
             if settings_tree.getroot().find(f".//control[@id='{cid}']") is not None:
                 raise RuntimeError("Settings control ID collision")
             button = ET.SubElement(group, "control", type="button", id=cid)
