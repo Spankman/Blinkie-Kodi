@@ -7,3 +7,7 @@ Use installed add-ons via native Kodi navigation and configurable shortcuts. Do 
 ## Uploaded repository inspection
 
 Owner supplied repository.thecrew-0.3.8.zip. Inspected archive: addon.xml, icon, fanart and three screenshots only. Manifest declares GPL v3 and five remote indexes: thecrewwh/zips, Gujal00/smrzips, unhingedthemes/zips, OldManJax/repository.animaniac and dobbelina/repository.dobbelina. Individual packages and their licences are not included. Retain independent installation and review individual packages before redistribution.
+
+## Catalogue inspection — 29 November 2026
+
+All five manifest indexes were accessible through GitHub. Counts: Crew 18, Gujal 5, Unhinged 31, Animaniac 6, Dobbelina 5 (65 entries, including duplicate IDs). ResolveURL and its adult extension appear in multiple indexes with differing versions. Do not flatten indexes or pin conflicting dependencies blindly. Catalogue visibility does not establish redistribution rights, content authorization, package security or Omega compatibility. Prefer configurable access to independently installed add-ons; no packages mirrored.
