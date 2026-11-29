@@ -63,6 +63,9 @@ def main():
                     raise RuntimeError(f"{theme}: no matching upstream accent entries; inspect palette")
                 print(f"{theme}: {changed} palette entries changed")
                 palette.write(colors / (theme + ".xml"), encoding="utf-8", xml_declaration=True)
+        # Validate every skin XML document before packaging.
+        for xml_file in skin.rglob("*.xml"):
+            ET.parse(xml_file)
         # Preserve upstream navigation and add a non-interactive home brand.
         home = skin / "xml" / "Home.xml"
         tree = ET.parse(home)
@@ -73,6 +76,9 @@ def main():
         for tag, value in {"left":"30", "top":"1015", "width":"400", "height":"40", "font":"font12", "textcolor":"blue", "label":"BLINKIE MEDIA CENTRE", "visible":"!Player.HasMedia"}.items():
             ET.SubElement(brand, tag).text = value
         tree.write(home, encoding="utf-8", xml_declaration=True)
+        ET.parse(home)
+        for theme in ("Monty", "Helios Gate", "Blinkie"):
+            assert (colors / (theme + ".xml")).is_file()
         package(skin, OUT / "skin.blinkie" / f"skin.blinkie-{VERSION}.zip")
         repo = Path(tmp) / "repository.blinkie"
         repo.mkdir()
