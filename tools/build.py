@@ -52,6 +52,16 @@ def main():
                     raise RuntimeError(f"{theme}: no matching upstream accent entries; inspect palette")
                 print(f"{theme}: {changed} palette entries changed")
                 palette.write(colors / (theme + ".xml"), encoding="utf-8", xml_declaration=True)
+        # Preserve upstream navigation and add a non-interactive home brand.
+        home = skin / "xml" / "Home.xml"
+        tree = ET.parse(home)
+        controls = tree.getroot().find("controls")
+        if controls is None:
+            raise RuntimeError("Unexpected Home.xml structure")
+        brand = ET.SubElement(controls, "control", type="label")
+        for tag, value in {"left":"30", "top":"1015", "width":"400", "height":"40", "font":"font12", "textcolor":"blue", "label":"BLINKIE MEDIA CENTRE", "visible":"!Player.HasMedia"}.items():
+            ET.SubElement(brand, tag).text = value
+        tree.write(home, encoding="utf-8", xml_declaration=True)
         package(skin, OUT / "skin.blinkie" / f"skin.blinkie-{VERSION}.zip")
         repo = Path(tmp) / "repository.blinkie"
         repo.mkdir()
