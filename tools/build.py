@@ -78,9 +78,10 @@ def main():
         (OUT / "index.html").write_text(
             '<!doctype html>\n<html lang="en"><head><meta charset="utf-8">'
             '<title>Blinkie Kodi Repository</title></head><body>\n'
-            '<h1>Blinkie Kodi Repository</h1>\n<pre>\n'
-            f'<a href="{installer}">{installer}</a> {(OUT / installer).stat().st_size}B\n'
-            '</pre>\n</body></html>\n',
+            '<h1>Blinkie Kodi Repository</h1>\n<table>\n'
+            f'<tr><td><a href="{installer}">{installer}</a></td>'
+            f'<td align="right">{(OUT / installer).stat().st_size} B</td></tr>\n'
+            '</table>\n</body></html>\n',
             encoding="utf-8",
         )
         (OUT / ".nojekyll").touch()
