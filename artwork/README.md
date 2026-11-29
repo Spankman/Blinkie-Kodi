@@ -28,3 +28,17 @@ Scooter and Chilli and the separate approved `blinkie-logo.png`. The existing
 approved banner remains the preview fallback. Existing Monty, Helios Gate and
 shared Monty Vision logos are reused byte-for-byte. The publication workflow
 requires the complete artwork set.
+
+## Complete-build approved sources
+
+The eight original owner files in `approved/` are retained byte-for-byte.
+`SHA256SUMS` records their fingerprints. The compiler packages the exact
+Blinkie photo/cartoon masters and Monty Vision JPEG. It crops the horse-head
+mark from the official ticket and reuses the existing approved Helios Gate
+emblem as a separate overlay. Card illustrations use crops of the approved
+sheets or Blinkie category ZIP, excluding inherited corner branding. The
+Helios sheet has Books and Documentaries instead of Sports and Live TV. The
+compiler uses the approved Helios background and electric-blue field and
+broadcast graphics for those two categories. Kodi draws the exact official
+brand marks separately across all three themes. The previous v0.3.0 artwork
+and development remain available on their original branch.

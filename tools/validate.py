@@ -10,6 +10,7 @@ import zipfile
 
 from PIL import Image
 
+from artwork import CATEGORIES
 from build import OUT, REPOSITORY_INDEX, REPOSITORY_URL, REPOSITORY_VERSION
 from skin import (CATEGORY_ART, DESTINATIONS, HOME_BASE, HOME_ENTRIES, SHARED_LOGO,
                   SHORTCUT_DIALOG, THEME_DIALOG, THEME_SETTING, THEMES)
@@ -25,10 +26,11 @@ def controls(window):
         node.get("id"): node for node in window.findall("./controls/control[@type='button']")
     }
     require(window.findtext("defaultcontrol") in buttons, "Window default focus is missing")
+    focusable = {node.get("id") for node in window.findall("./controls/control") if node.get("id")}
     for button in buttons.values():
         for direction in ("onup", "ondown", "onleft", "onright"):
-            target = button.findtext(direction)
-            require(target is None or target in buttons, f"Invalid {direction} target {target}")
+            for action in button.findall(direction):
+                require(action.text in focusable, f"Invalid {direction} target {action.text}")
     return buttons
 
 
@@ -74,6 +76,11 @@ def validate_skin(archive, addon_id, release, publish):
         button = buttons[str(HOME_BASE + index)]
         for texture in (f"icons/{icon}.png", button.findtext("texturefocus"), button.findtext("texturenofocus")):
             require(f"{addon_id}/media/{texture}" in archive.namelist(), f"Missing Home texture {texture}")
+    require("ActivateWindow(1170)" in actions, "Viewing hub unreachable")
+    hub = read_xml("Custom_1170_Blinkie")
+    controls(hub)
+    require(hub.findtext("./controls/control[@id='9280']/content") ==
+            "special://skin/playlists/blinkie_recent_movies.xsp", "Missing native recent movie widget")
     variables = read_xml("Includes")
     for name in ("BlinkieWallpaper", "BlinkieAccent", "BlinkieBackground"):
         values = variables.findall(f"./variable[@name='{name}']/value")
@@ -93,6 +100,14 @@ def validate_skin(archive, addon_id, release, publish):
                 image.verify()
             with Image.open(BytesIO(archive.read(name))) as image:
                 image.load()
+    for packaged, original in {
+        "blinkie-home.png": "Blinkie-Kodi-Approved-Master.png",
+        "blinkie-logo.png": "Blinkie-Kodi-Approved-Cartoon-Master.png",
+        SHARED_LOGO: "Monty-Vision-Official-Master.jpeg",
+    }.items():
+        approved = OUT.parent / "artwork" / "approved" / original
+        require(archive.read(f"{addon_id}/media/blinkie/{packaged}") == approved.read_bytes(),
+                f"Package does not contain the exact owner master: {packaged}")
     home_art = variables.find("./variable[@name='BlinkieHomeArtwork']")
     native_art = variables.find("./variable[@name='BlinkieNativeArtwork']")
     require(home_art is not None and native_art is not None, "Missing category artwork variables")
@@ -109,17 +124,13 @@ def validate_skin(archive, addon_id, release, publish):
                             for value in home_art.findall("value")), f"Missing focus condition for {path}")
     if publish:
         required_art = {path for (_, category), path in CATEGORY_ART.items()
-                        if not category.startswith("shortcut-")}
-        required_art.update(("blinkie.jpg", "blinkie-logo.png"))
+                        if category in CATEGORIES}
+        required_art.update(("blinkie-home.png", "blinkie-logo.png"))
         missing_art = sorted(name for name in required_art if f"{addon_id}/media/blinkie/{name}" not in entries)
         require(not missing_art, "Approved artwork required for publication: " + ", ".join(missing_art))
 
-    # The supplied Blinkie banner includes its individual mark in the upper right.
-    # An approved clean wallpaper, if used, must have the separate Blinkie mark.
-    required_logos = {THEMES["Monty"][1], THEMES["Helios Gate"][1], SHARED_LOGO}
-    blinkie_wallpaper = variables.findall("./variable[@name='BlinkieWallpaper']/value")[2].text
-    if blinkie_wallpaper == "blinkie/blinkie.jpg":
-        required_logos.add(THEMES["Blinkie"][1])
+    required_logos = {THEMES["Monty Racing"][1], THEMES["Helios Gate"][1], SHARED_LOGO}
+    required_logos.add(THEMES["Blinkie Kodi"][1])
     home_textures = {control.findtext("texture") for control in home.findall("./controls/control")}
     missing_logos = sorted(
         name for name in required_logos

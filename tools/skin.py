@@ -4,12 +4,14 @@ from pathlib import Path
 import shutil
 import xml.etree.ElementTree as ET
 
+from artwork import CATEGORIES, compile_artwork
+
 THEMES = {
-    "Monty": ("monty.jpg", "monty-logo.png", "FFD4AF37", "FF101014", "332E2410"),
+    "Monty Racing": ("monty.jpg", "monty-logo.png", "FFD4AF37", "FF101014", "332E2410"),
     "Helios Gate": ("helios.jpg", "helios-logo.png", "FF83C6FF", "FF080F24", "33416DAD"),
-    "Blinkie": ("blinkie-banner.jpg", "blinkie-logo.png", "FFE4B66D", "FF201A17", "335E3920"),
+    "Blinkie Kodi": ("blinkie-home.png", "blinkie-logo.png", "FFD4AF37", "FF101014", "332E2410"),
 }
-SHARED_LOGO = "monty-vision-logo.png"
+SHARED_LOGO = "monty-vision-official.jpg"
 THEME_SETTING = "BlinkieTheme"
 THEME_DIALOG = "1160"
 SHORTCUT_DIALOG = "1161"
@@ -30,6 +32,7 @@ DESTINATIONS = {
     "Shortcut 2": (SHORTCUTS["Shortcut 2"], None, "xbmc.addon.video"),
 }
 HOME_ENTRIES = [
+    ("Home", "home", "sidemenu/videos", "ActivateWindow(1170)"),
     ("Movies", "movies", "sidemenu/movies", None),
     ("TV Shows", "tv-shows", "sidemenu/tv", None),
     ("Sports", "sports", "sidemenu/games", None),
@@ -43,7 +46,6 @@ HOME_ENTRIES = [
     ("Edit Shortcuts", None, "sidemenu/manage", f"ActivateWindow({SHORTCUT_DIALOG})"),
     ("Themes", None, "sidemenu/pictures", f"ActivateWindow({THEME_DIALOG})"),
     ("Video Library", None, "sidemenu/videos", "ActivateWindow(Videos,root,return)"),
-    ("Music Library", None, "sidemenu/music", "ActivateWindow(Music,root,return)"),
     ("Now Playing", None, "sidemenu/disc", "Fullscreen"),
     ("Power", None, "power", "ActivateWindow(shutdownmenu)"),
 ]
@@ -70,8 +72,10 @@ def write_xml(root, path):
 
 def condition(theme):
     selected = f"String.IsEqual(Skin.String({THEME_SETTING}),{theme})"
-    if theme == "Monty":
-        return f"{selected} | String.IsEmpty(Skin.String({THEME_SETTING}))"
+    if theme == "Monty Racing":
+        return f"{selected} | String.IsEqual(Skin.String({THEME_SETTING}),Monty) | String.IsEmpty(Skin.String({THEME_SETTING}))"
+    if theme == "Blinkie Kodi":
+        return f"{selected} | String.IsEqual(Skin.String({THEME_SETTING}),Blinkie)"
     return selected
 
 
@@ -143,7 +147,7 @@ def home(xml, assets):
     controls = element(root, "controls")
     cinematic(controls, "BlinkieHomeArtwork")
     for theme, (_, logo, *_colors) in THEMES.items():
-        if logo in assets and (theme != "Blinkie" or "blinkie.jpg" in assets):
+        if logo in assets:
             image(controls, f"blinkie/{logo}", 1500, 70, 346, 176,
                   aspectratio="keep", visible=condition(theme))
     if SHARED_LOGO in assets:
@@ -188,6 +192,53 @@ def dialog(xml, dialog_id, title, entries):
     write_xml(root, xml / f"Custom_{dialog_id}_Blinkie.xml")
 
 
+def library_hub(skin, assets):
+    """A native, dependency-free viewing panel reachable from the Home tile."""
+    xml = skin / "xml"
+    root = ET.Element("window", {"id": "1170"})
+    element(root, "defaultcontrol", {"always": "true"}).text = "9270"
+    controls = element(root, "controls")
+    cinematic(controls, "BlinkieNativeArtwork")
+    label(controls, "Watch next", 72, 50, 900, 82, "font45")
+    if SHARED_LOGO in assets:
+        image(controls, f"blinkie/{SHARED_LOGO}", 1672, 910, 174, 108, aspectratio="keep")
+    entries = [
+        ("Continue watching", "special://skin/playlists/inprogress_movies.xsp", "Library.HasContent(movies)"),
+        ("Recently watched movies", "special://skin/playlists/blinkie_recent_movies.xsp", "Library.HasContent(movies)"),
+        ("Recently watched episodes", "special://skin/playlists/blinkie_recent_episodes.xsp", "Library.HasContent(tvshows)"),
+    ]
+    for index, (title, path, predicate) in enumerate(entries):
+        node = button(controls, 9270 + index, title, [(f"ActivateWindow(Videos,{path},return)", predicate),
+               ("ActivateWindow(Videos,root,return)", f"!{predicate}")], 72, 165 + index*90, 640, 74,
+               {"onup": 9270 + (index-1)%3, "ondown": 9270 + (index+1)%3})
+    node.find("ondown").set("condition", "!Control.IsVisible(9280)")
+    element(node, "ondown", {"condition": "Control.IsVisible(9280)"}).text = "9280"
+    widget = element(controls, "control", {"type": "list", "id": "9280"}, left=72, top=488,
+                     width=1728, height=360, orientation="horizontal", onup=9272,
+                     ondown=9270, visible="Library.HasContent(movies) + Integer.IsGreater(Container(9280).NumItems,0)")
+    element(widget, "content", {"target": "videos", "limit": "8", "browse": "never"}).text = (
+        "special://skin/playlists/blinkie_recent_movies.xsp"
+    )
+    for layout in ("itemlayout", "focusedlayout"):
+        card = element(widget, layout, {"width": "216", "height": "356"})
+        if layout == "focusedlayout":
+            frame = image(card, "blinkie/tile-focus.png", 0, 0, 211, 352)
+            frame.find("texture").set("border", "26")
+            frame.find("texture").set("colordiffuse", "$VAR[BlinkieAccent]")
+        image(card, "$INFO[ListItem.Art(poster)]", 9, 7, 193, 289, aspectratio="keep")
+        label(card, "$INFO[ListItem.Label]", 10, 299, 192, 46, "font27")
+    write_xml(root, xml / "Custom_1170_Blinkie.xml")
+    for kind in ("movies", "episodes"):
+        playlist = ET.Element("smartplaylist", {"type": kind})
+        element(playlist, "name").text = f"Recently watched {kind}"
+        element(playlist, "match").text = "all"
+        rule = element(playlist, "rule", {"field": "playcount", "operator": "greaterthan"})
+        element(rule, "value").text = "0"
+        element(playlist, "limit").text = "25"
+        element(playlist, "order", {"direction": "descending"}).text = "lastplayed"
+        write_xml(playlist, skin / "playlists" / f"blinkie_recent_{kind}.xsp")
+
+
 def edit_destinations(xml):
     edits = []
     for index, (title, (setting, native, addon_type)) in enumerate(DESTINATIONS.items(), 1162):
@@ -213,6 +264,7 @@ def category_variables(includes, assets):
     home_var = element(includes, "variable", {"name": "BlinkieHomeArtwork"})
     native_var = element(includes, "variable", {"name": "BlinkieNativeArtwork"})
     windows = {
+        "home": "Window.IsActive(1170)",
         "tv-shows": "Window.IsActive(Videos) + Container.Content(tvshows)",
         "movies": "Window.IsActive(Videos)",
         "music": "Window.IsActive(Music)",
@@ -248,35 +300,17 @@ def category_variables(includes, assets):
 
 def apply_skin(skin: Path, artwork: Path):
     xml = skin / "xml"
-    required = {wallpaper for wallpaper, *_ in THEMES.values()}
-    requested = required | {THEMES["Monty"][1], THEMES["Helios Gate"][1], SHARED_LOGO}
-    if (artwork / "blinkie.jpg").is_file() and (artwork / THEMES["Blinkie"][1]).is_file():
-        requested.update(("blinkie.jpg", THEMES["Blinkie"][1]))
-    requested.update(path for path in CATEGORY_ART.values() if (artwork / path).is_file())
-    assets = {
-        name for name in requested
-        if (artwork / name).is_file() and (artwork / name).stat().st_size
-    }
-    missing = required - assets
-    if missing:
-        raise RuntimeError("Missing wallpapers: " + ", ".join(sorted(missing)))
     media = skin / "media" / "blinkie"
     media.mkdir()
-    for name in assets:
-        target = media / name
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(artwork / name, target)
+    for name in ("monty.jpg", "helios.jpg", THEMES["Helios Gate"][1]):
+        shutil.copyfile(artwork / name, media / name)
+    compile_artwork(artwork, media, skin / "fonts" / "NotoSans-Regular.ttf")
+    assets = {file.relative_to(media).as_posix() for file in media.rglob("*") if file.is_file()}
     for texture in ("tile.png", "tile-focus.png"):
         shutil.copyfile(artwork / "ui" / texture, media / texture)
-    if requested - assets:
-        print("Preview missing approved standalone branding: " + ", ".join(sorted(requested - assets)))
-
     includes = ET.parse(xml / "Includes.xml").getroot()
     variable(includes, "BlinkieThemeName", list(THEMES))
-    variable(includes, "BlinkieWallpaper", [
-        "blinkie/blinkie.jpg" if theme == "Blinkie" and {"blinkie.jpg", "blinkie-logo.png"} <= assets
-        else f"blinkie/{values[0]}" for theme, values in THEMES.items()
-    ])
+    variable(includes, "BlinkieWallpaper", [f"blinkie/{values[0]}" for values in THEMES.values()])
     variable(includes, "BlinkieAccent", [values[2] for values in THEMES.values()])
     variable(includes, "BlinkieBackground", [values[3] for values in THEMES.values()])
     variable(includes, "BlinkieSecondary", [values[4] for values in THEMES.values()])
@@ -314,6 +348,7 @@ def apply_skin(skin: Path, artwork: Path):
             write_xml(root, path)
 
     home(xml, assets)
+    library_hub(skin, assets)
     close_theme = (f"Dialog.Close({THEME_DIALOG})", None)
     dialog(xml, THEME_DIALOG, "Choose a theme", [
         (theme, [(f"Skin.SetString({THEME_SETTING},{theme})", None), close_theme])
