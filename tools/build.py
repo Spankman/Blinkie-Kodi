@@ -82,9 +82,22 @@ def main():
         background = next((i for i, node in enumerate(controls) if node.tag == "include" and node.text == "DefaultBackground"), None)
         if background is None:
             raise RuntimeError("Home background anchor missing")
-        controls.insert(background + 1, wallpaper)
+        controls.insert(background + 2, wallpaper)
         tree.write(home, encoding="utf-8", xml_declaration=True)
+        settings = skin / "xml" / "SkinSettings.xml"
+        settings_tree = ET.parse(settings)
+        group = settings_tree.getroot().find(".//control[@id='600']")
+        if group is None:
+            raise RuntimeError("Background settings group missing")
+        for cid, label, action in (("19601", "Choose custom home wallpaper", "Skin.SetImage(BlinkieWallpaper)"), ("19602", "Reset custom home wallpaper", "Skin.Reset(BlinkieWallpaper)")):
+            if settings_tree.getroot().find(f".//control[@id='{cid}']") is not None:
+                raise RuntimeError("Settings control ID collision")
+            button = ET.SubElement(group, "control", type="button", id=cid)
+            for tag, value in {"label":label, "include":"DefaultSettingButton", "onclick":action}.items():
+                ET.SubElement(button, tag).text = value
+        settings_tree.write(settings, encoding="utf-8", xml_declaration=True)
         ET.parse(home)
+        ET.parse(settings)
         for theme in ("Monty", "Helios Gate", "Blinkie"):
             assert (colors / (theme + ".xml")).is_file()
         package(skin, OUT / "skin.blinkie" / f"skin.blinkie-{VERSION}.zip")
