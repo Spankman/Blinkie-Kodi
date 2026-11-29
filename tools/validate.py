@@ -7,7 +7,7 @@ from pathlib import Path, PurePosixPath
 import xml.etree.ElementTree as ET
 import zipfile
 
-from build import OUT
+from build import OUT, REPOSITORY_INDEX, REPOSITORY_URL, REPOSITORY_VERSION
 from skin import SHARED_LOGO, SHORTCUTS, SHORTCUT_DIALOG, THEME_DIALOG, THEME_SETTING, THEMES
 
 
@@ -84,7 +84,9 @@ def main(output, release=False):
     index = output / "addons.xml"
     require(hashlib.md5(index.read_bytes()).hexdigest() ==
             (output / "addons.xml.md5").read_text().strip(), "Repository checksum mismatch")
-    addons = list(ET.parse(index).getroot())
+    catalogue = ET.parse(index).getroot()
+    require(catalogue.tag == "addons", "Kodi requires an addons root element")
+    addons = list(catalogue)
     require({addon.get("id") for addon in addons} == {"skin.blinkie", "repository.blinkie"},
             "Unexpected repository catalogue entries")
     for addon in addons:
@@ -107,6 +109,27 @@ def main(output, release=False):
                 require(f"{addon_id}/LICENSE.txt" in archive.namelist(), "Estuary licence missing")
                 validate_skin(archive, addon_id, release)
             else:
+                require(version == REPOSITORY_VERSION, "Incorrect repository installer version")
+                dependency = manifest.find("./requires/import[@addon='xbmc.addon']")
+                require(dependency is not None and dependency.get("version") == "12.0.0",
+                        "Missing Omega repository API requirement")
+                extension = manifest.find("./extension[@point='xbmc.addon.repository']")
+                require(extension is not None and len(extension.findall("./dir")) == 1
+                        and extension.find("./info") is None, "Expected one Omega repository directory")
+                directory = extension.find("./dir")
+                require(directory.findtext("./info") == REPOSITORY_URL + REPOSITORY_INDEX,
+                        "Incorrect repository index URL")
+                require(directory.findtext("./datadir") == REPOSITORY_URL.rstrip("/"),
+                        "Incorrect repository package base URL")
+                checksum = directory.find("./checksum")
+                require(checksum is not None and checksum.get("verify") == "sha256"
+                        and checksum.text == REPOSITORY_URL + REPOSITORY_INDEX + ".sha256",
+                        "Expected Omega SHA-256 checksum URL")
+                published_index = output / REPOSITORY_INDEX
+                require(published_index.read_bytes() == index.read_bytes(), "Published catalogue differs")
+                checksum_bytes = published_index.with_suffix(".xml.sha256").read_bytes()
+                require(checksum_bytes == hashlib.sha256(index.read_bytes()).hexdigest().encode("ascii") + b"\n",
+                        "Invalid Kodi SHA-256 checksum")
                 require(path.read_bytes() == (output / filename).read_bytes(),
                         "Root repository installer differs")
                 listing = (output / "index.html").read_text(encoding="utf-8")

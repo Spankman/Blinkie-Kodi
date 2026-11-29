@@ -66,14 +66,19 @@ jobs:
           site="${SITE_URL%/}/"
           check() {
             local path="$1" source="${2:-$1}"
-            curl --fail --silent --show-error --location --retry 8 --retry-all-errors \
-              --retry-delay 4 --max-time 20 -o /tmp/blinkie-pages-check "${site}${path}"
+            local status
+            status=$(curl --fail --silent --show-error --proto "=https" --user-agent "Kodi/21.2" --retry 8 --retry-all-errors \
+              --retry-delay 4 --max-time 20 --write-out "%{http_code}" -o /tmp/blinkie-pages-check "${site}${path}")
+            test "$status" = 200
             cmp "expected/${source}" /tmp/blinkie-pages-check
             printf 'Verified %s\n' "${site}${path}"
           }
           check "" index.html
           check addons.xml
           check addons.xml.md5
+          for file in expected/catalogue-*/addons.xml expected/catalogue-*/addons.xml.sha256; do
+            check "${file#expected/}"
+          done
           for file in expected/repository.blinkie-*.zip expected/repository.blinkie/*.zip expected/skin.blinkie/*.zip; do
             check "${file#expected/}"
           done

@@ -15,6 +15,9 @@ from skin import apply_skin
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "docs"
 VERSION = "0.2.0"
+REPOSITORY_VERSION = "0.2.1"
+REPOSITORY_URL = "https://spankman.github.io/Blinkie-Kodi/"
+REPOSITORY_INDEX = f"catalogue-{REPOSITORY_VERSION}/addons.xml"
 
 def package(folder, dest):
     dest.parent.mkdir(parents=True, exist_ok=True)
@@ -56,24 +59,31 @@ def main():
         package(skin, OUT / "skin.blinkie" / f"skin.blinkie-{VERSION}.zip")
         repo = Path(tmp) / "repository.blinkie"
         repo.mkdir()
-        base = "https://spankman.github.io/Blinkie-Kodi/"
-        addon = ET.Element("addon", id="repository.blinkie", name="Blinkie Repository", version=VERSION, **{"provider-name":"Blinkie Kodi"})
+        addon = ET.Element("addon", id="repository.blinkie", name="Blinkie Repository", version=REPOSITORY_VERSION, **{"provider-name":"Blinkie Kodi"})
+        requires = ET.SubElement(addon, "requires")
+        ET.SubElement(requires, "import", addon="xbmc.addon", version="12.0.0")
         ext = ET.SubElement(addon, "extension", point="xbmc.addon.repository")
         directory = ET.SubElement(ext, "dir")
-        ET.SubElement(directory, "info", compressed="false").text = base + "addons.xml"
-        ET.SubElement(directory, "checksum").text = base + "addons.xml.md5"
-        ET.SubElement(directory, "datadir", zip="true").text = base
+        ET.SubElement(directory, "info").text = REPOSITORY_URL + REPOSITORY_INDEX
+        ET.SubElement(directory, "checksum", verify="sha256").text = REPOSITORY_URL + REPOSITORY_INDEX + ".sha256"
+        ET.SubElement(directory, "datadir").text = REPOSITORY_URL.rstrip("/")
         meta = ET.SubElement(addon, "extension", point="xbmc.addon.metadata")
         ET.SubElement(meta, "summary", lang="en_GB").text = "Blinkie skin repository"
         ET.SubElement(meta, "platform").text = "all"
         ET.ElementTree(addon).write(repo / "addon.xml", encoding="utf-8", xml_declaration=True)
-        package(repo, OUT / "repository.blinkie" / f"repository.blinkie-{VERSION}.zip")
-        shutil.copyfile(OUT / "repository.blinkie" / f"repository.blinkie-{VERSION}.zip", OUT / f"repository.blinkie-{VERSION}.zip")
+        package(repo, OUT / "repository.blinkie" / f"repository.blinkie-{REPOSITORY_VERSION}.zip")
+        shutil.copyfile(OUT / "repository.blinkie" / f"repository.blinkie-{REPOSITORY_VERSION}.zip", OUT / f"repository.blinkie-{REPOSITORY_VERSION}.zip")
         index = ET.Element("addons")
         index.extend([original, addon])
         ET.ElementTree(index).write(OUT / "addons.xml", encoding="utf-8", xml_declaration=True)
         (OUT / "addons.xml.md5").write_text(hashlib.md5((OUT / "addons.xml").read_bytes()).hexdigest())
-        installer = f"repository.blinkie-{VERSION}.zip"
+        current_index = OUT / REPOSITORY_INDEX
+        current_index.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(OUT / "addons.xml", current_index)
+        current_index.with_suffix(".xml.sha256").write_text(
+            hashlib.sha256(current_index.read_bytes()).hexdigest() + "\n", encoding="ascii"
+        )
+        installer = f"repository.blinkie-{REPOSITORY_VERSION}.zip"
         # Kodi lists HTTP links whose visible text exactly matches the relative href.
         (OUT / "index.html").write_text(
             '<!doctype html>\n<html lang="en"><head><meta charset="utf-8">'
