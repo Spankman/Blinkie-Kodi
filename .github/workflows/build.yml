@@ -1,0 +1,36 @@
+name: Build Omega prototype
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Obtain upstream Kodi 21.2
+        run: |
+          git clone --depth 1 --filter=blob:none --sparse --branch 21.2-Omega https://github.com/xbmc/xbmc.git upstream
+          git -C upstream sparse-checkout set addons/skin.estuary
+          git -C upstream rev-parse HEAD
+      - name: Package prototype
+        run: python tools/build.py upstream/addons/skin.estuary
+      - name: Validate packages
+        run: |
+          python -m compileall -q tools
+          python - <<'PY'
+          import pathlib, zipfile, hashlib, xml.etree.ElementTree as ET
+          root = pathlib.Path('docs')
+          index = root / 'addons.xml'
+          assert hashlib.md5(index.read_bytes()).hexdigest() == (root / 'addons.xml.md5').read_text().strip()
+          for addon in ET.parse(index).getroot():
+              aid, version = addon.get('id'), addon.get('version')
+              with zipfile.ZipFile(root / aid / f'{aid}-{version}.zip') as z:
+                  assert z.testzip() is None
+                  assert ET.fromstring(z.read(f'{aid}/addon.xml')).get('id') == aid
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: blinkie-omega-prototype
+          path: docs/
+          include-hidden-files: true
