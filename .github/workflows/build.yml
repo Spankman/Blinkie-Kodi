@@ -9,7 +9,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main]
+    branches: [main, cody/omega-delivery]
     paths:
       - 'tools/**'
       - 'artwork/**'
@@ -36,14 +36,15 @@ jobs:
           path: docs/
           include-hidden-files: true
       - uses: actions/upload-pages-artifact@v3
-        if: github.event_name == 'workflow_dispatch' && inputs.publish
+        if: (github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'push' && github.ref == 'refs/heads/cody/omega-delivery')
         with:
           path: docs
   deploy:
-    if: github.event_name == 'workflow_dispatch' && inputs.publish
+    if: (github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'push' && github.ref == 'refs/heads/cody/omega-delivery')
     needs: build
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       pages: write
       id-token: write
     environment:
@@ -53,3 +54,26 @@ jobs:
       - name: Deploy prototype
         id: deployment
         uses: actions/deploy-pages@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: blinkie-omega-prototype
+          path: expected
+      - name: Verify anonymous Pages downloads
+        env:
+          SITE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          set -euo pipefail
+          site="${SITE_URL%/}/"
+          check() {
+            local path="$1" source="${2:-$1}"
+            curl --fail --silent --show-error --location --retry 8 --retry-all-errors \
+              --retry-delay 4 --max-time 20 -o /tmp/blinkie-pages-check "${site}${path}"
+            cmp "expected/${source}" /tmp/blinkie-pages-check
+            printf 'Verified %s\n' "${site}${path}"
+          }
+          check "" index.html
+          check addons.xml
+          check addons.xml.md5
+          for file in expected/repository.blinkie-*.zip expected/repository.blinkie/*.zip expected/skin.blinkie/*.zip; do
+            check "${file#expected/}"
+          done

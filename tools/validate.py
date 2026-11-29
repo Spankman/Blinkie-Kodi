@@ -2,6 +2,7 @@
 
 import argparse
 import hashlib
+import re
 from pathlib import Path, PurePosixPath
 import xml.etree.ElementTree as ET
 import zipfile
@@ -108,8 +109,12 @@ def main(output, release=False):
             else:
                 require(path.read_bytes() == (output / filename).read_bytes(),
                         "Root repository installer differs")
-                require(filename in (output / "index.html").read_text(),
-                        "Root Kodi file-manager index is missing the installer")
+                listing = (output / "index.html").read_text(encoding="utf-8")
+                # Match Kodi Omega's HTTP directory parser, including the text after the anchor.
+                entries = re.findall(r'<a href="([^"]*)"[^>]*>\s*(.*?)\s*</a>(.+?)(?=<a|</tr|$)',
+                                     listing, re.IGNORECASE)
+                require(any(href == label == filename for href, label, _ in entries),
+                        "Root listing needs a Kodi-readable filename link to the installer")
     print("Validated both ZIPs, repository index and checksum, Home navigation, themes and shortcut wiring.")
 
 

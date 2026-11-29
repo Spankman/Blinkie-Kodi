@@ -73,7 +73,16 @@ def main():
         index.extend([original, addon])
         ET.ElementTree(index).write(OUT / "addons.xml", encoding="utf-8", xml_declaration=True)
         (OUT / "addons.xml.md5").write_text(hashlib.md5((OUT / "addons.xml").read_bytes()).hexdigest())
-        (OUT / "index.html").write_text(f'<html><body><a href="repository.blinkie-{VERSION}.zip">Blinkie repository {VERSION}</a></body></html>')
+        installer = f"repository.blinkie-{VERSION}.zip"
+        # Kodi lists HTTP links whose visible text exactly matches the relative href.
+        (OUT / "index.html").write_text(
+            '<!doctype html>\n<html lang="en"><head><meta charset="utf-8">'
+            '<title>Blinkie Kodi Repository</title></head><body>\n'
+            '<h1>Blinkie Kodi Repository</h1>\n<pre>\n'
+            f'<a href="{installer}">{installer}</a> {(OUT / installer).stat().st_size}B\n'
+            '</pre>\n</body></html>\n',
+            encoding="utf-8",
+        )
         (OUT / ".nojekyll").touch()
 
 if __name__ == "__main__":
