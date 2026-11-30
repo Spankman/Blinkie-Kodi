@@ -1,20 +1,25 @@
-# Android Omega prototype acceptance
+# Kodi 21.2 Omega acceptance
 
-Before release, confirm Actions build passes and download the blinkie-omega-prototype artifact. Inspect ZIP roots, addon metadata, upstream licenses and assets. Do not publish until license review and package checks pass.
+The build validates ZIP integrity and root directories, XML, the repository index and checksum, the Omega GUI dependency, preserved upstream licence, the Home focus targets, and theme and shortcut wiring. The Pages workflow also requires the approved artwork and branding to appear in the packaged Home layout.
 
-On Android box first: back up Kodi userdata, leave Estuary installed, install skin ZIP from local storage, accept skin change only if interface renders. Verify Settings, Home, Movies, TV, Add-ons, Favourites, playback and back navigation. In Settings > Interface > Skin > Colours, test Monty, Helios Gate and Blinkie. Verify readable focus states and no clipping. Return to Estuary via Settings > Interface > Skin. Repeat on Android TV. Do not clear app data or uninstall Kodi to recover without a backup.
+Record Kodi version, device, theme and outcome in the [Final Delivery Register](https://github.com/Spankman/Blinkie-Kodi/issues/1). Run these checks on both the Android box and Android TV.
 
-Prototype is an Estuary derivative with palette and label changes, not the approved cinematic mockups. Artwork, layout, configurable shortcuts and Pages distribution remain pending.
+1. Back up Kodi userdata and record existing add-ons and favourites. Leave Estuary installed.
+2. Install the skin ZIP and accept the skin switch. Verify Movies, TV Shows, Live TV with a configured PVR client, Music, Add-ons, Favourites, Settings and test playback.
+3. Use the remote only. Traverse Home in all four directions. Open both custom dialogs, Back out without changing settings, then reopen them.
+4. Choose each theme from Home. Confirm wallpaper, individual logo, shared Monty Vision logo, focus colour and navigation contrast. Check the corners on a TV with overscan.
+5. Set Sports and both shortcuts to installed video add-ons. Launch each, return Home, change theme, and launch again. Check the clear and cancel actions.
+6. Quit and reopen Kodi. Check the selected theme, shortcut assignments, existing favourites and add-on settings.
+7. Switch to Estuary and confirm the original library, favourites, add-ons and their settings. Switch back to Blinkie and verify its preferences.
+8. After Pages deployment, install using the public file-manager source. Verify the repository index, skin installation, and an upgrade from the preceding installed version.
 
-## Theme acceptance (Omega 21.2)
+The automated package checks and physical device acceptance are recorded independently. See [README.md](README.md) for installation and rollback.
 
-- With all six approved assets installed, select each named artwork option in Skin settings. Confirm matching wallpaper and logo, and that a previous custom wallpaper is cleared.
-- Select the corresponding colour palette in Kodi's Interface skin colour settings. This remains a separate step until unified switching is verified.
-- Restart Kodi and confirm the selected artwork and palette persist.
-- Check upper-right logo placement against home widgets, clock and notifications on both Android targets.
-- Confirm D-pad navigation, Back, playback and existing add-ons remain functional.
-- Do not mark unified switching or Android compatibility as passed without device evidence.
+## v0.3.0 update acceptance
 
-## Existing add-on preservation
-
-Before installing Blinkie, record installed add-ons and favourites. Switch from Estuary to Blinkie and verify native Add-ons and Favourites menus remain accessible. Launch a user-selected installed add-on, return Home, restart Kodi, and confirm its settings persist. Switch back to Estuary and confirm no add-ons were removed or modified. Test without installing external repositories or changing dependency versions.
+- Begin with repository 0.2.1 and skin 0.2.0. Record the theme and configure both shortcuts, including The Crew and Daddy Live if installed. Verify that the existing catalogue offers 0.3.0 after release. Install through Kodi's update screen without reinstalling the repository, then confirm settings and library contents.
+- Navigate all sixteen Home tiles with the remote. Verify labels at TV distance, focus outlines, icon placement, artwork legibility and overscan. Move between categories without pressing OK and confirm approved artwork changes where supplied.
+- Rename one shortcut and leave the other automatic. Reassign both, restart Kodi, switch themes and confirm that the manual name survives reassignment and the automatic name follows the destination.
+- For Movies, TV Shows, Sports, Live TV and Music, test launch of an installed compatible add-on, Kodi Favourites and the native default. Confirm Back returns correctly and that setting a native route remains reversible.
+- In native library, PVR, music, favourites and add-on browsing, verify the themed backdrop and preserve posters and thumbnails. Toggle Kodi browsing fanart back on and verify the original backdrop returns. Test playback and any add-on-specific screens independently.
+- Confirm rollback ZIP availability, retest on the Android box and Android TV and record results in Issue #1. Development CI validates package structure. It cannot verify physical navigation, colours, persistence, proprietary add-on screens or Kodi's automatic updater in use.

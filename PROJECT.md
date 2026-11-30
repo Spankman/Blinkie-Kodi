@@ -1,6 +1,6 @@
 # Blinkie Kodi
 
-Status: development; not installable yet.
+Status: installable Android test candidate; branding and acceptance are pending.
 
 Build a standalone Estuary-derived skin with a unique ID `skin.blinkie` and repository `repository.blinkie`. Preserve upstream GPL and CC BY-SA notices and attribution. Target Kodi 21 initially, pending owner hardware/version confirmation.
 
