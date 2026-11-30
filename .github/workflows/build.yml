@@ -35,7 +35,7 @@ jobs:
       - name: Validate packages and release artwork
         run: python tools/validate.py --publish
       - name: Retain and verify the live rollback ZIP
-        if: (github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main') || (github.event_name == 'push' && github.ref == 'refs/heads/codex/owner-test-031')
+        if: (github.event_name == 'workflow_dispatch' && inputs.publish && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/cody/omega-delivery')) || (github.event_name == 'push' && github.ref == 'refs/heads/codex/owner-test-031')
         run: |
           set -euo pipefail
           if [ "$GITHUB_REF" = refs/heads/codex/owner-test-031 ]; then
@@ -52,11 +52,11 @@ jobs:
           path: docs/
           include-hidden-files: true
       - uses: actions/upload-pages-artifact@v3
-        if: (github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main') || (github.event_name == 'push' && github.ref == 'refs/heads/codex/owner-test-031')
+        if: (github.event_name == 'workflow_dispatch' && inputs.publish && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/cody/omega-delivery')) || (github.event_name == 'push' && github.ref == 'refs/heads/codex/owner-test-031')
         with:
           path: docs
   deploy:
-    if: (github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main') || (github.event_name == 'push' && github.ref == 'refs/heads/codex/owner-test-031')
+    if: (github.event_name == 'workflow_dispatch' && inputs.publish && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/cody/omega-delivery')) || (github.event_name == 'push' && github.ref == 'refs/heads/codex/owner-test-031')
     needs: build
     runs-on: ubuntu-latest
     permissions:
