@@ -50,20 +50,18 @@ while restoring the backup or manually reinstalling the old version.
 Deployment requires a manual release from main after artwork and device
 acceptance. The development PR does not update the public catalogue.
 
-## v0.3.2 owner test candidate
+## v0.3.1 owner test
 
-Download **skin.blinkie-0.3.2.zip** from the GitHub Actions candidate artifact.
-On a test device, back up Kodi userdata, then select **Settings → Add-ons →
-Install from zip file** and choose the skin ZIP. Keep Estuary available. The
-package leaves installed add-ons, sources and Kodi databases outside the skin.
+On Kodi 21.2, open **Add-ons**, press Left to open the side menu and choose
+**Check for updates**. Open **Available updates → Blinkie Media Centre**
+and install **0.3.1**. Check the version on the add-on information screen.
+Existing installations use repository 0.2.1 at the same Pages URL.
 
 Choose **Themes** on Home to switch between Blinkie Kodi, Monty Racing and
-Helios Gate. Existing saved Monty and Blinkie values resolve to the renamed
-themes. Use **Home** to open the Watch next panel and **Edit Shortcuts** to
-assign existing add-ons such as The Crew or Daddy Live.
+Helios Gate. Use **Home** to open Watch next and **Edit Shortcuts** to assign
+existing add-ons. This deployment is for owner testing on Android box and
+Android TV.
 
-For rollback switch to Estuary, disable automatic updates for Blinkie and
-select the [v0.2.0 ZIP](https://spankman.github.io/Blinkie-Kodi/skin.blinkie/skin.blinkie-0.2.0.zip).
-Keep the userdata backup available if Kodi declines the downgrade. The
-v0.3.2 draft is for physical testing. Updating from the live repository is
-part of release acceptance.
+For rollback, switch to Estuary, disable automatic updates for Blinkie, and
+use the [v0.2.0 ZIP](https://spankman.github.io/Blinkie-Kodi/skin.blinkie/skin.blinkie-0.2.0.zip).
+Keep your Kodi userdata backup available if Kodi declines the downgrade.

@@ -72,7 +72,13 @@ def compile_artwork(artwork: Path, media: Path, font_path: Path):
     shutil.copyfile(approved / "Monty-Vision-Official-Master.jpeg", media / "monty-vision-official.jpg")
     ticket = load(approved / "Monty-Racing-Official-Ticket-Logo-Reference.png")
     ticket.crop((58, 40, 296, 277)).save(media / "monty-logo.png")
-    base = {"monty": load(artwork / "monty.jpg"), "helios": load(artwork / "helios.jpg"),
+    # Derive the runtime palette from the existing image's luminance.
+    # The approved source image and original Helios logo remain byte-identical.
+    helios_base = ImageOps.colorize(
+        ImageOps.grayscale(load(artwork / "helios.jpg")), "#03060d", "#499fff",
+    )
+    helios_base.save(media / "helios.jpg", quality=93, optimize=True)
+    base = {"monty": load(artwork / "monty.jpg"), "helios": helios_base,
             "blinkie": load(photo)}
     monty = load(approved / "Monty-Racing-Approved-Category-Designs.png")
     helios = load(approved / "Helios-Gate-Approved-Corrected-Category-Designs.png")

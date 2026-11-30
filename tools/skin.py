@@ -311,7 +311,7 @@ def apply_skin(skin: Path, artwork: Path):
     xml = skin / "xml"
     media = skin / "media" / "blinkie"
     media.mkdir()
-    for name in ("monty.jpg", "helios.jpg", THEMES["Helios Gate"][1]):
+    for name in ("monty.jpg", THEMES["Helios Gate"][1]):
         shutil.copyfile(artwork / name, media / name)
     compile_artwork(artwork, media, skin / "fonts" / "NotoSans-Regular.ttf")
     assets = {file.relative_to(media).as_posix() for file in media.rglob("*") if file.is_file()}
