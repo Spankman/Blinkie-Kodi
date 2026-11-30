@@ -7,9 +7,9 @@ on:
         type: boolean
         default: false
   pull_request:
-    branches: [main, cody/omega-delivery]
+    branches: [main, cody/omega-delivery, cody/v0.3.0]
   push:
-    branches: [main, cody/v0.3.0]
+    branches: [main, codex/final-integration, codex/owner-test-031]
     paths:
       - 'tools/**'
       - 'artwork/**'
@@ -28,31 +28,35 @@ jobs:
           git clone --depth 1 --filter=blob:none --sparse --branch 21.2-Omega https://github.com/xbmc/xbmc.git upstream
           git -C upstream sparse-checkout set addons/skin.estuary
           git -C upstream rev-parse HEAD
+      - name: Install image tools
+        run: python -m pip install Pillow
       - name: Package Blinkie Kodi
         run: python tools/build.py upstream/addons/skin.estuary
-      - name: Install image validator
-        run: python -m pip install Pillow
       - name: Validate packages and release artwork
-        run: python tools/validate.py --release
-      - name: Require approved v0.3.0 artwork and retain the rollback ZIP
-        if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
+        run: python tools/validate.py --publish
+      - name: Retain and verify the live rollback ZIP
+        if: (github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main') || (github.event_name == 'push' && github.ref == 'refs/heads/codex/owner-test-031')
         run: |
-          python tools/validate.py --publish
-          git worktree add --detach rollback ee9022c
-          python rollback/tools/build.py upstream/addons/skin.estuary
-          python rollback/tools/validate.py --release
-          cp rollback/docs/skin.blinkie/skin.blinkie-0.2.0.zip docs/skin.blinkie/
+          set -euo pipefail
+          if [ "$GITHUB_REF" = refs/heads/codex/owner-test-031 ]; then
+            test -f docs/skin.blinkie/skin.blinkie-0.3.1.zip
+          fi
+          rollback=docs/skin.blinkie/skin.blinkie-0.2.0.zip
+          curl --fail --silent --show-error --retry 4 --max-time 30 \
+            https://spankman.github.io/Blinkie-Kodi/skin.blinkie/skin.blinkie-0.2.0.zip -o "$rollback"
+          printf '%s  %s\n' 4a33094ffb2ab35dd8a1241ce51c2cb6ec1c844d21430985a48c141162abce9a "$rollback" | sha256sum -c -
+          unzip -tq "$rollback"
       - uses: actions/upload-artifact@v4
         with:
           name: blinkie-omega-prototype
           path: docs/
           include-hidden-files: true
       - uses: actions/upload-pages-artifact@v3
-        if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
+        if: (github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main') || (github.event_name == 'push' && github.ref == 'refs/heads/codex/owner-test-031')
         with:
           path: docs
   deploy:
-    if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
+    if: (github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main') || (github.event_name == 'push' && github.ref == 'refs/heads/codex/owner-test-031')
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -63,7 +67,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Deploy prototype
+      - name: Deploy Blinkie Kodi
         id: deployment
         uses: actions/deploy-pages@v4
       - uses: actions/download-artifact@v4
@@ -78,12 +82,18 @@ jobs:
           site="${SITE_URL%/}/"
           check() {
             local path="$1" source="${2:-$1}"
-            local status
-            status=$(curl --fail --silent --show-error --proto "=https" --user-agent "Kodi/21.2" --retry 8 --retry-all-errors \
-              --retry-delay 4 --max-time 20 --write-out "%{http_code}" -o /tmp/blinkie-pages-check "${site}${path}")
-            test "$status" = 200
-            cmp "expected/${source}" /tmp/blinkie-pages-check
-            printf 'Verified %s\n' "${site}${path}"
+            local status attempt
+            for attempt in {1..10}; do
+              if status=$(curl --fail --silent --show-error --proto "=https" --user-agent "Kodi/21.2" --retry 8 --retry-all-errors \
+              --retry-delay 4 --max-time 20 --write-out "%{http_code}" -o /tmp/blinkie-pages-check "${site}${path}") &&
+                [ "$status" = 200 ] && cmp -s "expected/${source}" /tmp/blinkie-pages-check; then
+                printf 'Verified %s\n' "${site}${path}"
+                return
+              fi
+              sleep 4
+            done
+            echo "Published bytes did not match build: ${site}${path}" >&2
+            return 1
           }
           check "" index.html
           check addons.xml
