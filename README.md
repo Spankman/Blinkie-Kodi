@@ -1,2 +1,59 @@
-# Blinkie-Kodi
-Kodi media centre with Monty, Helios Gate and Blinkie themes.
+# Blinkie Kodi
+
+Blinkie Media Centre is an Estuary-derived skin for Kodi 21.2 Omega themed
+around Blinkie, Scooter and Chilli, under the Monty Vision badge. It changes
+how Kodi looks; it does not install or bundle any add-ons. Add-ons you already
+run, such as The Crew, keep working and pick up the Blinkie colours and
+backgrounds when you browse them.
+
+## What's on Home
+
+- **Menu on the left, dogs on the right.** Each category has its own backdrop:
+  Blinkie for Movies, Live TV and Settings, Scooter for TV Shows and Add-ons,
+  Chilli for Sports and Music, the illustrated trio for Favourites, and the
+  approved master for Home.
+- **Gold icons** on every tile, and a gold emblem with the category name on
+  each backdrop.
+- **The Crew shortcut.** The first tile opens The Crew automatically if it is
+  installed (`plugin.video.thecrew`). Change it any time in
+  **Edit Shortcuts → Shortcut 1**; **Use default destination** brings The Crew back.
+- **Shortcut 2** and **Sports** can be pointed at any installed video add-on.
+- **Home** opens Watch next (continue watching and recently watched).
+- Blinkie Kodi logo top-left, Monty Vision badge bottom-right.
+
+## Install the test ZIP
+
+1. Back up Kodi userdata. Leave Estuary installed so you can switch back.
+2. **Settings → Add-ons → Install from zip file** and pick
+   `skin.blinkie-0.4.0.zip`. Allow Unknown sources if Kodi asks.
+3. Accept the skin change.
+
+If an earlier Blinkie version is installed, this installs over it as an update.
+
+## Rollback
+
+**Settings → Interface → Skin → Estuary**. Your library, favourites and add-ons
+are untouched. To remove Blinkie: **Settings → Add-ons → My add-ons → Look and
+feel → Skin → Blinkie Media Centre → Uninstall**.
+
+## Repository (after release)
+
+Add the source `https://spankman.github.io/Blinkie-Kodi/`, install the
+`repository.blinkie` ZIP from it, then install **Blinkie Media Centre** from
+**Install from repository → Blinkie Repository → Look and feel → Skin**.
+Repository 0.2.1 is unchanged, so existing installs see 0.4.0 as an update
+once it is published.
+
+## Build
+
+```
+git clone --depth 1 --filter=blob:none --sparse --branch 21.2-Omega https://github.com/xbmc/xbmc.git upstream
+git -C upstream sparse-checkout set addons/skin.estuary
+python -m pip install Pillow
+python tools/build.py upstream/addons/skin.estuary
+python tools/validate.py --publish
+```
+
+All category backdrops, icons and tile textures are generated from the two
+approved Blinkie masters by `tools/artwork.py`; nothing is hand-edited.
+Labels use Poppins Bold (SIL OFL, `artwork/fonts/`).

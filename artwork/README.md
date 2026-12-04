@@ -1,15 +1,23 @@
-# Theme artwork
+# Artwork
 
-Required release assets:
+## Approved sources (`approved/`, checked by `SHA256SUMS`)
 
-| Theme | Wallpaper | Transparent logo |
-|---|---|---|
-| Monty | monty.jpg | monty-logo.png |
-| Helios Gate | helios.jpg | helios-logo.png |
-| Blinkie | blinkie.jpg | blinkie-logo.png |
+| File | Used for |
+| --- | --- |
+| `Blinkie-Kodi-Approved-Master.png` | Home wallpaper, skin fanart, and source of every per-dog backdrop |
+| `Blinkie-Kodi-Approved-Cartoon-Master.png` | Home logo, skin icon, Favourites backdrop |
+| `Monty-Vision-Official-Master.jpeg` | Monty Vision badge, bottom-right |
 
-Use clean 16:9 wallpapers without simulated menus. Preserve approved Monty horse-head M branding, Helios Gate solar portal identity and Blinkie Media Centre branding. Blinkie wallpaper must use AI likenesses of the three dogs, not original photographs. Logos must remain separate from wallpaper, readable at television distance and visible in their matching themes. Test remote navigation, contrast, overscan and custom wallpaper overrides. Do not release the finished skin until all six assets are bundled and verified on Kodi Omega.
+These are packaged byte-for-byte. Everything else is generated at build time
+by `tools/artwork.py`:
 
-## Owner-approved Blinkie branding
+- `categories/<category>.jpg`: 1920x1080 backdrops. Dog per category: Movies,
+  Live TV, Settings = Blinkie; TV Shows, Add-ons = Scooter; Sports, Music =
+  Chilli; Favourites = illustrated trio; Home = approved master.
+- `icons/<name>.png`: white glyphs, tinted gold in the skin.
+- `tile.png`, `tile-focus.png`: warm dark 9-slice tiles.
 
-Use the final approved sunset illustration of Blinkie lying on grass, predominantly white speckled coat, upright dark ears, green collar tag, relaxed open mouth and crossed front paws. Gold BLINKIE MEDIA CENTRE lettering and paw emblem. Supersedes all earlier concepts. Do not substitute generic cattle-dog artwork. Preserve the approved banner as a branding asset; separate wallpaper and logo derivatives require visual review.
+`blinkie-banner.jpg` and `monty-vision-logo.png` are kept for reference only.
+Earlier Monty, Helios Gate and Blinkie category sheets remain in git history.
+
+`fonts/Poppins-Bold.ttf` is used for backdrop labels (SIL OFL 1.1, see `fonts/OFL.txt`).

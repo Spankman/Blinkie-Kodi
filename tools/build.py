@@ -1,4 +1,4 @@
-"""Build an experimental Blinkie skin from a locally supplied Kodi 21.2 Estuary tree.
+"""Build Blinkie Media Centre from a locally supplied Kodi 21.2 Estuary tree.
 Usage: python tools/build.py /path/to/skin.estuary
 No network access or third-party addon installation.
 """
@@ -10,9 +10,14 @@ import zipfile
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
+from skin import apply_skin
+
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "docs"
-VERSION = "0.1.0"
+VERSION = "0.4.0"
+REPOSITORY_VERSION = "0.2.1"
+REPOSITORY_URL = "https://spankman.github.io/Blinkie-Kodi/"
+REPOSITORY_INDEX = f"catalogue-{REPOSITORY_VERSION}/addons.xml"
 
 def package(folder, dest):
     dest.parent.mkdir(parents=True, exist_ok=True)
@@ -35,122 +40,60 @@ def main():
         original.set("id", "skin.blinkie")
         original.set("name", "Blinkie Media Centre")
         original.set("version", VERSION)
-        original.set("provider-name", "Blinkie Kodi; based on Estuary by phil65 and Ichabod Fletchman")
+        original.set("provider-name", "Blinkie Kodi, based on Estuary by phil65 and Ichabod Fletchman")
         metadata = original.find("./extension[@point='xbmc.addon.metadata']")
         for child in list(metadata):
             if child.tag in {"summary", "description", "disclaimer", "source"}:
                 metadata.remove(child)
         ET.SubElement(metadata, "source").text = "https://github.com/Spankman/Blinkie-Kodi"
-        ET.SubElement(metadata, "summary", lang="en_GB").text = "Experimental Blinkie Media Centre skin"
-        ET.SubElement(metadata, "description", lang="en_GB").text = "Modified Estuary for Kodi Omega. Upstream authors and licenses retained. Prototype only."
+        ET.SubElement(metadata, "summary", lang="en_GB").text = "Blinkie Media Centre for Kodi Omega"
+        ET.SubElement(metadata, "description", lang="en_GB").text = "Blinkie, Scooter and Chilli themed Kodi Omega skin with home shortcuts to your installed add-ons, including The Crew. Based on Estuary."
         # Preserve upstream license and artwork attribution.
+        assets = metadata.find("assets")
+        for screenshot in assets.findall("screenshot"):
+            assets.remove(screenshot)
         ET.ElementTree(original).write(skin / "addon.xml", encoding="utf-8", xml_declaration=True)
-        colors = skin / "colors"
-        default = colors / "defaults.xml"
-        if not default.exists():
-            raise RuntimeError("Upstream default palette missing")
-        if default.exists():
-            for theme, (accent, background, secondary) in {"Monty": ("FFD4AF37", "FF101014", "332E2410"), "Helios Gate": ("FFEEAD55", "FF080F24", "33416DAD"), "Blinkie": ("FFE4B66D", "FF201A17", "335E3920")}.items():
-                palette = ET.parse(default)
-                changed = 0
-                for color in palette.getroot().findall("color"):
-                    name = color.get("name", "").lower()
-                    values = {"blue": accent, "selected": accent, "button_focus": accent, "button_alt_focus": "80" + accent[2:], "primary_background": background, "secondary_background": secondary}
-                    if name in values:
-                        color.text = values[name]
-                        changed += 1
-                if changed != 6:
-                    raise RuntimeError(f"{theme}: no matching upstream accent entries; inspect palette")
-                print(f"{theme}: {changed} palette entries changed")
-                palette.write(colors / (theme + ".xml"), encoding="utf-8", xml_declaration=True)
-        # Validate every skin XML document before packaging.
+        apply_skin(skin, ROOT / "artwork")
         for xml_file in skin.rglob("*.xml"):
             ET.parse(xml_file)
-        # Preserve upstream navigation and add a non-interactive home brand.
-        home = skin / "xml" / "Home.xml"
-        tree = ET.parse(home)
-        controls = tree.getroot().find("controls")
-        if controls is None:
-            raise RuntimeError("Unexpected Home.xml structure")
-        brand = ET.SubElement(controls, "control", type="label")
-        for tag, value in {"left":"30", "top":"1015", "width":"400", "height":"40", "font":"font12", "textcolor":"blue", "label":"BLINKIE MEDIA CENTRE", "visible":"!Player.HasMedia"}.items():
-            ET.SubElement(brand, tag).text = value
-        # Optional custom wallpaper selected independently of the colour palette.
-        wallpaper = ET.Element("control", type="image")
-        for tag, value in {"left":"0", "top":"0", "width":"1920", "height":"1080", "aspectratio":"scale", "texture":"$INFO[Skin.String(BlinkieWallpaper)]", "visible":"!Player.HasMedia + !String.IsEmpty(Skin.String(BlinkieWallpaper))"}.items():
-            ET.SubElement(wallpaper, tag).text = value
-        background = next((i for i, node in enumerate(controls) if node.tag == "include" and node.text == "DefaultBackground"), None)
-        if background is None:
-            raise RuntimeError("Home background anchor missing")
-        controls.insert(background + 2, wallpaper)
-        # Bundled artwork is optional until approved assets are available.
-        artwork_dir = ROOT / "artwork"
-        for theme, filename in (("Monty", "monty.jpg"), ("Helios Gate", "helios.jpg"), ("Blinkie", "blinkie.jpg")):
-            asset = artwork_dir / filename
-            if not asset.is_file():
-                continue
-            target = skin / "media" / "blinkie" / filename
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(asset, target)
-            image = ET.Element("control", type="image")
-            for tag, value in {"left":"0", "top":"0", "width":"1920", "height":"1080", "aspectratio":"scale", "texture":"blinkie/" + filename, "visible":f"!Player.HasMedia + String.IsEmpty(Skin.String(BlinkieWallpaper)) + String.IsEqual(Skin.String(BlinkieArtwork),{theme})"}.items():
-                ET.SubElement(image, tag).text = value
-            controls.insert(background + 2, image)
-        # Theme-specific logos remain above the wallpaper and never take focus.
-        for theme, filename in (("Monty", "monty.png"), ("Helios Gate", "helios.png"), ("Blinkie", "blinkie.png")):
-            asset = artwork_dir / filename
-            if not asset.is_file():
-                continue
-            target = skin / "media" / "blinkie" / filename
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(asset, target)
-            logo = ET.SubElement(controls, "control", type="image")
-            for tag, value in {"left":"1450", "top":"40", "width":"400", "height":"160", "aspectratio":"keep", "texture":"blinkie/" + filename, "visible":f"!Player.HasMedia + String.IsEqual(Skin.String(BlinkieArtwork),{theme})"}.items():
-                ET.SubElement(logo, tag).text = value
-        tree.write(home, encoding="utf-8", xml_declaration=True)
-        settings = skin / "xml" / "SkinSettings.xml"
-        settings_tree = ET.parse(settings)
-        group = settings_tree.getroot().find(".//control[@id='600']")
-        if group is None:
-            raise RuntimeError("Background settings group missing")
-        for cid, label, action in (("19601", "Choose custom home wallpaper", "Skin.SetImage(BlinkieWallpaper)"), ("19602", "Reset custom home wallpaper", "Skin.Reset(BlinkieWallpaper)"), ("19603", "Monty artwork", "Skin.SetString(BlinkieArtwork,Monty)"), ("19604", "Helios Gate artwork", "Skin.SetString(BlinkieArtwork,Helios Gate)"), ("19605", "Blinkie artwork", "Skin.SetString(BlinkieArtwork,Blinkie)"), ("19606", "Disable bundled artwork", "Skin.Reset(BlinkieArtwork)")):
-            if cid in {"19603", "19604", "19605"}:
-                stem = {"19603":"monty", "19604":"helios", "19605":"blinkie"}[cid]
-                if not all((artwork_dir / (stem + suffix)).is_file() for suffix in (".jpg", ".png")):
-                    continue
-            if settings_tree.getroot().find(f".//control[@id='{cid}']") is not None:
-                raise RuntimeError("Settings control ID collision")
-            button = ET.SubElement(group, "control", type="button", id=cid)
-            for tag, value in {"label":label, "include":"DefaultSettingButton", "onclick":action}.items():
-                ET.SubElement(button, tag).text = value
-            if cid in {"19603", "19604", "19605"}:
-                ET.SubElement(button, "onclick").text = "Skin.Reset(BlinkieWallpaper)"
-        settings_tree.write(settings, encoding="utf-8", xml_declaration=True)
-        ET.parse(home)
-        ET.parse(settings)
-        for theme in ("Monty", "Helios Gate", "Blinkie"):
-            assert (colors / (theme + ".xml")).is_file()
         package(skin, OUT / "skin.blinkie" / f"skin.blinkie-{VERSION}.zip")
         repo = Path(tmp) / "repository.blinkie"
         repo.mkdir()
-        base = "https://spankman.github.io/Blinkie-Kodi/"
-        addon = ET.Element("addon", id="repository.blinkie", name="Blinkie Repository", version=VERSION, **{"provider-name":"Blinkie Kodi"})
+        addon = ET.Element("addon", id="repository.blinkie", name="Blinkie Repository", version=REPOSITORY_VERSION, **{"provider-name":"Blinkie Kodi"})
+        requires = ET.SubElement(addon, "requires")
+        ET.SubElement(requires, "import", addon="xbmc.addon", version="12.0.0")
         ext = ET.SubElement(addon, "extension", point="xbmc.addon.repository")
         directory = ET.SubElement(ext, "dir")
-        ET.SubElement(directory, "info", compressed="false").text = base + "addons.xml"
-        ET.SubElement(directory, "checksum").text = base + "addons.xml.md5"
-        ET.SubElement(directory, "datadir", zip="true").text = base
+        ET.SubElement(directory, "info").text = REPOSITORY_URL + REPOSITORY_INDEX
+        ET.SubElement(directory, "checksum", verify="sha256").text = REPOSITORY_URL + REPOSITORY_INDEX + ".sha256"
+        ET.SubElement(directory, "datadir").text = REPOSITORY_URL.rstrip("/")
         meta = ET.SubElement(addon, "extension", point="xbmc.addon.metadata")
         ET.SubElement(meta, "summary", lang="en_GB").text = "Blinkie skin repository"
         ET.SubElement(meta, "platform").text = "all"
         ET.ElementTree(addon).write(repo / "addon.xml", encoding="utf-8", xml_declaration=True)
-        package(repo, OUT / "repository.blinkie" / f"repository.blinkie-{VERSION}.zip")
-        shutil.copyfile(OUT / "repository.blinkie" / f"repository.blinkie-{VERSION}.zip", OUT / f"repository.blinkie-{VERSION}.zip")
+        package(repo, OUT / "repository.blinkie" / f"repository.blinkie-{REPOSITORY_VERSION}.zip")
+        shutil.copyfile(OUT / "repository.blinkie" / f"repository.blinkie-{REPOSITORY_VERSION}.zip", OUT / f"repository.blinkie-{REPOSITORY_VERSION}.zip")
         index = ET.Element("addons")
         index.extend([original, addon])
         ET.ElementTree(index).write(OUT / "addons.xml", encoding="utf-8", xml_declaration=True)
         (OUT / "addons.xml.md5").write_text(hashlib.md5((OUT / "addons.xml").read_bytes()).hexdigest())
-        (OUT / "index.html").write_text(f'<html><body><a href="repository.blinkie-{VERSION}.zip">Blinkie repository {VERSION}</a></body></html>')
+        current_index = OUT / REPOSITORY_INDEX
+        current_index.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(OUT / "addons.xml", current_index)
+        current_index.with_suffix(".xml.sha256").write_text(
+            hashlib.sha256(current_index.read_bytes()).hexdigest() + "\n", encoding="ascii"
+        )
+        installer = f"repository.blinkie-{REPOSITORY_VERSION}.zip"
+        # Kodi lists HTTP links whose visible text exactly matches the relative href.
+        (OUT / "index.html").write_text(
+            '<!doctype html>\n<html lang="en"><head><meta charset="utf-8">'
+            '<title>Blinkie Kodi Repository</title></head><body>\n'
+            '<h1>Blinkie Kodi Repository</h1>\n<table>\n'
+            f'<tr><td><a href="{installer}">{installer}</a></td>'
+            f'<td align="right">{(OUT / installer).stat().st_size} B</td></tr>\n'
+            '</table>\n</body></html>\n',
+            encoding="utf-8",
+        )
         (OUT / ".nojekyll").touch()
 
 if __name__ == "__main__":
