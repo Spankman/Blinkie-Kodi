@@ -1,21 +1,40 @@
 # Blinkie Kodi
 
-Status: installable Android test candidate; branding and acceptance are pending.
+Status: 0.4.0 Blinkie-only candidate; device acceptance pending.
 
-Build a standalone Estuary-derived skin with a unique ID `skin.blinkie` and repository `repository.blinkie`. Preserve upstream GPL and CC BY-SA notices and attribution. Target Kodi 21 initially, pending owner hardware/version confirmation.
+Standalone Estuary-derived skin, ID `skin.blinkie`, repository
+`repository.blinkie`. Preserve upstream GPL and CC BY-SA notices and
+attribution. Target: Kodi 21.2 Omega on the owner's Android box and Android TV.
 
-## Themes
-- Monty: black and gold, horse-head branding.
-- Helios Gate: navy and solar gold, cinematic portal.
-- Blinkie: AI illustrated dogs, not photographs. Blinkie is white speckled with tall dark ears; Scooter is small cream Pomchi; Chilli is a male scruffy cream terrier. Black/gold option as in approved mockup.
+## Theme
+
+Blinkie only (Monty and Helios Gate themes were dropped on 4 December 2026).
+Black and gold. Blinkie is white speckled with tall dark ears; Scooter is a
+small cream Pomchi; Chilli is a male scruffy cream terrier. Use the approved
+masters in `artwork/approved/`, never original photographs.
+
+Each Home category has its own backdrop with a different dog and a gold
+category emblem. The menu stays on the left so the dogs remain visible.
+
+## Monty Vision badge
+
+The approved Monty Vision mark stays on Home and Watch next, bottom-right, as
+the umbrella brand for everything the owner makes.
+
+## The Crew
+
+The owner runs The Crew as an add-on inside Kodi, not as a build. The skin
+gives it a Home shortcut and themes its screens; it does not install, modify
+or redistribute The Crew or any other add-on. Icons drawn by add-ons
+themselves keep their own artwork.
 
 ## Acceptance
-Preserve existing add-ons and settings; configurable shortcuts to installed add-ons; no bundled third-party streaming plugins. Remote-friendly menus, library, search, favourites, playback, safe return to Estuary. Test all screens on target Kodi before release. Publish versioned ZIPs, addons.xml and checksum via GitHub Pages with browsable root index. Verify installation and update before claiming readiness.
 
-References: https://kodi.wiki/view/Skin_development_introduction and https://kodi.wiki/view/Add-on_repositories .
+Preserve existing add-ons and settings; configurable shortcuts to installed
+add-ons; no bundled third-party streaming plugins. Remote-friendly menus,
+library, search, favourites, playback, safe return to Estuary. Test on both
+Android devices before release. Publish versioned ZIPs, addons.xml and
+checksums via GitHub Pages.
 
-## Owner requirement: easy theme switching
-Provide a readily accessible remote-friendly theme chooser with three named choices: Monty, Helios Gate, Blinkie. One selection must apply matching approved wallpaper, logo and palette together, persist after restart, and preserve installed add-ons, favourites and shortcuts. Aim for a few remote clicks from Home. No separate palette selection in the finished experience. Device verification required.
-
-## Shared Monty Vision branding
-Owner requires the approved Monty Vision logo on all three themes, in addition to each individual theme logo. Suggested placement: discreet bottom-right, subject to owner review and TV safe-area testing. Use the existing approved Monty Vision asset, not a substitute. Preserve visibility across theme changes.
+References: https://kodi.wiki/view/Skin_development_introduction and
+https://kodi.wiki/view/Add-on_repositories

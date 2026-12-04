@@ -14,7 +14,7 @@ from skin import apply_skin
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "docs"
-VERSION = "0.3.1"
+VERSION = "0.4.0"
 REPOSITORY_VERSION = "0.2.1"
 REPOSITORY_URL = "https://spankman.github.io/Blinkie-Kodi/"
 REPOSITORY_INDEX = f"catalogue-{REPOSITORY_VERSION}/addons.xml"
@@ -47,7 +47,7 @@ def main():
                 metadata.remove(child)
         ET.SubElement(metadata, "source").text = "https://github.com/Spankman/Blinkie-Kodi"
         ET.SubElement(metadata, "summary", lang="en_GB").text = "Blinkie Media Centre for Kodi Omega"
-        ET.SubElement(metadata, "description", lang="en_GB").text = "Three themes and configurable home shortcuts for Kodi Omega. Based on Estuary."
+        ET.SubElement(metadata, "description", lang="en_GB").text = "Blinkie, Scooter and Chilli themed Kodi Omega skin with home shortcuts to your installed add-ons, including The Crew. Based on Estuary."
         # Preserve upstream license and artwork attribution.
         assets = metadata.find("assets")
         for screenshot in assets.findall("screenshot"):

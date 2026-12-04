@@ -1,25 +1,36 @@
-"""Apply the Blinkie Home and theme controls to the Omega Estuary baseline."""
+"""Apply the Blinkie Home, artwork and palette to the Omega Estuary baseline.
+
+Blinkie is the only theme. The Monty Vision badge stays on Home and the
+viewing hub as the umbrella brand.
+"""
 
 from pathlib import Path
 import shutil
 import xml.etree.ElementTree as ET
 
+from PIL import Image, ImageDraw, ImageOps
+
 from artwork import CATEGORIES, compile_artwork
 
-THEMES = {
-    "Monty Racing": ("monty.jpg", "monty-logo.png", "FFD4AF37", "FF101014", "332E2410"),
-    "Helios Gate": ("helios.jpg", "helios-logo.png", "FF83C6FF", "FF080F24", "33416DAD"),
-    "Blinkie Kodi": ("blinkie-home.png", "blinkie-logo.png", "FFD4AF37", "FF101014", "332E2410"),
-}
+WALLPAPER = "blinkie-home.png"
+LOGO = "blinkie-logo.png"
+LOGO_BADGE = "blinkie-logo-badge.png"
 SHARED_LOGO = "monty-vision-official.jpg"
-THEME_SETTING = "BlinkieTheme"
-THEME_DIALOG = "1160"
+PALETTE = {
+    "BlinkieAccent": "FFE8B648",       # Blinkie gold
+    "BlinkieAltFocus": "80E8B648",
+    "BlinkieBackground": "FF0E0A06",   # warm near-black
+    "BlinkieSecondary": "33E8B648",
+}
+THE_CREW = "plugin.video.thecrew"
 SHORTCUT_DIALOG = "1161"
 SHORTCUTS = {
     "Sports": "BlinkieSports",
     "Shortcut 1": "BlinkieShortcut1",
     "Shortcut 2": "BlinkieShortcut2",
 }
+# Add-on a shortcut opens before the owner picks one, if it is installed.
+DEFAULT_ADDONS = {"Shortcut 1": THE_CREW}
 
 # Retain v0.2.0 keys for Sports and both existing shortcuts.
 DESTINATIONS = {
@@ -31,33 +42,30 @@ DESTINATIONS = {
     "Shortcut 1": (SHORTCUTS["Shortcut 1"], None, "xbmc.addon.video"),
     "Shortcut 2": (SHORTCUTS["Shortcut 2"], None, "xbmc.addon.video"),
 }
+# (title, backdrop category, icon texture without .png, action)
 HOME_ENTRIES = [
-    ("Movies", "movies", "sidemenu/movies", None),
-    ("TV Shows", "tv-shows", "sidemenu/tv", None),
-    ("Sports", "sports", "sidemenu/games", None),
-    ("Live TV", "live-tv", "sidemenu/livetv", None),
-    ("Music", "music", "sidemenu/music", None),
-    ("Add-ons", "add-ons", "sidemenu/addons", "ActivateWindow(1100)"),
-    ("Favourites", "favourites", "sidemenu/favourites", "ActivateWindow(favouritesbrowser)"),
-    ("Settings", "settings", "settings", "ActivateWindow(Settings)"),
-    ("Shortcut 1", "shortcut-1", "sidemenu/programs", None),
-    ("Shortcut 2", "shortcut-2", "sidemenu/programs", None),
-    ("Edit Shortcuts", None, "sidemenu/manage", f"ActivateWindow({SHORTCUT_DIALOG})"),
-    ("Themes", None, "sidemenu/pictures", f"ActivateWindow({THEME_DIALOG})"),
-    ("Video Library", None, "sidemenu/videos", "ActivateWindow(Videos,root,return)"),
-    ("Music Library", None, "sidemenu/music", "ActivateWindow(Music,root,return)"),
-    ("Now Playing", None, "sidemenu/disc", "Fullscreen"),
-    ("Power", None, "power", "ActivateWindow(shutdownmenu)"),
-    ("Home", "home", "sidemenu/videos", "ActivateWindow(1170)"),
+    ("Shortcut 1", "movies", "blinkie/icons/paw", None),
+    ("Movies", "movies", "blinkie/icons/movies", None),
+    ("TV Shows", "tv-shows", "blinkie/icons/tv-shows", None),
+    ("Sports", "sports", "blinkie/icons/sports", None),
+    ("Live TV", "live-tv", "blinkie/icons/live-tv", None),
+    ("Music", "music", "blinkie/icons/music", None),
+    ("Shortcut 2", "add-ons", "blinkie/icons/paw", None),
+    ("Add-ons", "add-ons", "blinkie/icons/add-ons", "ActivateWindow(1100)"),
+    ("Favourites", "favourites", "blinkie/icons/favourites", "ActivateWindow(favouritesbrowser)"),
+    ("Video Library", "movies", "blinkie/icons/video-library", "ActivateWindow(Videos,root,return)"),
+    ("Music Library", "music", "blinkie/icons/music-library", "ActivateWindow(Music,root,return)"),
+    ("Now Playing", None, "blinkie/icons/now-playing", "Fullscreen"),
+    ("Edit Shortcuts", "settings", "blinkie/icons/edit", f"ActivateWindow({SHORTCUT_DIALOG})"),
+    ("Settings", "settings", "blinkie/icons/settings", "ActivateWindow(Settings)"),
+    ("Power", None, "blinkie/icons/power", "ActivateWindow(shutdownmenu)"),
+    ("Home", "home", "blinkie/icons/home", "ActivateWindow(1170)"),
 ]
-CATEGORY_ART = {
-    (theme, category): f"categories/{slug}/{category}.jpg"
-    for theme, slug in zip(THEMES, ("monty", "helios", "blinkie"))
-    for _, category, _, _ in HOME_ENTRIES if category
-}
 HOME_BASE = 9100
 HOME_TILE = HOME_BASE + len(HOME_ENTRIES) - 1
-THEME_VALUES = {"Monty Racing": "Monty", "Helios Gate": "Helios Gate", "Blinkie Kodi": "Blinkie"}
+COLUMNS = 3
+TILE_W, TILE_H, STEP_X, STEP_Y = 390, 100, 410, 118
+GRID_LEFT, GRID_TOP = 72, 324
 NATIVE_ART_SETTING = "BlinkieUseKodiFanart"
 
 
@@ -73,20 +81,8 @@ def write_xml(root, path):
     ET.ElementTree(root).write(path, encoding="utf-8", xml_declaration=True)
 
 
-def condition(theme):
-    selected = f"String.IsEqual(Skin.String({THEME_SETTING}),{theme})"
-    if theme == "Monty Racing":
-        return f"{selected} | String.IsEqual(Skin.String({THEME_SETTING}),Monty) | String.IsEmpty(Skin.String({THEME_SETTING}))"
-    if theme == "Blinkie Kodi":
-        return f"{selected} | String.IsEqual(Skin.String({THEME_SETTING}),Blinkie)"
-    return selected
-
-
-def variable(root, name, values):
-    node = element(root, "variable", {"name": name})
-    for theme, value in zip(THEMES, values):
-        element(node, "value", {"condition": condition(theme)}).text = value
-    element(node, "value").text = values[0]
+def variable(root, name, value):
+    element(element(root, "variable", {"name": name}), "value").text = value
 
 
 def image(parent, texture, left, top, width, height, **properties):
@@ -94,10 +90,10 @@ def image(parent, texture, left, top, width, height, **properties):
                    width=width, height=height, texture=texture, **properties)
 
 
-def label(parent, text, left, top, width, height, font, align="left"):
+def label(parent, text, left, top, width, height, font, align="left", color="white"):
     return element(parent, "control", {"type": "label"}, left=left, top=top,
                    width=width, height=height, label=text, font=font,
-                   textcolor="white", aligny="center", align=align)
+                   textcolor=color, aligny="center", align=align)
 
 
 def button(parent, cid, text, actions, left, top, width, height, navigation, icon=None):
@@ -111,20 +107,30 @@ def button(parent, cid, text, actions, left, top, width, height, navigation, ico
         attrs = {"condition": predicate} if predicate else {}
         element(node, "onclick", attrs).text = action
     if icon:
-        glyph = image(parent, f"icons/{icon}.png", left + 24, top + (height - 38) // 2, 38, 38,
+        glyph = image(parent, f"{icon}.png", left + 24, top + (height - 40) // 2, 40, 40,
                       aspectratio="keep")
-        glyph.find("texture").set("colordiffuse", "FFF3F4F7")
+        glyph.find("texture").set("colordiffuse", PALETTE["BlinkieAccent"])
     return node
 
 
-def destination_actions(setting, fallback, addon_type):
+def default_condition(setting, addon):
+    return f"String.IsEmpty(Skin.String({setting})) + System.HasAddon({addon})"
+
+
+def destination_actions(setting, fallback, addon_type, default_addon=None):
     available = f"!String.IsEmpty(System.AddonTitle(Skin.String({setting})))"
     favourites = f"String.IsEqual(Skin.String({setting}),favourites)"
-    return [
+    unset = f"!{favourites} + {available[1:]}"
+    actions = [
         ("ActivateWindow(favouritesbrowser)", favourites),
         (f"RunAddon($INFO[Skin.String({setting})])", f"!{favourites} + {available}"),
-        (fallback or f"Skin.SetAddon({setting},{addon_type})", f"!{favourites} + {available[1:]}"),
     ]
+    if default_addon:
+        default = default_condition(setting, default_addon)
+        actions.append((f"RunAddon({default_addon})", default))
+        unset += f" + ![{default}]"
+    actions.append((fallback or f"Skin.SetAddon({setting},{addon_type})", unset))
+    return actions
 
 
 def cinematic(parent, variable_name, native=False):
@@ -140,43 +146,43 @@ def cinematic(parent, variable_name, native=False):
     element(backdrop, "texture", {"background": "true"}).text = f"$VAR[{variable_name}]"
     overlay = element(group, "control", {"type": "image"})
     element(overlay, "include").text = "FullScreenDimensions"
-    element(overlay, "texture", {"colordiffuse": "AA081019" if native else "82070912"}).text = "colors/white.png"
+    # Backdrops are already dark on the menu side; keep the dogs visible.
+    element(overlay, "texture", {"colordiffuse": "99070402" if native else "38000000"}).text = "colors/white.png"
 
 
-def home(xml, assets):
+def home(xml):
     root = ET.Element("window")
     element(root, "defaultcontrol").text = str(HOME_TILE)
     element(root, "backgroundcolor").text = "FF08080C"
     controls = element(root, "controls")
     cinematic(controls, "BlinkieHomeArtwork")
-    for theme, (_, logo, *_colors) in THEMES.items():
-        if logo in assets:
-            image(controls, f"blinkie/{logo}", 1500, 70, 346, 176,
-                  aspectratio="keep", visible=condition(theme))
-    if SHARED_LOGO in assets:
-        image(controls, f"blinkie/{SHARED_LOGO}", 1672, 910, 174, 108, aspectratio="keep")
-    label(controls, "Blinkie Media Centre", 72, 74, 1100, 100, "font60")
-    label(controls, "$VAR[BlinkieThemeName]", 75, 165, 600, 56, "font32")
+    image(controls, f"blinkie/{LOGO_BADGE}", 72, 36, 300, 169, aspectratio="keep")
+    label(controls, "Blinkie Media Centre", 400, 52, 900, 90, "font60")
+    label(controls, "Scooter  •  Blinkie  •  Chilli", 403, 134, 700, 56, "font32",
+          color=PALETTE["BlinkieAccent"])
+    image(controls, f"blinkie/{SHARED_LOGO}", 1672, 910, 174, 108, aspectratio="keep")
     label(controls, "$INFO[System.Time]", 1450, 934, 185, 56, "font32", align="right")
-    cols = 4
-    rows = (len(HOME_ENTRIES) - 1) // cols
+    rows = (len(HOME_ENTRIES) - 1) // COLUMNS
     title, _, icon, action = HOME_ENTRIES[-1]
-    button(controls, HOME_TILE, title, [(action, None)], 72, 232, 426, 72,
-           {"onup": HOME_BASE + (rows - 1) * cols, "ondown": HOME_BASE}, icon)
+    button(controls, HOME_TILE, title, [(action, None)], GRID_LEFT, 224, TILE_W, 84,
+           {"onup": HOME_BASE + (rows - 1) * COLUMNS, "ondown": HOME_BASE}, icon)
     for index, (title, _, icon, action) in enumerate(HOME_ENTRIES[:-1]):
-        row, col = divmod(index, cols)
+        row, col = divmod(index, COLUMNS)
         text = f"$VAR[BlinkieShortcutLabel{title[-1]}]" if title.startswith("Shortcut ") else title
-        actions = destination_actions(*DESTINATIONS[title]) if title in DESTINATIONS else [(action, None)]
+        if title in DESTINATIONS:
+            actions = destination_actions(*DESTINATIONS[title], DEFAULT_ADDONS.get(title))
+        else:
+            actions = [(action, None)]
         if title == "Now Playing":
             actions = [("Fullscreen", "Player.HasMedia"), ("ActivateWindow(playercontrols)", "!Player.HasMedia")]
         navigation = {
-            "onleft": HOME_BASE + row * cols + (col - 1) % cols,
-            "onright": HOME_BASE + row * cols + (col + 1) % cols,
-            "onup": HOME_BASE + (row - 1) * cols + col if row else HOME_TILE,
-            "ondown": HOME_BASE + (row + 1) * cols + col if row + 1 < rows else HOME_TILE,
+            "onleft": HOME_BASE + row * COLUMNS + (col - 1) % COLUMNS,
+            "onright": HOME_BASE + row * COLUMNS + (col + 1) % COLUMNS,
+            "onup": HOME_BASE + (row - 1) * COLUMNS + col if row else HOME_TILE,
+            "ondown": HOME_BASE + (row + 1) * COLUMNS + col if row + 1 < rows else HOME_TILE,
         }
-        button(controls, HOME_BASE + index, text, actions, 72 + col * 450,
-               324 + row * 141, 426, 116, navigation, icon)
+        button(controls, HOME_BASE + index, text, actions, GRID_LEFT + col * STEP_X,
+               GRID_TOP + row * STEP_Y, TILE_W, TILE_H, navigation, icon)
     write_xml(root, xml / "Home.xml")
 
 
@@ -188,7 +194,7 @@ def dialog(xml, dialog_id, title, entries):
     backdrop.find("texture").set("colordiffuse", "B0000000")
     panel = image(controls, "colors/white.png", 478, 112, 964, 856)
     panel.find("texture").set("colordiffuse", "$VAR[BlinkieBackground]")
-    label(controls, title, 528, 134, 864, 92, "font45")
+    label(controls, title, 528, 134, 864, 92, "font45", color=PALETTE["BlinkieAccent"])
     for index, (text, actions) in enumerate(entries):
         navigation = {
             "onup": 9200 + (index - 1) % len(entries),
@@ -198,7 +204,7 @@ def dialog(xml, dialog_id, title, entries):
     write_xml(root, xml / f"Custom_{dialog_id}_Blinkie.xml")
 
 
-def library_hub(skin, assets):
+def library_hub(skin):
     """A native, dependency-free viewing panel reachable from the Home tile."""
     xml = skin / "xml"
     root = ET.Element("window", {"id": "1170"})
@@ -206,8 +212,7 @@ def library_hub(skin, assets):
     controls = element(root, "controls")
     cinematic(controls, "BlinkieNativeArtwork")
     label(controls, "Watch next", 72, 50, 900, 82, "font45")
-    if SHARED_LOGO in assets:
-        image(controls, f"blinkie/{SHARED_LOGO}", 1672, 910, 174, 108, aspectratio="keep")
+    image(controls, f"blinkie/{SHARED_LOGO}", 1672, 910, 174, 108, aspectratio="keep")
     entries = [
         ("Continue watching", "special://skin/playlists/inprogress_movies.xsp", "Library.HasContent(movies)"),
         ("Recently watched movies", "special://skin/playlists/blinkie_recent_movies.xsp", "Library.HasContent(movies)"),
@@ -252,7 +257,8 @@ def edit_destinations(xml):
         options = [
             ("Choose installed add-on", [(f"Skin.SetAddon({setting},{addon_type})", None)]),
             ("Open Kodi Favourites", [(f"Skin.SetString({setting},favourites)", None)]),
-            ("Use default destination" if native else "Clear destination", [(f"Skin.Reset({setting})", None)]),
+            ("Use default destination" if native or title in DEFAULT_ADDONS else "Clear destination",
+             [(f"Skin.Reset({setting})", None)]),
         ]
         if native:
             options.append(("Open Kodi default now", [(native, None)]))
@@ -266,7 +272,7 @@ def edit_destinations(xml):
     dialog(xml, SHORTCUT_DIALOG, "Edit Shortcuts", edits)
 
 
-def category_variables(includes, assets):
+def category_variables(includes):
     home_var = element(includes, "variable", {"name": "BlinkieHomeArtwork"})
     native_var = element(includes, "variable", {"name": "BlinkieNativeArtwork"})
     windows = {
@@ -277,54 +283,64 @@ def category_variables(includes, assets):
         "live-tv": "Window.IsActive(TVChannels) | Window.IsActive(TVGuide)",
         "add-ons": "Window.IsActive(AddonBrowser) | Window.IsActive(1100)",
         "favourites": "Window.IsActive(favouritesbrowser)",
-        "settings": "Window.IsActive(Settings)",
+        "settings": "Window.IsActive(Settings) | Window.IsActive(SkinSettings)",
     }
     for index, (_, category, _, _) in enumerate(HOME_ENTRIES):
-        if not category:
-            continue
-        for theme in THEMES:
-            path = CATEGORY_ART[theme, category]
-            if path not in assets:
-                continue
-            focus = f"Control.HasFocus({HOME_BASE + index})"
-            element(home_var, "value", {"condition": f"[{condition(theme)}] + {focus}"}).text = f"blinkie/{path}"
+        if category:
+            element(home_var, "value", {"condition": f"Control.HasFocus({HOME_BASE + index})"}).text = (
+                f"blinkie/categories/{category}.jpg")
     for category, window in windows.items():
-        for theme in THEMES:
-            path = CATEGORY_ART[theme, category]
-            if path in assets:
-                element(native_var, "value", {"condition": f"[{condition(theme)}] + [{window}]"}).text = f"blinkie/{path}"
-    for theme in THEMES:
-        path = CATEGORY_ART[theme, "home"]
-        element(home_var, "value", {"condition": condition(theme)}).text = f"blinkie/{path}"
-    for node in (home_var, native_var):
-        element(node, "value").text = "$VAR[BlinkieWallpaper]"
+        element(native_var, "value", {"condition": window}).text = f"blinkie/categories/{category}.jpg"
+    element(home_var, "value").text = "blinkie/categories/home.jpg"
+    element(native_var, "value").text = "$VAR[BlinkieWallpaper]"
     for suffix in (1, 2):
-        setting = f"BlinkieShortcut{suffix}"
+        title = f"Shortcut {suffix}"
+        setting = SHORTCUTS[title]
         node = element(includes, "variable", {"name": f"BlinkieShortcutLabel{suffix}"})
         element(node, "value", {"condition": f"!String.IsEmpty(Skin.String({setting}Name))"}).text = f"$INFO[Skin.String({setting}Name)]"
         element(node, "value", {"condition": f"String.IsEqual(Skin.String({setting}),favourites)"}).text = "Favourites"
         element(node, "value", {"condition": f"!String.IsEmpty(System.AddonTitle(Skin.String({setting})))"}).text = f"$INFO[System.AddonTitle(Skin.String({setting}))]"
-        element(node, "value").text = f"Shortcut {suffix}"
+        if title in DEFAULT_ADDONS:
+            addon = DEFAULT_ADDONS[title]
+            element(node, "value", {"condition": default_condition(setting, addon)}).text = f"$INFO[System.AddonTitle({addon})]"
+        element(node, "value").text = title
+
+
+def rounded(source, dest, size, radius):
+    with Image.open(source) as art:
+        art = ImageOps.fit(art.convert("RGB"), size, Image.Resampling.LANCZOS)
+    mask = Image.new("L", (size[0] * 4, size[1] * 4), 0)
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, size[0] * 4 - 1, size[1] * 4 - 1), radius=radius * 4, fill=255)
+    art.putalpha(mask.resize(size, Image.Resampling.LANCZOS))
+    art.save(dest, optimize=True)
+
+
+def branding(skin, media):
+    """Skin badge for Home, plus Blinkie add-on icon and fanart in Kodi's skin list."""
+    rounded(media / LOGO, media / LOGO_BADGE, (600, 338), 36)
+    resources = skin / "resources"
+    with Image.open(media / LOGO) as art:
+        square = ImageOps.fit(art.convert("RGB"), (512, 512), Image.Resampling.LANCZOS,
+                              centering=(0.5, 0.35))
+    square.save(resources / "icon.png", optimize=True)
+    with Image.open(media / WALLPAPER) as art:
+        ImageOps.fit(art.convert("RGB"), (1920, 1080), Image.Resampling.LANCZOS).save(
+            resources / "fanart.jpg", quality=90, optimize=True)
+    for shot in resources.glob("screenshot-*.jpg"):
+        shot.unlink()
 
 
 def apply_skin(skin: Path, artwork: Path):
     xml = skin / "xml"
     media = skin / "media" / "blinkie"
     media.mkdir()
-    for name in ("monty.jpg", THEMES["Helios Gate"][1]):
-        shutil.copyfile(artwork / name, media / name)
-    compile_artwork(artwork, media, skin / "fonts" / "NotoSans-Regular.ttf")
-    assets = {file.relative_to(media).as_posix() for file in media.rglob("*") if file.is_file()}
-    for texture in ("tile.png", "tile-focus.png"):
-        shutil.copyfile(artwork / "ui" / texture, media / texture)
+    compile_artwork(artwork, media, artwork / "fonts" / "Poppins-Bold.ttf")
+    branding(skin, media)
     includes = ET.parse(xml / "Includes.xml").getroot()
-    variable(includes, "BlinkieThemeName", list(THEMES))
-    variable(includes, "BlinkieWallpaper", [f"blinkie/{values[0]}" for values in THEMES.values()])
-    variable(includes, "BlinkieAccent", [values[2] for values in THEMES.values()])
-    variable(includes, "BlinkieBackground", [values[3] for values in THEMES.values()])
-    variable(includes, "BlinkieSecondary", [values[4] for values in THEMES.values()])
-    variable(includes, "BlinkieAltFocus", ["80" + values[2][2:] for values in THEMES.values()])
-    category_variables(includes, assets)
+    variable(includes, "BlinkieWallpaper", f"blinkie/{WALLPAPER}")
+    for name, value in PALETTE.items():
+        variable(includes, name, value)
+    category_variables(includes)
     background = includes.find("./include[@name='DefaultBackground']/definition")
     cinematic(background, "BlinkieNativeArtwork", native=True)
     write_xml(includes, xml / "Includes.xml")
@@ -335,7 +351,7 @@ def apply_skin(skin: Path, artwork: Path):
     fanart.text = f"[{fanart.text}] + Skin.HasSetting({NATIVE_ART_SETTING})"
     write_xml(root, launcher)
 
-    # Kodi's dynamic color parser accepts skin variables. Replace references in
+    # Kodi's dynamic colour parser accepts skin variables. Replace references in
     # Estuary controls and include parameters so native windows match Home.
     palette = {
         "blue": "BlinkieAccent", "selected": "BlinkieAccent",
@@ -356,11 +372,6 @@ def apply_skin(skin: Path, artwork: Path):
         if changed:
             write_xml(root, path)
 
-    home(xml, assets)
-    library_hub(skin, assets)
-    close_theme = (f"Dialog.Close({THEME_DIALOG})", None)
-    dialog(xml, THEME_DIALOG, "Choose a theme", [
-        (theme, [(f"Skin.SetString({THEME_SETTING},{THEME_VALUES[theme]})", None), close_theme])
-        for theme in THEMES
-    ])
+    home(xml)
+    library_hub(skin)
     edit_destinations(xml)

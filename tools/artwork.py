@@ -1,105 +1,295 @@
-"""Compile owner-approved source artwork into Kodi-ready textures."""
-from io import BytesIO
+"""Compile the owner-approved Blinkie masters into Kodi-ready textures.
+
+Each Home category gets its own full-screen backdrop: one of the three dogs
+(Blinkie, Scooter or Chilli) in a gold spotlight on the right, with a gold
+category emblem below. The left of the screen is kept dark for the menu tiles.
+"""
 from pathlib import Path
-from zipfile import ZipFile
 import hashlib
 import shutil
 
-from PIL import Image, ImageDraw, ImageFont, ImageOps
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont, ImageOps
 
-CATEGORIES = ("home", "movies", "tv-shows", "sports", "live-tv", "music", "add-ons", "settings")
-SIZE = (1600, 900)
+SCREEN = (1920, 1080)
+GOLD = (232, 182, 72)
+GOLD_LIGHT = (255, 222, 140)
+DARK = (14, 10, 6)
+
+# Face centre and spotlight radii of each dog in Blinkie-Kodi-Approved-Master.png.
+DOGS = {
+    "scooter": ((345, 440), (300, 380)),
+    "blinkie": ((808, 330), (330, 430)),
+    "chilli": ((1228, 440), (310, 390)),
+}
+# category: (dog or "trio", mirror, emblem)
+CATEGORIES = {
+    "home": ("trio", False, "home"),
+    "movies": ("blinkie", False, "movies"),
+    "tv-shows": ("scooter", False, "tv-shows"),
+    "sports": ("chilli", False, "sports"),
+    "live-tv": ("blinkie", True, "live-tv"),
+    "music": ("chilli", True, "music"),
+    "add-ons": ("scooter", True, "add-ons"),
+    "favourites": ("cartoon", False, "favourites"),
+    "settings": ("blinkie", False, "settings"),
+}
+# Extra icon-only glyphs for Home tiles without their own backdrop.
+EXTRA_GLYPHS = ("paw", "video-library", "music-library", "now-playing", "edit", "power")
 
 
-def load(source):
-    with Image.open(source) as image:
-        return image.convert("RGB")
+# ---------------------------------------------------------------- emblems
+def glyph(name, size=512):
+    """Draw a white emblem on transparency, supersampled for clean edges."""
+    s = size * 4
+    m = Image.new("L", (s, s), 0)
+    d = ImageDraw.Draw(m)
+    u = s / 100  # work on a 100x100 grid
+
+    def box(*v):
+        return [round(n * u) for n in v]
+
+    def cut(shape):
+        hole = Image.new("L", (s, s), 0)
+        shape(ImageDraw.Draw(hole))
+        return ImageChops.subtract(m, hole)
+
+    if name == "home":
+        d.polygon(box(50, 10, 92, 48, 82, 48, 82, 90, 18, 90, 18, 48, 8, 48), fill=255)
+        m = cut(lambda h: h.rounded_rectangle(box(40, 58, 60, 90), radius=2 * u, fill=255))
+    elif name == "movies":
+        d.rounded_rectangle(box(10, 40, 90, 88), radius=5 * u, fill=255)
+        top = Image.new("L", (s, s), 0)
+        t = ImageDraw.Draw(top)
+        t.rounded_rectangle(box(10, 22, 90, 36), radius=3 * u, fill=255)
+        for x in (20, 40, 60, 80):
+            t.polygon(box(x, 22, x + 9, 22, x + 3, 36, x - 6, 36), fill=0)
+        top = top.rotate(12, center=(10 * u, 36 * u), resample=Image.Resampling.BICUBIC)
+        m = ImageChops.lighter(m, top)
+        m = cut(lambda h: [h.polygon(box(x, 40, x + 9, 40, x + 3, 50, x - 6, 50), fill=255)
+                           for x in (24, 44, 64, 84)])
+    elif name == "tv-shows":
+        d.rounded_rectangle(box(8, 26, 92, 80), radius=7 * u, fill=255)
+        m = cut(lambda h: h.rounded_rectangle(box(15, 33, 85, 73), radius=4 * u, fill=255))
+        d = ImageDraw.Draw(m)
+        d.line(box(36, 8, 50, 24, 64, 8), fill=255, width=round(4 * u), joint="curve")
+        d.rounded_rectangle(box(34, 84, 66, 90), radius=3 * u, fill=255)
+        d.polygon(box(43, 52, 43, 66, 57, 59), fill=255)  # play mark
+    elif name == "sports":
+        foot = Image.new("L", (s, s), 0)
+        f = ImageDraw.Draw(foot)
+        f.ellipse(box(8, 28, 92, 72), fill=255)
+        f.line(box(30, 50, 70, 50), fill=0, width=round(3 * u))
+        for x in range(36, 68, 7):
+            f.line(box(x, 44, x, 56), fill=0, width=round(3 * u))
+        f.arc(box(18, 32, 82, 68), 200, 340, fill=0, width=round(2 * u))
+        f.arc(box(18, 32, 82, 68), 20, 160, fill=0, width=round(2 * u))
+        m = foot.rotate(28, resample=Image.Resampling.BICUBIC)
+    elif name == "live-tv":
+        d.ellipse(box(41, 41, 59, 59), fill=255)
+        w = round(5 * u)
+        for r in (16, 28, 40):
+            d.arc(box(50 - r, 50 - r, 50 + r, 50 + r), 135, 225, fill=255, width=w)
+            d.arc(box(50 - r, 50 - r, 50 + r, 50 + r), -45, 45, fill=255, width=w)
+    elif name == "music":
+        d.ellipse(box(10, 66, 38, 88), fill=255)
+        d.ellipse(box(58, 58, 86, 80), fill=255)
+        d.rectangle(box(31, 18, 38, 78), fill=255)
+        d.rectangle(box(79, 10, 86, 70), fill=255)
+        d.polygon(box(31, 18, 86, 10, 86, 24, 31, 32), fill=255)
+    elif name == "add-ons":
+        d.rounded_rectangle(box(14, 30, 72, 88), radius=5 * u, fill=255)
+        d.ellipse(box(32, 14, 54, 36), fill=255)      # top knob
+        d.ellipse(box(66, 48, 88, 70), fill=255)      # right knob
+        m = cut(lambda h: h.ellipse(box(6, 48, 26, 70), fill=255))  # left socket
+    elif name == "favourites":
+        d.ellipse(box(8, 16, 54, 60), fill=255)
+        d.ellipse(box(46, 16, 92, 60), fill=255)
+        d.polygon(box(11, 46, 89, 46, 50, 90), fill=255)
+    elif name == "settings":
+        d.ellipse(box(20, 20, 80, 80), fill=255)
+        tooth = Image.new("L", (s, s), 0)
+        ImageDraw.Draw(tooth).rounded_rectangle(box(42, 6, 58, 30), radius=2 * u, fill=255)
+        for a in range(0, 360, 45):
+            m = ImageChops.lighter(m, tooth.rotate(a, resample=Image.Resampling.BICUBIC))
+        m = cut(lambda h: h.ellipse(box(36, 36, 64, 64), fill=255))
+    elif name == "paw":
+        d.ellipse(box(26, 46, 74, 88), fill=255)
+        for x, y in ((12, 30), (30, 12), (54, 12), (72, 30)):
+            d.ellipse(box(x, y, x + 18, y + 24), fill=255)
+    elif name == "video-library":
+        d.rounded_rectangle(box(10, 20, 90, 80), radius=6 * u, fill=255)
+        m = cut(lambda h: [h.rectangle(box(26, 28, 74, 72), fill=255)] +
+                [h.rounded_rectangle(box(x, y, x + 8, y + 8), radius=u, fill=255)
+                 for x in (14, 78) for y in (26, 39, 52, 65)])
+        d = ImageDraw.Draw(m)
+        d.polygon(box(42, 38, 42, 62, 62, 50), fill=255)
+    elif name == "music-library":
+        d.ellipse(box(8, 8, 92, 92), fill=255)
+        m = cut(lambda h: [h.ellipse(box(14, 14, 86, 86), fill=255)])
+        d = ImageDraw.Draw(m)
+        d.ellipse(box(30, 30, 70, 70), fill=255)
+        m = cut(lambda h: h.ellipse(box(45, 45, 55, 55), fill=255))
+        d = ImageDraw.Draw(m)
+        d.arc(box(20, 20, 80, 80), 200, 250, fill=255, width=round(3 * u))
+    elif name == "now-playing":
+        d.ellipse(box(8, 8, 92, 92), fill=255)
+        m = cut(lambda h: h.ellipse(box(16, 16, 84, 84), fill=255))
+        d = ImageDraw.Draw(m)
+        d.polygon(box(40, 30, 40, 70, 72, 50), fill=255)
+    elif name == "edit":
+        pen = Image.new("L", (s, s), 0)
+        p = ImageDraw.Draw(pen)
+        p.rounded_rectangle(box(40, 4, 60, 70), radius=2 * u, fill=255)
+        p.polygon(box(40, 74, 60, 74, 50, 94), fill=255)
+        p.line(box(40, 18, 60, 18), fill=0, width=round(3 * u))
+        m = pen.rotate(-45, resample=Image.Resampling.BICUBIC)
+        d = ImageDraw.Draw(m)
+        d.rounded_rectangle(box(8, 88, 60, 94), radius=2 * u, fill=255)
+    elif name == "power":
+        d.arc(box(14, 16, 86, 88), 300, 240, fill=255, width=round(9 * u))
+        d.rounded_rectangle(box(45, 6, 55, 50), radius=5 * u, fill=255)
+    else:
+        raise ValueError(name)
+    m = m.resize((size, size), Image.Resampling.LANCZOS)
+    out = Image.new("RGBA", (size, size), (255, 255, 255, 0))
+    out.putalpha(m)
+    return out
 
 
-def grid(sheet, index):
-    col, row = index % 4, index // 4
-    w, h = sheet.size
-    return sheet.crop((round(col*w/4), round(row*h/2), round((col+1)*w/4), round((row+1)*h/2)))
+def gold_emblem(name, size):
+    mask = glyph(name, size).getchannel("A")
+    grad = Image.linear_gradient("L").resize((size, size))
+    fill = ImageOps.colorize(grad, GOLD_LIGHT, GOLD)
+    emblem = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    emblem.paste(fill, (0, 0), mask)
+    glow = Image.new("RGBA", (size, size), GOLD + (0,))
+    glow.putalpha(mask.filter(ImageFilter.GaussianBlur(size / 18)).point(lambda v: v * 0.8))
+    return Image.alpha_composite(glow, emblem)
 
 
-def compose(base, art, gold):
-    canvas = ImageOps.fit(base, SIZE, method=Image.Resampling.LANCZOS)
-    # Concentrate the category illustration above the tile grid and retain the
-    # full-screen theme artwork under the interface.
-    art = ImageOps.contain(art, (390, 214), Image.Resampling.LANCZOS)
-    x, y = 1240 - art.width, 42
-    border = "#d4a942" if gold else "#549eda"
-    ImageDraw.Draw(canvas).rounded_rectangle(
-        (x-7, y-7, x+art.width+7, y+art.height+7), radius=16,
-        fill="#090b12", outline=border, width=2,
-    )
-    canvas.paste(art, (x, y))
+# --------------------------------------------------------------- backdrops
+def radial(size, centre, radii, blur):
+    mask = Image.new("L", size, 0)
+    cx, cy = centre
+    rx, ry = radii
+    ImageDraw.Draw(mask).ellipse((cx - rx, cy - ry, cx + rx, cy + ry), fill=255)
+    return mask.filter(ImageFilter.GaussianBlur(blur))
+
+
+def base_canvas(photo):
+    """Dark warm field with a faint, blurred echo of the master artwork."""
+    field = ImageOps.fit(photo, SCREEN, Image.Resampling.LANCZOS)
+    field = field.filter(ImageFilter.GaussianBlur(40))
+    field = Image.blend(Image.new("RGB", SCREEN, DARK), field, 0.16)
+    # Keep the menu side (left) darker than the showcase side (right).
+    shade = Image.linear_gradient("L").rotate(90, expand=True).resize(SCREEN)
+    shade = shade.point(lambda v: int(150 * (1 - v / 255) ** 1.4))
+    return Image.composite(Image.new("RGB", SCREEN, (6, 4, 2)), field, shade)
+
+
+def spotlight(canvas, centre, radii):
+    glow = Image.new("RGB", SCREEN, (255, 170, 60))
+    mask = radial(SCREEN, centre, radii, 120).point(lambda v: int(v * 0.55))
+    return Image.composite(glow, canvas, mask)
+
+
+def place_dog(canvas, photo, dog, mirror, centre, height):
+    (fx, fy), (rx, ry) = DOGS[dog]
+    crop = photo.crop((fx - rx, fy - ry, fx + rx, fy + ry))
+    mask = radial(crop.size, (rx, ry), (rx * 0.70, ry * 0.80), rx * 0.14)
+    # Fade the lower edge so the dog melts into the dark field.
+    fade = Image.linear_gradient("L").resize(crop.size).point(lambda v: 255 if v < 110 else max(0, int(255 * (225 - v) / 115)))
+    mask = ImageChops.multiply(mask, fade)
+    if mirror:
+        crop, mask = ImageOps.mirror(crop), ImageOps.mirror(mask)
+    scale = height / crop.height
+    size = (round(crop.width * scale), height)
+    crop = crop.resize(size, Image.Resampling.LANCZOS)
+    mask = mask.resize(size, Image.Resampling.LANCZOS)
+    x, y = centre[0] - size[0] // 2, centre[1] - round(ry * scale)
+    canvas.paste(crop, (x, y), mask)
     return canvas
 
 
-def helios_symbol(base, category, font_path):
-    card = ImageOps.fit(base, (550, 310), method=Image.Resampling.LANCZOS)
-    card = Image.blend(card, Image.new("RGB", card.size, "#061426"), .76)
-    draw = ImageDraw.Draw(card)
-    blue = "#83c6ff"
-    if category == "sports":
-        # Field markings form a distinct sports graphic for the common menu.
-        draw.rounded_rectangle((126, 32, 424, 195), 26, outline=blue, width=6)
-        draw.line((275, 32, 275, 195), fill=blue, width=5)
-        draw.ellipse((235, 73, 315, 153), outline=blue, width=5)
-        draw.rectangle((126, 73, 169, 153), outline=blue, width=4)
-        draw.rectangle((381, 73, 424, 153), outline=blue, width=4)
+def place_cartoon(canvas, cartoon, centre, width):
+    """The illustrated trio as a gold-framed card (dogs and sun, no lettering)."""
+    art = cartoon.crop((120, 0, 1550, 700))
+    art = art.resize((width, round(art.height * width / art.width)), Image.Resampling.LANCZOS)
+    mask = Image.new("L", art.size, 0)
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, art.width - 1, art.height - 1), radius=40, fill=255)
+    x, y = centre[0] - art.width // 2, centre[1] - art.height // 2
+    canvas.paste(art, (x, y), mask)
+    ImageDraw.Draw(canvas).rounded_rectangle((x - 3, y - 3, x + art.width + 2, y + art.height + 2),
+                                             radius=42, outline=GOLD, width=6)
+    return canvas
+
+
+def backdrop(category, photo, cartoon, font_path):
+    dog, mirror, emblem = CATEGORIES[category]
+    canvas = base_canvas(photo)
+    showcase = (1530, 470)
+    canvas = spotlight(canvas, showcase, (420, 470))
+    if dog == "cartoon":
+        canvas = place_cartoon(canvas, cartoon, (1530, 420), 640)
     else:
-        draw.rounded_rectangle((154, 53, 396, 180), 18, outline=blue, width=6)
-        draw.line((233, 39, 275, 73, 316, 39), fill=blue, width=5)
-        draw.polygon(((257, 87), (257, 147), (311, 117)), fill=blue)
-        draw.line((215, 196, 335, 196), fill=blue, width=5)
-    draw.text((275, 254), category.replace("-", " ").upper(), anchor="mm",
-              font=ImageFont.truetype(str(font_path), 42), fill="#d8ecff")
-    return card
+        canvas = place_dog(canvas, photo, dog, mirror, (1530, 400), 1000)
+    canvas = canvas.convert("RGBA")
+    # Emblem and title on a soft dark plate, bottom of the showcase.
+    plate = Image.new("RGBA", SCREEN, (0, 0, 0, 0))
+    ImageDraw.Draw(plate).rounded_rectangle((1280, 742, 1790, 892), radius=36,
+                                            fill=(10, 7, 4, 205), outline=GOLD + (255,), width=3)
+    canvas = Image.alpha_composite(canvas, plate)
+    icon = gold_emblem(emblem, 116)
+    canvas.alpha_composite(icon, (1318, 759))
+    size = 58
+    font = ImageFont.truetype(str(font_path), size)
+    while font.getlength(category.replace("-", " ").upper()) > 300:
+        size -= 2
+        font = ImageFont.truetype(str(font_path), size)
+    label = category.replace("-", " ").upper()
+    ImageDraw.Draw(canvas).text((1458, 819), label, font=font, fill=GOLD_LIGHT + (255,), anchor="lm")
+    return canvas.convert("RGB")
 
 
+# ---------------------------------------------------------------- UI tiles
+def tile(focused):
+    """9-slice tile texture: warm dark glass with a gold edge when focused."""
+    size, r = 104, 22
+    im = Image.new("RGBA", (size * 4, size * 4), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    fill = (34, 24, 12, 225) if focused else (16, 11, 6, 190)
+    edge = (255, 255, 255, 245) if focused else (232, 182, 72, 70)
+    d.rounded_rectangle((4, 4, size * 4 - 5, size * 4 - 5), radius=r * 4, fill=fill,
+                        outline=edge, width=12 if focused else 5)
+    return im.resize((size, size), Image.Resampling.LANCZOS)
+
+
+# ------------------------------------------------------------------ build
 def compile_artwork(artwork: Path, media: Path, font_path: Path):
     approved = artwork / "approved"
     for row in (approved / "SHA256SUMS").read_text().splitlines():
         digest, name = row.split("  ", 1)
         if hashlib.sha256((approved / name).read_bytes()).hexdigest() != digest:
             raise ValueError(f"Approved artwork checksum mismatch: {name}")
-    photo = approved / "Blinkie-Kodi-Approved-Master.png"
-    cartoon = approved / "Blinkie-Kodi-Approved-Cartoon-Master.png"
-    shutil.copyfile(photo, media / "blinkie-home.png")
-    shutil.copyfile(cartoon, media / "blinkie-logo.png")
+    photo_path = approved / "Blinkie-Kodi-Approved-Master.png"
+    cartoon_path = approved / "Blinkie-Kodi-Approved-Cartoon-Master.png"
+    shutil.copyfile(photo_path, media / "blinkie-home.png")
+    shutil.copyfile(cartoon_path, media / "blinkie-logo.png")
     shutil.copyfile(approved / "Monty-Vision-Official-Master.jpeg", media / "monty-vision-official.jpg")
-    ticket = load(approved / "Monty-Racing-Official-Ticket-Logo-Reference.png")
-    ticket.crop((58, 40, 296, 277)).save(media / "monty-logo.png")
-    # Derive the runtime palette from the existing image's luminance.
-    # The approved source image and original Helios logo remain byte-identical.
-    helios_base = ImageOps.colorize(
-        ImageOps.grayscale(load(artwork / "helios.jpg")), "#03060d", "#499fff",
-    )
-    helios_base.save(media / "helios.jpg", quality=93, optimize=True)
-    base = {"monty": load(artwork / "monty.jpg"), "helios": helios_base,
-            "blinkie": load(photo)}
-    monty = load(approved / "Monty-Racing-Approved-Category-Designs.png")
-    helios = load(approved / "Helios-Gate-Approved-Corrected-Category-Designs.png")
-    helios_index = {"home": 0, "movies": 3, "tv-shows": 2, "music": 5, "add-ons": 6, "settings": 7}
-    with ZipFile(approved / "Blinkie-Kodi-Approved-Category-Artwork.zip") as cards:
-        if cards.testzip() is not None:
-            raise ValueError("Approved Blinkie category ZIP failed its CRC check")
-        for index, category in enumerate(CATEGORIES):
-            name = category if category == "add-ons" else category.replace("-", "_")
-            blinkie_card = load(BytesIO(cards.read(name + ".png")))
-            # Crop the titles, and omit inherited marks from the visual crops.
-            # Kodi places the exact theme and parent logos above the backdrop.
-            monty_card = grid(monty, index)
-            monty_card = monty_card.crop((12, 218, 294, 447))
-            blinkie_card = blinkie_card.crop((64, 72, 736, 690))
-            if category in helios_index:
-                helios_card = grid(helios, helios_index[category])
-                helios_card = helios_card.crop((15, 210, 299, 445))
-            else:
-                helios_card = helios_symbol(base["helios"], category, font_path)
-            for theme, card in {"monty": monty_card, "helios": helios_card, "blinkie": blinkie_card}.items():
-                dest = media / "categories" / theme / (category + ".jpg")
-                dest.parent.mkdir(parents=True, exist_ok=True)
-                compose(base[theme], card, theme != "helios").save(dest, quality=90, optimize=True)
+    with Image.open(photo_path) as image:
+        photo = image.convert("RGB")
+    with Image.open(cartoon_path) as image:
+        cartoon = image.convert("RGB")
+    (media / "categories").mkdir(exist_ok=True)
+    (media / "icons").mkdir(exist_ok=True)
+    for category in CATEGORIES:
+        if category == "home":
+            # Home keeps the approved master, untouched apart from scaling.
+            art = ImageOps.fit(photo, SCREEN, Image.Resampling.LANCZOS)
+        else:
+            art = backdrop(category, photo, cartoon, font_path)
+        art.save(media / "categories" / f"{category}.jpg", quality=90, optimize=True)
+    for name in list(CATEGORIES) + list(EXTRA_GLYPHS):
+        glyph(name, 128).save(media / "icons" / f"{name}.png", optimize=True)
+    tile(False).save(media / "tile.png")
+    tile(True).save(media / "tile-focus.png")
