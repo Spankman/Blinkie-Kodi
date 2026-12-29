@@ -30,6 +30,14 @@ def apply_setup(xml):
     ET.SubElement(button, "label").text = "Live TV setup"
     ET.SubElement(button, "include").text = "DefaultSettingButton"
     ET.SubElement(button, "onclick").text = f"RunScript({SCRIPT})"
+    for cid, label, arg in (
+            ("710", "Preview-first channel selection", "preview-first"),
+            ("711", "Live TV Back shortcut", "live-tv-back")):
+        assert root.find(f".//control[@id='{cid}']") is None
+        button = ET.SubElement(settings, "control", type="button", id=cid)
+        ET.SubElement(button, "label").text = label
+        ET.SubElement(button, "include").text = "DefaultSettingButton"
+        ET.SubElement(button, "onclick").text = f"RunScript({SCRIPT},{arg})"
     save(root, path)
 
     path = xml / "Includes_MediaMenu.xml"

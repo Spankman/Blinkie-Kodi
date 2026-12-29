@@ -36,7 +36,7 @@ def controls(window):
 
 
 def validate_live_preview(read_xml):
-    from pvr import ACTIVE, CHANNELS, GUIDE, LIVE, SETTING
+    from pvr import ACTIVE, CHANNELS, GUIDE, LIVE, SETTING, CHANNEL_PREVIEW_ID, GUIDE_PREVIEW_ID
 
     background = read_xml("Includes").find(
         "./include[@name='DefaultBackground']/definition/control[@type='videowindow']")
@@ -67,6 +67,7 @@ def validate_live_preview(read_xml):
             "ActivateWindow(pvrgroupmanager)" and manager.findtext("visible") ==
             "Window.IsActive(TVChannels) | Window.IsActive(TVGuide)",
             "Native TV group manager shortcut missing")
+    require(sidebar.find("./control[@id='6059']").findtext("onclick") == "Action(FullScreen)", "Full-screen menu shortcut missing")
     require(sidebar.find("./control[@id='6054']").findtext("onclick") == "SendClick(28)",
             "Native group selector changed")
 
@@ -82,9 +83,9 @@ def validate_live_preview(read_xml):
     require(len(guide.findall(".//include[@content='EpgGrid']")) == 4,
             "Native guide grid layouts changed")
 
-    for root, condition, width, left, top in (
-            (read_xml("Includes_PVR"), CHANNELS, 320, 510, 135),
-            (guide, GUIDE, 400, 1490, 8)):
+    for root, condition, width, left, top, bid in (
+            (read_xml("Includes_PVR"), CHANNELS, 440, 390, 85, CHANNEL_PREVIEW_ID),
+            (guide, GUIDE, 480, 1410, 0, GUIDE_PREVIEW_ID)):
         previews = root.findall(".//control[@type='group'][description='Blinkie live TV preview']")
         require(len(previews) == 1, "Expected exactly one preview per TV layout")
         group = previews[0]
@@ -98,8 +99,11 @@ def validate_live_preview(read_xml):
         require((group.findtext("left"), group.findtext("top")) ==
                 (str(left), str(top)), "Unexpected preview placement")
         require(group.findtext("./control[@type='label']/label") ==
-                "Watching: $INFO[VideoPlayer.ChannelName]",
+                "Watching: $INFO[VideoPlayer.ChannelName] • OK for full screen",
                 "Preview must label the actually playing channel")
+        click = group.find(f"./control[@id='{bid}']")
+        require(click is not None and click.findtext("onclick") == "Action(FullScreen)"
+                and click.findtext("width") == str(width), "Preview needs full-screen click target")
         require(any(v.text == f"![{condition}]" for v in root.iter("visible")),
                 "Missing original layout fallback")
 
@@ -234,6 +238,8 @@ def main(output, release=False, publish=False):
                 require(any(a.text == "RunScript(script.blinkie.setup,first-run)" and a.get("condition") == FIRST_RUN for a in home.findall("onload")), "First run setup guard missing")
                 settings = ET.fromstring(archive.read("skin.blinkie/xml/SkinSettings.xml"))
                 require(settings.findtext(".//control[@id='709']/onclick") == "RunScript(script.blinkie.setup)", "Setup shortcut missing")
+                require(settings.findtext(".//control[@id='710']/onclick") == "RunScript(script.blinkie.setup,preview-first)", "Preview-first settings shortcut missing")
+                require(settings.findtext(".//control[@id='711']/onclick") == "RunScript(script.blinkie.setup,live-tv-back)", "Back shortcut setup missing")
             elif addon_id == "repository.blinkie":
                 require(version == REPOSITORY_VERSION, "Incorrect repository installer version")
                 dependency = manifest.find("./requires/import[@addon='xbmc.addon']")

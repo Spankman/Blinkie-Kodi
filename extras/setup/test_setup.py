@@ -43,6 +43,17 @@ class SetupTests(unittest.TestCase):
             m.xbmc.executebuiltin.assert_any_call("Skin.SetBool(BlinkieLiveTVPreview)")
             self.assertFalse(any("kayo" in a.args[0] for a in install.call_args_list))
 
+    def test_preview_first_preserves_radio_and_changes_guide(self):
+        m=load()
+        with patch.object(m,"rpc",side_effect=[{"value":3},{"value":2},True,True]) as rpc:
+            m.preview_first()
+            self.assertEqual(rpc.call_args_list[2].args, ("Settings.SetSettingValue", {"setting":m.FULLSCREEN_SETTING,"value":2}))
+            self.assertEqual(rpc.call_args_list[3].args, ("Settings.SetSettingValue", {"setting":m.SELECT_SETTING,"value":1}))
+        with patch.object(m,"rpc",side_effect=[{"value":1},{"value":2},True,False,True]) as rpc:
+            with self.assertRaises(RuntimeError):
+                m.preview_first()
+            self.assertEqual(rpc.call_args_list[-1].args, ("Settings.SetSettingValue", {"setting":m.FULLSCREEN_SETTING,"value":1}))
+
     def test_presets_and_keymap_protection(self):
         m=load()
         d=m.xbmcgui.Dialog()

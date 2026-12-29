@@ -21,7 +21,10 @@ region selection screens remain in control. The wizard invokes Kodi
 InstallAddon for selected add-ons (dependencies are fetched from their own
 enabled repositories) then IPTV Merge's existing setup_addon route; that route
 creates its own playlist/EPG records and configures IPTV Simple. Live TV
-preview is enabled after the setup actions. The wizard also offers to install
+preview is enabled after the setup actions. Fresh setup also requests Kodi
+preview-first tuning, keeping radio fullscreen preference and selecting the
+channel when a programme is chosen. Existing users can opt in from Skin
+settings → General → Preview-first channel selection or Live TV Back shortcut. The wizard also offers to install
 the existing live-TV-only Back keymap on profiles without custom XML
 keymaps. Restart Kodi to activate it; existing custom maps are never overwritten. Kodi and provider confirmations
 remain visible. Each selected source may trigger a merge; times vary.
