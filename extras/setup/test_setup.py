@@ -34,14 +34,42 @@ class SetupTests(unittest.TestCase):
     def test_selected_only_with_preview(self):
         m = load()
         d=m.xbmcgui.Dialog()
-        d.yesno.return_value=True
-        d.multiselect.return_value=[0,1,2]
+        d.yesno.side_effect=[True,False]
+        d.select.return_value=0
         with patch.object(m,"existing_pvr",return_value=False),patch.object(m,"installed",return_value=True),patch.object(m,"install") as install,patch.object(m,"setup_provider") as setup,patch.object(m,"rpc",return_value={"channelgroups":[{"label":"Australia"}]}):
             m.run()
             self.assertEqual([a.args[0] for a in install.call_args_list],[m.MERGE,*[a[1] for a in m.SOURCES[:3]]])
             self.assertEqual([a.args[0] for a in setup.call_args_list],[a[1] for a in m.SOURCES[:3]])
             m.xbmc.executebuiltin.assert_any_call("Skin.SetBool(BlinkieLiveTVPreview)")
             self.assertFalse(any("kayo" in a.args[0] for a in install.call_args_list))
+
+    def test_presets_and_keymap_protection(self):
+        m=load()
+        d=m.xbmcgui.Dialog()
+        d.select.return_value=1
+        self.assertEqual(m.choose_sources(d), list(range(len(m.SOURCES))))
+        d.select.return_value=-1
+        self.assertIsNone(m.choose_sources(d))
+        m.xbmcvfs.exists.return_value=True
+        m.xbmcvfs.listdir.return_value=([], ["custom.xml"])
+        self.assertFalse(m.configure_back_key())
+        m.xbmcvfs.copy.assert_not_called()
+        m.xbmcvfs.exists.side_effect=[True,False]
+        m.xbmcvfs.listdir.return_value=([],[])
+        m.xbmcaddon.Addon().getAddonInfo.return_value="/addon"
+        m.xbmcvfs.copy.return_value=True
+        self.assertTrue(m.configure_back_key())
+        m.xbmcvfs.copy.assert_called_once()
+
+    def test_one_provider_failure_does_not_block_others(self):
+        m=load()
+        d=m.xbmcgui.Dialog()
+        d.yesno.side_effect=[True,False]
+        d.select.return_value=0
+        with patch.object(m,"existing_pvr",return_value=False),patch.object(m,"installed",return_value=True),patch.object(m,"install",side_effect=[None, RuntimeError("unavailable"), None, None]),patch.object(m,"setup_provider") as setup,patch.object(m,"rpc",return_value={}):
+            m.run()
+            self.assertEqual([a.args[0] for a in setup.call_args_list], [a[1] for a in m.SOURCES[1:3]])
+            self.assertIn("Samsung TV Plus", d.ok.call_args.args[1])
 
     def test_cancel_and_failure(self):
         m=load()
@@ -51,6 +79,7 @@ class SetupTests(unittest.TestCase):
             m.run()
             install.assert_not_called()
         d.yesno.return_value=True
+        d.select.return_value=2
         d.multiselect.return_value=[0]
         with patch.object(m,"existing_pvr",return_value=False),patch.object(m,"installed",return_value=True),patch.object(m,"install",side_effect=RuntimeError("blocked")),patch.object(m,"setup_provider") as setup:
             m.run()

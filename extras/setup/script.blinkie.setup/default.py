@@ -16,6 +16,7 @@ import xbmcvfs
 MERGE = "plugin.program.iptv.merge"
 SIMPLE = "pvr.iptvsimple"
 SLYGUY = "repository.slyguy"
+KEYMAP = "blinkie-live-tv-back.xml"
 TITLE = "Blinkie Live TV Setup"
 SOURCES = (
     ("Samsung TV Plus", "plugin.program.blinkie.countrygroups"),
@@ -82,6 +83,40 @@ def setup_provider(addon_id):
     xbmcvfs.listdir(url)
 
 
+def configure_back_key():
+    """Install the existing live-TV-only mapping on a new, uncustomized profile."""
+    folder = "special://profile/keymaps/"
+    if xbmcvfs.exists(folder):
+        _, files = xbmcvfs.listdir(folder)
+        if any(name.lower().endswith(".xml") for name in files):
+            return False
+    else:
+        if not xbmcvfs.mkdirs(folder):
+            return False
+    source = xbmcaddon.Addon().getAddonInfo("path") + "/resources/" + KEYMAP
+    dest = folder + KEYMAP
+    if xbmcvfs.exists(dest):
+        return False
+    if not xbmcvfs.copy(source, dest):
+        return False
+    return True
+
+
+def choose_sources(d):
+    preset = d.select("Choose a Live TV setup", [
+        "Recommended: Samsung, Australia and New Zealand",
+        "All available free sources (larger channel list)",
+        "Customize sources",
+    ])
+    if preset == 0:
+        return [0, 1, 2]
+    if preset == 1:
+        return list(range(len(SOURCES)))
+    if preset == 2:
+        return d.multiselect("Choose your TV sources", [name for name, _ in SOURCES], preselect=[0, 1, 2])
+    return None
+
+
 def run(first_run=False):
     d = xbmcgui.Dialog()
     xbmc.executebuiltin("Skin.SetBool(BlinkieTVSetupOffered)")
@@ -96,30 +131,45 @@ def run(first_run=False):
         return
     if not d.yesno(TITLE, "Set up free live TV, programme guide and automatic country/sports groups? Kodi will ask to install the selected providers. Paid services will not be installed."):
         return
-    chosen = d.multiselect("Choose your TV sources", [name for name, _ in SOURCES], preselect=[0,1,2])
+    chosen = choose_sources(d)
     if not chosen:
         return
     selected = [SOURCES[i][1] for i in chosen]
     try:
         install(MERGE)
+        failed = []
+        requested = []
         for addon_id in selected:
-            install(addon_id)
-        # Allow users to choose the AU region in the original add-on. Samsung
-        # opens its own region selector as part of setup_addon.
-        if "plugin.program.blinkie.au.groups" in selected:
-            xbmcaddon.Addon("plugin.video.au.freeview").openSettings()
-        for addon_id in selected:
-            setup_provider(addon_id)
+            try:
+                install(addon_id)
+                # The original provider controls its region selector.
+                if addon_id == "plugin.program.blinkie.au.groups":
+                    xbmcaddon.Addon("plugin.video.au.freeview").openSettings()
+                setup_provider(addon_id)
+                requested.append(addon_id)
+            except Exception as exc:
+                failed.append(next(name for name, key in SOURCES if key == addon_id))
+                xbmc.log("Blinkie setup: {}: {}".format(addon_id, exc), xbmc.LOGWARNING)
+        if not requested:
+            d.ok(TITLE, "No selected provider setup completed. Open IPTV Merge to finish manually.")
+            return
+        failure_note = (" Setup could not complete for: " + ", ".join(failed) + ".") if failed else ""
         xbmc.executebuiltin("Skin.SetBool(BlinkieLiveTVPreview)")
+        keymap_note = ""
+        if d.yesno(TITLE, "Make Back return directly to the full TV Guide during live TV? Movies and episodes are unaffected."):
+            if configure_back_key():
+                keymap_note = " Restart Kodi to activate the live-TV Back shortcut."
+            else:
+                keymap_note = " Existing remote customizations were not changed; Back shortcut not installed."
         # Exact success depends on live provider availability and Kodi PVR.
         try:
             groups = rpc("PVR.GetChannelGroups", {"channeltype": "tv"}).get("channelgroups", [])
         except Exception:
             groups = []
         if any(g.get("label") in ("Australia", "New Zealand", "Horse Racing", "AFL") for g in groups):
-            d.ok(TITLE, "TV groups detected. Open TV Guide to confirm channels and programme data.")
+            d.ok(TITLE, "TV groups detected. Open TV Guide to confirm channels and programme data." + failure_note + keymap_note)
         else:
-            d.ok(TITLE, "Setup requested. Open IPTV Merge and check each source and the merge result. If needed, run Merge before opening TV Guide.")
+            d.ok(TITLE, "Setup requested. Open IPTV Merge and check each source and the merge result. If needed, run Merge before opening TV Guide." + failure_note + keymap_note)
     except Exception as exc:
         d.ok(TITLE, "Setup stopped: {}. Existing selections have been retained; open IPTV Merge to finish manually. Nothing will be automatically retried.".format(exc))
 

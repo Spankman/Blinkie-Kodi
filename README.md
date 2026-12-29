@@ -2,9 +2,19 @@
 
 Blinkie Media Centre is an Estuary-derived skin for Kodi 21.2 Omega themed
 around Blinkie, Scooter and Chilli, under the Monty Vision badge. It changes
-how Kodi looks; it does not install or bundle any add-ons. Add-ons you already
-run, such as The Crew, keep working and pick up the Blinkie colours and
-backgrounds when you browse them.
+how Kodi looks and includes an optional first-run Live TV setup. Existing
+add-ons, libraries and TV configuration are not replaced.
+
+## Quick start: fresh Kodi 21.2 Omega
+
+1. Install official Kodi from your device's app store or https://kodi.tv/download/.
+2. In Kodi Settings → File manager → Add source, enter `https://spankman.github.io/Blinkie-Kodi/` and name it Blinkie. Install the `repository.blinkie-0.2.1.zip` from Settings → Add-ons → Install from zip file.
+3. Install the SlyGuy Repository from its official source `https://slyguy.uk` in the same way. Kodi must approve third-party repositories; Blinkie does not silently add them.
+4. Install from repository → Blinkie Repository → Look and feel → Skin → Blinkie Media Centre, then accept the skin change.
+5. Accept the first-run **Blinkie Live TV Setup**. Choose Recommended (Samsung, Australia and NZ), All free sources, or Customize. Select the provider regions you want when prompted. IPTV Merge and its PVR client are configured via their own installer. The live preview is enabled. Optionally install the live-TV-only Back shortcut and restart Kodi.
+6. Open TV → Guide or Channels. Check EPG and use the Group selector for countries and sports. Favourites opens Kodi's native favourites; it does not create a separate favourites-only PVR group.
+
+If you already have IPTV Merge or a PVR profile, the wizard will not reconfigure it. Use the individual Blinkie group adapters with existing sources; do not duplicate playlists. If automatic setup is interrupted, open IPTV Merge and finish manually. Kayo requires authorised subscriber access and is not installed automatically. Service availability and guide coverage depend on providers and location; premium channels are not bundled. See [setup details](extras/setup/README.md).
 
 ## What's on Home
 
@@ -56,9 +66,10 @@ channel groups**. Make a new group (e.g. Australia or New Zealand), select
 channels to add, and confirm OK. Use the existing **Group** selector to view
 the chosen country in either screen. All channels remains available.
 
-This is Kodi's native group manager, not an automatic country classifier.
-Samsung TV Plus's merged playlist uses the provider's category per channel;
-the skin cannot identify every channel's country from the PVR metadata alone.
+The native group manager is useful for manual changes. Blinkie's companion
+adapters now also create automatic country and Horse Racing/AFL groups from
+provider metadata while preserving existing playback URLs. The skin alone
+cannot classify every provider's channels.
 IPTV Merge's own channel overrides can also maintain group membership across
 merges. Check custom group persistence after the next automatic merge.
 
@@ -66,7 +77,7 @@ merges. Check custom group persistence after the next automatic merge.
 
 1. Back up Kodi userdata. Leave Estuary installed so you can switch back.
 2. **Settings → Add-ons → Install from zip file** and pick
-   `skin.blinkie-0.4.2.zip`. Allow Unknown sources if Kodi asks.
+   `skin.blinkie-0.4.3.zip` (install `script.blinkie.setup-0.1.0.zip` first if testing outside the repository). Allow Unknown sources if Kodi asks.
 3. Accept the skin change.
 
 If an earlier Blinkie version is installed, this installs over it as an update.
@@ -82,7 +93,7 @@ feel → Skin → Blinkie Media Centre → Uninstall**.
 Add the source `https://spankman.github.io/Blinkie-Kodi/`, install the
 `repository.blinkie` ZIP from it, then install **Blinkie Media Centre** from
 **Install from repository → Blinkie Repository → Look and feel → Skin**.
-Repository 0.2.1 is unchanged, so existing installs see 0.4.2 as an update
+Repository 0.2.1 is unchanged, so existing installs see 0.4.3 as an update
 once it is published.
 
 ## Build

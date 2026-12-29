@@ -14,14 +14,20 @@ then reopen Settings → Interface → Configure skin → General → Live TV se
 The wizard checks for IPTV Merge, existing PVR provider data and enabled PVR
 clients. If anything is already configured, it refuses automatic writes and
 lets the user open IPTV Merge instead. A fresh user chooses the sources;
-Samsung TV Plus, IPTV AU, and IPTV NZ are preselected. Existing provider
+Samsung TV Plus, IPTV AU, and IPTV NZ form the recommended preset. The
+all-free preset also selects Plex, Pluto, Roku and 7plus; users can instead
+choose individual sources. 7plus may require its own free login. Existing provider
 region selection screens remain in control. The wizard invokes Kodi
 InstallAddon for selected add-ons (dependencies are fetched from their own
 enabled repositories) then IPTV Merge's existing setup_addon route; that route
 creates its own playlist/EPG records and configures IPTV Simple. Live TV
-preview is enabled after the setup actions. Kodi and provider confirmations
+preview is enabled after the setup actions. The wizard also offers to install
+the existing live-TV-only Back keymap on profiles without custom XML
+keymaps. Restart Kodi to activate it; existing custom maps are never overwritten. Kodi and provider confirmations
 remain visible. Each selected source may trigger a merge; times vary.
-The wizard does not auto-retry a partial setup or claim all streams work.
+An unavailable provider is skipped and reported, so other selected providers
+can still be requested. The wizard does not auto-retry a partial setup or
+claim all streams work.
 
 All Blinkie adapters are available individually through Blinkie Repository,
 including optional Kayo Groups, which needs a valid Kayo subscription.

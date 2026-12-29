@@ -93,6 +93,9 @@ def main():
         subprocess.run([sys.executable, str(companion / "package.py")], check=True)
         setup_dir = Path(tmp) / SETUP_ID
         shutil.copytree(setup / SETUP_ID, setup_dir, ignore=shutil.ignore_patterns("__pycache__"))
+        (setup_dir / "resources").mkdir()
+        shutil.copyfile(ROOT / "extras" / "keymaps" / "blinkie-live-tv-back.xml",
+                        setup_dir / "resources" / "blinkie-live-tv-back.xml")
         package(setup_dir, OUT / SETUP_ID / SETUP_ZIP)
         shutil.copyfile(OUT / SETUP_ID / SETUP_ZIP, OUT / SETUP_ZIP)
         index = ET.Element("addons")
