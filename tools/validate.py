@@ -35,7 +35,7 @@ def controls(window):
 
 
 def validate_live_preview(read_xml):
-    from pvr import ACTIVE, CHANNELS, GUIDE, SETTING
+    from pvr import ACTIVE, CHANNELS, GUIDE, LIVE, SETTING
 
     background = read_xml("Includes").find(
         "./include[@name='DefaultBackground']/definition/control[@type='videowindow']")
@@ -48,6 +48,16 @@ def validate_live_preview(read_xml):
             and toggles[0].findtext("selected") == f"Skin.HasSetting({SETTING})"
             and toggles[0].findtext("onclick") == f"Skin.ToggleSetting({SETTING})",
             "Missing persistent opt-in toggle")
+
+    osd = read_xml("VideoOSD")
+    for cid, original, target in (("70040", "PVROSDChannels", "TVChannels"),
+                                  ("70041", "pvrchannelguide", "TVGuide")):
+        button = osd.find(f".//control[@id='{cid}']")
+        actions = [(a.text, a.get("condition")) for a in button.findall("onclick")]
+        require(actions == [("Dialog.Close(VideoOSD)", None),
+                            (f"ActivateWindow({original})", f"![{LIVE}]"),
+                            (f"ActivateWindow({target})", LIVE)],
+                "OSD must open full preview views when enabled and preserve normal behavior otherwise")
 
     sidebar = read_xml("Includes_MediaMenu").find(
         "./include[@name='PVRSideBar']/definition/control[@id='9000']")
