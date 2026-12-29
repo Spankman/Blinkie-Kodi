@@ -5,6 +5,11 @@ Existing profiles require explicit confirmation before the native IPTV Merge
 setup action is invoked for a selected provider.
 """
 import json
+import re
+import sqlite3
+import time
+from contextlib import closing
+from pathlib import Path
 import sys
 from urllib.parse import quote_plus
 
@@ -30,7 +35,41 @@ SOURCES = (
     ("7plus (account/guide availability varies)", "slyguy.7plus"),
     ("PBS Live (availability varies)", "slyguy.pbs.live"),
     ("RugbyPass TV (account/guide availability varies)", "slyguy.rugbypass.tv"),
-    ("Kayo Sports (subscription required)", "plugin.program.blinkie.kayo.groups"),
+    ("9Now", "slyguy.9now"),
+    ("10 Play", "slyguy.10play"),
+    ("SBS On Demand", "slyguy.sbs.ondemand"),
+    ("ThreeNow (NZ)", "plugin.video.three.now"),
+    ("TVNZ+", "plugin.video.tvnz.ondemand"),
+    ("Shine TV (NZ)", "slyguy.shine.tv"),
+)
+# Catalog of optional account/subscription apps from SlyGuy's published index.
+# Installing the add-on is NOT a subscription; never launch login in bulk.
+SUBSCRIPTIONS = (
+    ("Kayo Sports", "slyguy.kayo.sports"),
+    ("Stan", "plugin.video.stan.au"),
+    ("Paramount+", "slyguy.paramount.plus"),
+    ("Disney+", "slyguy.disney.plus"),
+    ("Max", "slyguy.max"),
+    ("beIN Sports", "plugin.video.beinsports.apac"),
+    ("Sky Sport Now (NZ)", "plugin.video.sky.sport.now"),
+    ("Sky Go (NZ)", "slyguy.skygo.nz"),
+    ("Neon (NZ)", "slyguy.neon"),
+    ("ESPN", "slyguy.espn"),
+    ("FOX Sports", "slyguy.fox.sports"),
+    ("Discovery+", "slyguy.discovery.plus"),
+    ("CuriosityStream", "slyguy.curiositystream"),
+    ("Nebula", "slyguy.nebula"),
+    ("Hulu", "slyguy.hulu"),
+    ("Philo", "slyguy.philo"),
+    ("Willow TV", "plugin.video.willow.tv"),
+    ("DStv", "plugin.video.dstv.now"),
+    ("Singtel TV GO", "slyguy.singtel.tv.go"),
+)
+ALIASES = (
+    {"plugin.program.blinkie.countrygroups", "slyguy.samsung.tv.plus"},
+    {"plugin.program.blinkie.au.groups", "plugin.video.au.freeview"},
+    {"plugin.program.blinkie.nz.groups", "plugin.video.nz.freeview"},
+    {"plugin.program.blinkie.kayo.groups", "slyguy.kayo.sports"},
 )
 
 
@@ -160,7 +199,7 @@ def choose_sources(d):
     if preset == 0:
         return [0, 1, 2]
     if preset == 1:
-        return [i for i, (_, addon_id) in enumerate(SOURCES) if addon_id != "plugin.program.blinkie.kayo.groups"]
+        return list(range(len(SOURCES)))
     if preset == 2:
         return d.multiselect("Choose your TV sources", [name for name, _ in SOURCES], preselect=[0, 1, 2])
     return None
@@ -178,32 +217,203 @@ def merge_manifest(addon_id):
     return data
 
 
+def merge_profile():
+    return Path(xbmcvfs.translatePath(xbmcaddon.Addon(MERGE).getAddonInfo("profile")))
+
+
+def registrations():
+    """Read only IPTV Merge 0.30.x's source registry; never mutate its DB."""
+    db = merge_profile() / "data.db"
+    uri = db.resolve().as_uri() + "?mode=ro"
+    result = {}
+    with closing(sqlite3.connect(uri, uri=True, timeout=5)) as conn:
+        for table in ("playlist", "epg"):
+            for addon_id, enabled, results in conn.execute(
+                    "SELECT path, enabled, results FROM " + table + " WHERE source_type=2"):
+                result.setdefault(addon_id, {})[table] = (bool(enabled), json.loads(results or "[]"))
+    return result
+
+
+def registered(addon_id, registry):
+    aliases = next((group for group in ALIASES if addon_id in group), {addon_id})
+    return any(key in registry for key in aliases)
+
+
+def exports_guide(addon_id):
+    data = merge_manifest(addon_id)
+    return all(isinstance(data.get(key), str) and data[key].strip() for key in ("playlist", "epg"))
+
+
+def epg_stamp():
+    result = []
+    for name in ("epg.xml", "epg.xml.gz"):
+        try:
+            stat = (merge_profile() / name).stat()
+            result.append((name, stat.st_mtime_ns, stat.st_size))
+        except FileNotFoundError:
+            pass
+    return tuple(result)
+
+
+def merge_busy():
+    return bool(xbmcgui.Window(10000).getProperty("_iptv_merge_running"))
+
+
+def wait_for_merge(addon_id, baseline, started, timeout=900):
+    """Wait for fresh source results and completed guide output, not a fixed sleep."""
+    monitor = xbmc.Monitor()
+    deadline = time.monotonic() + timeout
+    previous = None
+    while time.monotonic() < deadline:
+        try:
+            rows = registrations().get(addon_id, {})
+            stamp = epg_stamp()
+            latest = [rows[k][1][0] for k in ("playlist", "epg")
+                      if k in rows and rows[k][0] and rows[k][1]]
+            if (len(latest) == 2 and all(r[0] >= started for r in latest)
+                    and stamp and stamp != baseline and not merge_busy()):
+                if previous == stamp:
+                    return all(r[1] == 1 and re.match(r"^(?:Added )?[1-9][0-9]*\b", str(r[2])) for r in latest)
+                previous = stamp
+            else:
+                previous = None
+        except (sqlite3.Error, OSError, ValueError, TypeError, IndexError):
+            previous = None
+        if monitor.waitForAbort(3):
+            break
+    return None
+
+
+def free_choices():
+    """Curated free catalog; detect installed add-ons from these known IDs."""
+    return [(name + (" [installed]" if installed(key) else ""), key) for name, key in SOURCES]
+
+
+def add_batch(sources, confirm=True):
+    d = xbmcgui.Dialog()
+    if confirm and not d.yesno(TITLE, "Install selected free TV apps and automatically merge compatible new providers one at a time? Kodi may ask to install dependencies. Your existing sources and paid subscriptions will not be changed."):
+        return
+    try:
+        registry = registrations()
+        if merge_busy():
+            raise RuntimeError("IPTV Merge is already running")
+    except Exception as exc:
+        d.ok(TITLE, "Cannot safely check existing sources: {}. Open IPTV Merge and wait for it to finish.".format(exc))
+        return
+    messages = []
+    for index, (name, addon_id) in enumerate(sources):
+        if xbmc.Monitor().abortRequested():
+            break
+        try:
+            if registered(addon_id, registry):
+                messages.append(name + ": already registered (left unchanged)")
+                continue
+            if merge_busy():
+                messages.append("Merge busy; remaining providers not attempted.")
+                break
+            install(addon_id)
+            if not exports_guide(addon_id):
+                messages.append(name + ": installed; no playlist + EPG integration")
+                continue
+            # Refresh registry immediately before the native action.
+            registry = registrations()
+            if registered(addon_id, registry):
+                messages.append(name + ": already registered (left unchanged)")
+                continue
+            baseline, started = epg_stamp(), int(time.time())
+            d.notification(TITLE, "Merging " + name)
+        except Exception as exc:
+            messages.append(name + ": " + str(exc))
+            continue
+        try:
+            setup_provider(addon_id)
+            result = wait_for_merge(addon_id, baseline, started)
+            if result is None:
+                messages.append(name + ": merge unconfirmed; {} remaining not attempted".format(len(sources)-index-1))
+                break
+            messages.append(name + (": merged" if result else ": empty or failed playlist/EPG; check IPTV Merge"))
+            registry = registrations()
+        except Exception as exc:
+            messages.append(name + ": merge unconfirmed (" + str(exc) + "); stopped")
+            break
+    d.textviewer(TITLE, "\n".join(messages) or "Nothing selected.")
+
+
+def open_provider(addon_id):
+    native = {"plugin.program.blinkie.countrygroups": "slyguy.samsung.tv.plus",
+              "plugin.program.blinkie.au.groups": "plugin.video.au.freeview",
+              "plugin.program.blinkie.nz.groups": "plugin.video.nz.freeview"}
+    addon_id = native.get(addon_id, addon_id)
+    install(addon_id)
+    xbmc.executebuiltin("ActivateWindow(Videos,plugin://{}/,return)".format(addon_id))
+
+
+def install_subscription_apps():
+    results = []
+    for name, key in SUBSCRIPTIONS:
+        if xbmc.Monitor().abortRequested():
+            break
+        try:
+            install(key)
+            results.append(name + ": installed")
+        except Exception as exc:
+            results.append(name + ": " + str(exc))
+    xbmcgui.Dialog().textviewer(TITLE, "\n".join(results) or "No apps installed.")
+
+
+def app_menu(sources, subscription=False):
+    d = xbmcgui.Dialog()
+    while True:
+        labels = [name + (" [installed]" if installed(key) else " [install]") for name, key in sources]
+        if subscription:
+            labels += ["Install all subscription apps (no sign-in)"]
+        choice = d.select("Subscription services" if subscription else "Free TV apps", labels)
+        if choice < 0:
+            return
+        if subscription and choice == len(sources):
+            if not d.yesno(TITLE, "Install all listed subscription add-ons? No subscriptions will be purchased, no login or guide merge will run. Some apps are region-limited."):
+                continue
+            install_subscription_apps()
+            continue
+        name, key = sources[choice]
+        action = d.select(name, ["Install / open app to watch or sign in", "Add to TV Guide (after sign-in if required)"])
+        if action < 0:
+            continue
+        try:
+            if action == 0:
+                install(key)
+                open_provider(key)
+                return
+            if not d.yesno(TITLE, "Add {} to TV Guide using its native integration? Sign in first if required. Only apps exporting both playlist and EPG can be added.".format(name)):
+                continue
+            guide_key = "plugin.program.blinkie.kayo.groups" if key == "slyguy.kayo.sports" else key
+            add_batch([(name, guide_key)], confirm=False)
+        except Exception as exc:
+            d.ok(TITLE, str(exc))
+
+
 def add_existing_source():
-    """Explicit, single-source expansion; native Merge owns the registration."""
     d = xbmcgui.Dialog()
     if not installed(MERGE) or not installed(SLYGUY):
         d.ok(TITLE, "Install IPTV Merge and SlyGuy Repository first, then return here.")
         return
-    choice = d.select("Add one TV provider", [name for name, _ in SOURCES])
-    if choice < 0:
-        return
-    name, addon_id = SOURCES[choice]
-    if not d.yesno(TITLE, "Add {}? Check IPTV Merge > Playlists first: if the same provider is already listed, cancel to avoid duplicates. IPTV Merge may refresh its PVR Simple configuration and run a merge. Existing sources are not removed.".format(name)):
-        return
-    if "kayo" in addon_id and not d.yesno(TITLE, "Kayo requires your own active subscription and sign-in. Continue?"):
-        return
-    try:
-        install(addon_id)
-        data = merge_manifest(addon_id)
-        if not all(isinstance(data.get(key), str) and data[key].strip() for key in ("playlist", "epg")):
-            d.ok(TITLE, "{} does not advertise both a playlist and EPG in its installed integration. It has not been added to IPTV Merge. You can check the provider manually.".format(name))
-            return
-        if addon_id == "plugin.program.blinkie.au.groups":
-            xbmcaddon.Addon("plugin.video.au.freeview").openSettings()
-        setup_provider(addon_id)
-        d.ok(TITLE, "Registration requested for {}. Wait for the merge to finish, then check Playlists, EPG and TV Guide. Availability and subscriptions are controlled by the provider. Add another provider only after the merge finishes.".format(name))
-    except Exception as exc:
-        d.ok(TITLE, "Could not complete {}: {}. Check IPTV Merge before trying again.".format(name, exc))
+    choices = free_choices()
+    options = ["Add all free TV providers automatically", "Subscription services (optional sign-in)", "Free TV apps (open / sign in)", "Add one free TV provider", "Set up everything (free guide + subscription apps)"]
+    choice = d.select("TV providers", options)
+    if choice == 0:
+        add_batch(choices)
+    elif choice == 1:
+        app_menu(SUBSCRIPTIONS, subscription=True)
+    elif choice == 2:
+        app_menu(SOURCES)
+    elif choice == 3:
+        selected = d.select("Add one free TV provider", [name for name, _ in choices])
+        if selected >= 0:
+            add_batch([choices[selected]])
+    elif choice == 4:
+        if d.yesno(TITLE, "Install all listed free and subscription apps? Free compatible providers will be merged; paid apps will be installed only, with no login or subscription purchase."):
+            add_batch(choices, confirm=False)
+            install_subscription_apps()
 
 
 def run(first_run=False):
@@ -220,7 +430,7 @@ def run(first_run=False):
     if not installed(SLYGUY):
         d.ok(TITLE, "First install the SlyGuy Repository from its official source https://slyguy.uk using Kodi File manager and Install from zip. Then reopen Blinkie Live TV Setup in Skin settings. Blinkie will not install another repository silently.")
         return
-    if not d.yesno(TITLE, "Set up free live TV, programme guide and automatic country/sports groups? Kodi will ask to install the selected providers. Paid services are excluded from the free presets and require explicit selection."):
+    if not d.yesno(TITLE, "Set up free live TV, programme guide and automatic country/sports groups? Kodi will ask to install the selected providers. Subscription services are available separately under Add more TV providers."):
         return
     chosen = choose_sources(d)
     if not chosen:
@@ -232,20 +442,29 @@ def run(first_run=False):
         requested = []
         for addon_id in selected:
             try:
-                if "kayo" in addon_id and not d.yesno(TITLE, "Kayo requires your own active subscription and sign-in. Continue?"):
-                    continue
                 install(addon_id)
-                # The original provider controls its region selector.
-                if addon_id == "plugin.program.blinkie.au.groups":
-                    xbmcaddon.Addon("plugin.video.au.freeview").openSettings()
                 data = merge_manifest(addon_id)
                 if not all(isinstance(data.get(key), str) and data[key].strip() for key in ("playlist", "epg")):
                     raise RuntimeError("Provider does not advertise both playlist and EPG")
-                setup_provider(addon_id)
-                requested.append(addon_id)
+                baseline, started = epg_stamp(), int(time.time())
             except Exception as exc:
                 failed.append(next(name for name, key in SOURCES if key == addon_id))
                 xbmc.log("Blinkie setup: {}: {}".format(addon_id, exc), xbmc.LOGWARNING)
+                continue
+            try:
+                setup_provider(addon_id)
+                requested.append(addon_id)
+                result = wait_for_merge(addon_id, baseline, started)
+                if result is None:
+                    failed.append("Remaining providers not attempted (merge unconfirmed)")
+                    break
+                if not result:
+                    failed.append(next(name for name, key in SOURCES if key == addon_id))
+            except Exception as exc:
+                failed.append(next(name for name, key in SOURCES if key == addon_id))
+                xbmc.log("Blinkie setup: {}: {}".format(addon_id, exc), xbmc.LOGWARNING)
+                failed.append("Remaining providers not attempted (merge unconfirmed)")
+                break
         if not requested:
             d.ok(TITLE, "No selected provider setup completed. Open IPTV Merge to finish manually.")
             return

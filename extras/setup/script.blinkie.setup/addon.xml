@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<addon id="script.blinkie.setup" name="Blinkie Live TV Setup" version="0.1.2" provider-name="Blinkie Kodi">
+<addon id="script.blinkie.setup" name="Blinkie Live TV Setup" version="0.1.3" provider-name="Blinkie Kodi">
   <requires><import addon="xbmc.python" version="3.0.0"/></requires>
   <extension point="xbmc.python.script" library="default.py"><provides>executable</provides></extension>
   <extension point="xbmc.service" library="channelinfo.py" start="login"/>
   <extension point="xbmc.addon.metadata">
     <summary lang="en_GB">Guided first-time live TV setup for Blinkie</summary>
-    <description lang="en_GB">Set up selected free TV services, IPTV Merge, channel groups and the guide on a fresh Kodi profile. Add providers individually to existing IPTV Merge configurations, with explicit confirmation.</description>
+    <description lang="en_GB">Set up selected free TV services, IPTV Merge, channel groups and the guide on a fresh Kodi profile. Bulk add free providers to existing IPTV Merge configurations, with separate optional subscription apps.</description>
     <platform>all</platform>
   </extension>
 </addon>
