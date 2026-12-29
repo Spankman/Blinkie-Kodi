@@ -194,3 +194,31 @@ uses the native SlyGuy setting selection route only when the option is off,
 and verifies the resulting value. The native loopback HTTP adapter is allowed;
 external HTTP Merge URLs remain unsupported. With other versions, use
 IPTV Merge > Settings > Add-on > Remove EPG entries without matching playlist tvg-id.
+
+### 0.4.9 — Duplicate channels / backups (development)
+
+Open TV Channels or TV Guide → Channel Health → Duplicate channels / backups.
+Blinkie scans only enabled Plex Live and Samsung TV Plus (including Blinkie
+Country Groups) using the local IPTV Merge 0.30.20 database and its existing
+XMLTV guide; no streams are probed and no provider is contacted. Names alone
+are advisory. A matching schedule requires at least four contiguous future
+programmes, three distinct programme identities, at least three hours, and
+exact UTC times, titles, episode/subtitle data across the next 24 hours.
+Matching schedules are evidence of likely simulcasts, not proof of identical
+video content. Time-shifted, missing or ambiguous feeds remain separate.
+
+The optional safe exclusion action proposes at most ten backups per batch,
+ranks recent confirmed/observed playback before untested or failed streams,
+then prefers Australia when source groups identify it. Requires an unambiguous
+Kodi name + explicit channel-number match, matching schedule, and identical
+or covered playlist and Kodi group memberships. Customised entries, favourite
+groups, and opaque Kodi favourites are protected (any Kodi favourite blocks
+bulk exclusion). Native IPTV Merge visibility toggles are journalled in the
+existing Paused channels / restore list before each change. Only explicit
+batch confirmation permits changes; no immediate merge or background sweep.
+Stop playback first. Restore a backup individually and merge normally.
+No direct writes to IPTV Merge or PVR databases, no group/favourite migration,
+no automatic failover, and no claim that all matching names can be removed.
+Newly selected regions must be merged before scanning; unnumbered or
+ambiguously mapped entries are review-only. Actual Android device validation
+is required. This reduces visible output only; upstream refresh still runs.
