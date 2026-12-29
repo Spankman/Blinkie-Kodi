@@ -59,8 +59,21 @@ def run():
     previous = ("", "")
     was_active = False
     try:
+        from health import Observer, Store
+        observer = Observer(Store())
+    except Exception:
+        observer = None
+    last_health = -float("inf")
+    try:
         while not monitor.abortRequested():
-            active = xbmc.getSkinDir() == "skin.blinkie" and xbmc.getCondVisibility("Window.IsActive(TVGuide) | Window.IsActive(TVChannels)")
+            blinkie = xbmc.getSkinDir() == "skin.blinkie"
+            now = time.monotonic()
+            if observer is not None and blinkie and now - last_health >= 4:
+                observer.tick()
+                last_health = now
+            elif observer is not None and not blinkie:
+                observer.reset()
+            active = blinkie and xbmc.getCondVisibility("Window.IsActive(TVGuide) | Window.IsActive(TVChannels)")
             if active:
                 now = time.monotonic()
                 if not was_active or now - last_refresh >= 120:

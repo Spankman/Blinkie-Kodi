@@ -152,3 +152,37 @@ menu, not as fabricated TV channels. Free accounts, geographic restrictions,
 Kodi dependency errors and provider availability may still apply. No extra
 repositories are installed. Existing PVR setup is preserved, though IPTV Merge
 may refresh its own PVR Simple instance.
+
+### Channel Health (0.4.7)
+
+Open **TV Guide / TV Channels > side menu > Channel Health**, or **Skin
+settings > General > Channel Health**. The local health lists are separate
+from Kodi's native PVR channel groups: Working (observed or manually confirmed),
+Unavailable (explicit user mark), Recheck due, Untested, Horse Racing, and Find
+any channel. Normal live TV viewing is passively observed only on Blinkie;
+advancing live-video playback for at least 10 seconds records evidence, not
+a guarantee of picture quality or a provider's future availability. A user
+can manually test one selected channel and confirm the picture, or mark an
+already-tried channel unavailable. No bulk tuning, automatic stream probes,
+provider credential storage, native group edits, or channel deletion; country
+groups and favourites are not edited. Results use client ID,
+channel unique ID and name, never just name. Failure marks become due for
+recheck after 24 hours, positive marks after seven days. A recheck is a
+user-initiated playback test, not background channel scanning. Horse Racing
+uses the existing native group and conservative channel-name matching, ranking
+recently working channels first and Racing.com prominently when present.
+The addon cannot repair provider-side outages, georestrictions or missing
+subscriptions, nor does it claim every listed channel will play.
+
+Confirmed failures can optionally be paused from the merged playlist, using
+IPTV Merge 0.30.20's own Hide Channel action. Confirm the precise source
+entry; ambiguous duplicate names in the same source are refused. The native
+visibility override is checked before and after the operation, and the source
+database is read-only. No automatic merge or re-test is started; the next
+normal merge removes the paused channel, and **Paused channels / restore**
+allows manual re-inclusion. **Exclude unused guide entries** enables IPTV
+Merge's native orphan EPG removal after confirmation while playback is stopped.
+This reduces the merged output, not the upstream providers' playlist/EPG
+downloads; shared EPG IDs remain if used by another visible channel. Other
+IPTV Merge versions or remote Merge are not modified. The feature does not
+automatically classify failed streams or diagnose Android crashes.
