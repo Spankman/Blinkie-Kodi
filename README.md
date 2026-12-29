@@ -186,3 +186,11 @@ This reduces the merged output, not the upstream providers' playlist/EPG
 downloads; shared EPG IDs remain if used by another visible channel. Other
 IPTV Merge versions or remote Merge are not modified. The feature does not
 automatically classify failed streams or diagnose Android crashes.
+
+**0.4.8 correction:** IPTV Merge 0.30.20 with SlyGuy Common 0.87.13
+uses SlyGuy's own JSON settings database rather than Kodi's typed add-on
+settings API. The guide pruning shortcut now reads that database read-only,
+uses the native SlyGuy setting selection route only when the option is off,
+and verifies the resulting value. The native loopback HTTP adapter is allowed;
+external HTTP Merge URLs remain unsupported. With other versions, use
+IPTV Merge > Settings > Add-on > Remove EPG entries without matching playlist tvg-id.
