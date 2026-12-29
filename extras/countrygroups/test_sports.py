@@ -18,6 +18,12 @@ class SportsTests(unittest.TestCase):
             self.assertTrue(result.endswith("plugin://original/play"))
             self.assertEqual(transform(result,country="Australia",sports=True)[0], result)
 
+    def test_provider_group_preserves_name_logo_and_id(self):
+        source = '#EXTM3U\n#EXTINF:-1 tvg-id="id" tvg-name="Channel" tvg-logo="logo.png" group-title="News",Channel\nplugin://original/play'
+        result, _, _ = transform(source, country="Australia", provider="IPTV AU")
+        self.assertEqual(result, source.replace('group-title="News"', 'group-title="News;Australia;Source: IPTV AU"'))
+        self.assertEqual(transform(result, country="Australia", provider="IPTV AU")[0], result)
+
     def test_no_motor_racing_or_generic_sports(self):
         for name in ("Racing America", "Motor Racing", "FOX SPORTS 504", "7", "ESPN"):
             source = f'#EXTM3U\n#EXTINF:-1 tvg-id="unrelated",{name}\nurl'

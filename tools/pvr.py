@@ -7,6 +7,30 @@ LIVE = f"Skin.HasSetting({SETTING}) + PVR.IsPlayingTV + Player.HasVideo"
 CHANNELS = f"[{LIVE}] + Window.IsActive(TVChannels)"
 GUIDE = f"[{LIVE}] + Window.IsActive(TVGuide)"
 ACTIVE = f"[{CHANNELS}] | [{GUIDE}]"
+CHANNEL_PREVIEW_ID = "9101"
+GUIDE_PREVIEW_ID = "9102"
+ORIGIN_VISIBLE = "String.IsEqual(ListItem.ChannelName,Window(Home).Property(BlinkieOriginChannel)) + !String.IsEmpty(Window(Home).Property(BlinkieChannelOrigin))"
+
+
+def origin_label(parent, top, left=None, right=None, with_name=False):
+    label = add(parent, "control", type="label")
+    add(label, "top", top)
+    if left is not None:
+        add(label, "left", left)
+    if right is not None:
+        add(label, "right", right)
+    add(label, "height", 30)
+    add(label, "font", "font12")
+    add(label, "textcolor", "FFE8B648")
+    add(label, "scroll", "true")
+    add(label, "label", ("$INFO[ListItem.ChannelName]  •  " if with_name else "") + "$INFO[Window(Home).Property(BlinkieChannelOrigin)]")
+    add(label, "visible", f"[{ORIGIN_VISIBLE}] + [Window.IsActive(TVGuide) | Window.IsActive(TVChannels)]")
+    if with_name:
+        fallback = deepcopy(label)
+        fallback.find("label").text = "$INFO[ListItem.ChannelName]"
+        fallback.find("visible").text = f"![{ORIGIN_VISIBLE}]"
+        parent.append(fallback)
+
 
 
 def add(parent, tag, value=None, **attrs):
@@ -28,7 +52,7 @@ def unique(parent, query):
     return nodes[0]
 
 
-def preview(parent, predicate, left, top, width):
+def preview(parent, predicate, left, top, width, button_id, return_id):
     """Use Kodi's existing player, not a second tuner or stream."""
     group = add(parent, "control", type="group")
     add(group, "description", "Blinkie live TV preview")
@@ -37,10 +61,10 @@ def preview(parent, predicate, left, top, width):
     add(group, "top", top)
     add(group, "width", width)
     height = width * 9 // 16
-    add(group, "height", height + 38)
+    add(group, "height", height + 30)
     frame = add(group, "control", type="image")
     add(frame, "width", width)
-    add(frame, "height", height + 38)
+    add(frame, "height", height + 30)
     add(frame, "texture", "colors/white.png", colordiffuse="FF0E0A06")
     video = add(group, "control", type="videowindow")
     add(video, "left", 0)
@@ -50,13 +74,27 @@ def preview(parent, predicate, left, top, width):
     caption = add(group, "control", type="label")
     add(caption, "top", height)
     add(caption, "width", width)
-    add(caption, "height", 38)
-    add(caption, "font", "font27")
+    add(caption, "height", 30)
+    add(caption, "font", "font12")
     add(caption, "textcolor", "FFE8B648")
     add(caption, "align", "center")
     add(caption, "aligny", "center")
     add(caption, "scroll", "true")
-    add(caption, "label", "Watching: $INFO[VideoPlayer.ChannelName]")
+    add(caption, "label", "Watching: $INFO[VideoPlayer.ChannelName] • OK for full screen")
+    # Video controls themselves cannot accept clicks; overlay a transparent
+    # standard Kodi button, with a light focus highlight.
+    button = add(group, "control", type="button", id=button_id)
+    add(button, "left", 0)
+    add(button, "top", 0)
+    add(button, "width", width)
+    add(button, "height", height + 30)
+    add(button, "texturefocus", "colors/white.png", colordiffuse="25FFFFFF")
+    add(button, "texturenofocus", "-")
+    add(button, "label", "")
+    add(button, "onclick", "Action(FullScreen)")
+    for direction in ("left", "up", "down"):
+        add(button, "on" + direction, return_id)
+    add(button, "onright", return_id)
 
 
 def alternative(parent, original, predicate):
@@ -85,8 +123,37 @@ def apply_live_preview(xml):
     add(logo, "visible", f"![{CHANNELS}]")
     heading = unique(panel, "./control[@type='group'][width='600']")
     compact = alternative(panel, heading, CHANNELS)
-    compact.find("width").text = "470"
-    preview(panel, CHANNELS, 510, 135, 320)
+    compact.find("width").text = "370"
+    origin_label(heading, 215)
+    origin_label(compact, 215)
+    preview(panel, CHANNELS, 390, 85, 440, CHANNEL_PREVIEW_ID, "73")
+    scrollbar = unique(root, "./include[@name='EpgGrid']/definition/control[@id='60']")
+    grid = unique(root, "./include[@name='EpgGrid']/definition/control[@type='epggrid']")
+    for kind in ("channellayout", "focusedchannellayout"):
+        layout = unique(grid, f"./{kind}")
+        number = unique(layout, "./control[@type='label'][left='2']")
+        number.find("width").text = "70"
+        name = unique(layout, "./control[@type='label'][@id='1']")
+        name.find("left").text = "140"
+        logo = add(layout, "control", type="image")
+        add(logo, "left", 74)
+        add(logo, "top", 5)
+        add(logo, "width", 60)
+        add(logo, "height", 52)
+        add(logo, "aspectratio", "keep")
+        add(logo, "texture", "$INFO[ListItem.Icon]")
+        add(logo, "visible", "!String.IsEmpty(ListItem.Icon)")
+    original_right = unique(scrollbar, "./onright")
+    original_right.set("condition", f"![{GUIDE}]")
+    add(scrollbar, "onright", GUIDE_PREVIEW_ID, condition=GUIDE)
+
+    write(root, path)
+
+    path = xml / "MyPVRChannels.xml"
+    root = ET.parse(path).getroot()
+    scrollbar = unique(root, ".//control[@id='73']")
+    unique(scrollbar, "./onright").set("condition", f"![{CHANNELS}]")
+    add(scrollbar, "onright", CHANNEL_PREVIEW_ID, condition=CHANNELS)
     write(root, path)
 
     # Guide: retain all four timeline modes and programme details. Reserve
@@ -97,9 +164,14 @@ def apply_live_preview(xml):
     details = unique(timeline, "./control[@type='group'][height='300']")
     compact = alternative(timeline, details, GUIDE)
     heading = unique(compact, "./control[@type='group'][left='350']")
-    add(heading, "right", 470)
-    unique(compact, "./control[@type='textbox'][left='350']/right").text = "470"
-    preview(compact, GUIDE, 1490, 8, 400)
+    add(heading, "right", 535)
+    unique(compact, "./control[@type='textbox'][left='350']/right").text = "535"
+    for group, right in ((details, 30), (compact, 535)):
+        plot = unique(group, "./control[@type='textbox'][left='350']")
+        plot.find("top").text = "110"
+        plot.find("height").text = "145"
+        origin_label(group, 70, left=350, right=right, with_name=True)
+    preview(compact, GUIDE, 1410, 0, 480, GUIDE_PREVIEW_ID, "60")
     write(root, path)
 
     # Persistent opt-in, using Estuary's existing General settings group.
@@ -129,6 +201,12 @@ def apply_live_preview(xml):
     add(manager, "onclick", "ActivateWindow(pvrgroupmanager)")
     add(manager, "visible", "Window.IsActive(TVChannels) | Window.IsActive(TVGuide)")
     sidebar.insert(list(sidebar).index(group_selector) + 1, manager)
+    fullscreen = ET.Element("control", type="button", id="6059")
+    add(fullscreen, "include", "MediaMenuItemsCommon")
+    add(fullscreen, "label", "Continue in full screen")
+    add(fullscreen, "onclick", "Action(FullScreen)")
+    add(fullscreen, "visible", ACTIVE)
+    sidebar.insert(list(sidebar).index(manager) + 1, fullscreen)
     write(root, path)
 
     # The standard OSD icons open single-channel/mini-channel dialogs, not the

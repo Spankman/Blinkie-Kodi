@@ -14,6 +14,7 @@ from grouping import transform, region_index
 SAMSUNG = "plugin://slyguy.samsung.tv.plus/?_="
 PROVIDER = SAMSUNG
 COUNTRY = None
+SOURCE_NAME = "Samsung TV Plus"
 TITLE = "Blinkie Country Groups"
 METADATA = "https://i.mjh.nz/SamsungTVPlus/.channels.json.gz"
 
@@ -37,7 +38,7 @@ def playlist(output, **kwargs):
             original = os.path.join(temp, "original.m3u8")
             run_plugin(PROVIDER + "playlist&output=" + quote_plus(original))
             with open(original, encoding="utf-8", newline="") as source:
-                result, matched, total = transform(source.read(), index=index, country=COUNTRY, sports=True)
+                result, matched, total = transform(source.read(), index=index, country=COUNTRY, sports=True, provider=SOURCE_NAME)
             staged = os.path.join(temp, "grouped.m3u8")
             with open(staged, "w", encoding="utf-8", newline="") as target:
                 target.write(result)

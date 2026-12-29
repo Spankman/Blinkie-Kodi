@@ -36,7 +36,7 @@ def controls(window):
 
 
 def validate_live_preview(read_xml):
-    from pvr import ACTIVE, CHANNELS, GUIDE, LIVE, SETTING
+    from pvr import ACTIVE, CHANNELS, GUIDE, LIVE, SETTING, CHANNEL_PREVIEW_ID, GUIDE_PREVIEW_ID
 
     background = read_xml("Includes").find(
         "./include[@name='DefaultBackground']/definition/control[@type='videowindow']")
@@ -67,9 +67,13 @@ def validate_live_preview(read_xml):
             "ActivateWindow(pvrgroupmanager)" and manager.findtext("visible") ==
             "Window.IsActive(TVChannels) | Window.IsActive(TVGuide)",
             "Native TV group manager shortcut missing")
+    require(sidebar.find("./control[@id='6059']").findtext("onclick") == "Action(FullScreen)", "Full-screen menu shortcut missing")
     require(sidebar.find("./control[@id='6054']").findtext("onclick") == "SendClick(28)",
             "Native group selector changed")
 
+    grid = read_xml("Includes_PVR").find("./include[@name='EpgGrid']/definition/control[@type='epggrid']")
+    for name in ("channellayout", "focusedchannellayout"):
+        require(grid.find(f"./{name}/control[@type='image']/texture").text == "$INFO[ListItem.Icon]", "Missing channel logo")
     channels = read_xml("MyPVRChannels")
     require(channels.findtext("views") == "50,51" and
             channels.findtext("defaultcontrol") == "50" and
@@ -79,12 +83,13 @@ def validate_live_preview(read_xml):
     require(guide.findtext("views") == "50,51,52,53" and
             guide.findtext("defaultcontrol") == "50",
             "Guide views or focus changed")
+    require(any("BlinkieChannelOrigin" in (node.text or "") for node in guide.iter("label")), "Missing selected channel origin label")
     require(len(guide.findall(".//include[@content='EpgGrid']")) == 4,
             "Native guide grid layouts changed")
 
-    for root, condition, width, left, top in (
-            (read_xml("Includes_PVR"), CHANNELS, 320, 510, 135),
-            (guide, GUIDE, 400, 1490, 8)):
+    for root, condition, width, left, top, bid in (
+            (read_xml("Includes_PVR"), CHANNELS, 440, 390, 85, CHANNEL_PREVIEW_ID),
+            (guide, GUIDE, 480, 1410, 0, GUIDE_PREVIEW_ID)):
         previews = root.findall(".//control[@type='group'][description='Blinkie live TV preview']")
         require(len(previews) == 1, "Expected exactly one preview per TV layout")
         group = previews[0]
@@ -98,8 +103,11 @@ def validate_live_preview(read_xml):
         require((group.findtext("left"), group.findtext("top")) ==
                 (str(left), str(top)), "Unexpected preview placement")
         require(group.findtext("./control[@type='label']/label") ==
-                "Watching: $INFO[VideoPlayer.ChannelName]",
+                "Watching: $INFO[VideoPlayer.ChannelName] • OK for full screen",
                 "Preview must label the actually playing channel")
+        click = group.find(f"./control[@id='{bid}']")
+        require(click is not None and click.findtext("onclick") == "Action(FullScreen)"
+                and click.findtext("width") == str(width), "Preview needs full-screen click target")
         require(any(v.text == f"![{condition}]" for v in root.iter("visible")),
                 "Missing original layout fallback")
 
@@ -234,6 +242,8 @@ def main(output, release=False, publish=False):
                 require(any(a.text == "RunScript(script.blinkie.setup,first-run)" and a.get("condition") == FIRST_RUN for a in home.findall("onload")), "First run setup guard missing")
                 settings = ET.fromstring(archive.read("skin.blinkie/xml/SkinSettings.xml"))
                 require(settings.findtext(".//control[@id='709']/onclick") == "RunScript(script.blinkie.setup)", "Setup shortcut missing")
+                require(settings.findtext(".//control[@id='710']/onclick") == "RunScript(script.blinkie.setup,preview-first)", "Preview-first settings shortcut missing")
+                require(settings.findtext(".//control[@id='711']/onclick") == "RunScript(script.blinkie.setup,live-tv-back)", "Back shortcut setup missing")
             elif addon_id == "repository.blinkie":
                 require(version == REPOSITORY_VERSION, "Incorrect repository installer version")
                 dependency = manifest.find("./requires/import[@addon='xbmc.addon']")
@@ -272,7 +282,7 @@ def main(output, release=False, publish=False):
             require(set(archive.namelist()) == {f"{addon_id}/{name}" for name in names},
                     "Unexpected groups package members")
             manifest = ET.fromstring(archive.read(f"{addon_id}/addon.xml"))
-            require(manifest.get("id") == addon_id and manifest.get("version") == "0.3.0",
+            require(manifest.get("id") == addon_id and manifest.get("version") == "0.4.0",
                     "Incorrect groups manifest")
             integration = json.loads(archive.read(f"{addon_id}/.iptv_merge"))
             epgs = {
@@ -290,10 +300,12 @@ def main(output, release=False, publish=False):
         require(any(href == label == filename for href, label, _ in entries),
                 "Root listing is missing groups installer")
     with zipfile.ZipFile(output / SETUP_ID / SETUP_ZIP) as package:
-        require(set(package.namelist()) == {f"{SETUP_ID}/addon.xml", f"{SETUP_ID}/default.py", f"{SETUP_ID}/resources/blinkie-live-tv-back.xml"}, "Unexpected setup package files")
+        require(set(package.namelist()) == {f"{SETUP_ID}/addon.xml", f"{SETUP_ID}/default.py", f"{SETUP_ID}/channelinfo.py", f"{SETUP_ID}/resources/blinkie-live-tv-back.xml"}, "Unexpected setup package files")
         keymap = ET.fromstring(package.read(f"{SETUP_ID}/resources/blinkie-live-tv-back.xml"))
         require(keymap.tag == "keymap" and [child.tag for child in keymap] == ["FullscreenLiveTV"], "Back keymap must apply only to full-screen live TV")
         compile(package.read(f"{SETUP_ID}/default.py"), "default.py", "exec")
+        compile(package.read(f"{SETUP_ID}/channelinfo.py"), "channelinfo.py", "exec")
+        require(ET.fromstring(package.read(f"{SETUP_ID}/addon.xml")).find("./extension[@point='xbmc.service']").get("library") == "channelinfo.py", "Missing origin info service")
     print("Validated ZIPs, repository indexes and checksums, Blinkie Home, artwork, country groups and destination settings.")
 
 

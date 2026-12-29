@@ -43,6 +43,27 @@ class SetupTests(unittest.TestCase):
             m.xbmc.executebuiltin.assert_any_call("Skin.SetBool(BlinkieLiveTVPreview)")
             self.assertFalse(any("kayo" in a.args[0] for a in install.call_args_list))
 
+    def test_origin_membership_does_not_guess_duplicate_names(self):
+        with patch.dict(sys.modules, {"xbmc": MagicMock(), "xbmcgui": MagicMock()}):
+            spec=importlib.util.spec_from_file_location("origin_service", SCRIPT.parent / "channelinfo.py")
+            m=importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(m)
+        all_channels=[{"channelid":1,"channel":"Trackside"},{"channelid":2,"channel":"Duplicate"},{"channelid":3,"channel":"Duplicate"},{"channelid":4,"channel":"Unknown"}]
+        groups={"channelgroups":[{"label":"New Zealand","channelgroupid":1},{"label":"Source: IPTV NZ","channelgroupid":2},{"label":"Source: Samsung TV Plus","channelgroupid":3}]}
+        with patch.object(m,"rpc",return_value=groups),patch.object(m,"channels",side_effect=[all_channels,[all_channels[0],all_channels[1]],[all_channels[0]],[all_channels[1]]]):
+            self.assertEqual(m.metadata(), {"Trackside":"New Zealand | IPTV NZ"})
+
+    def test_preview_first_preserves_radio_and_changes_guide(self):
+        m=load()
+        with patch.object(m,"rpc",side_effect=[{"value":3},{"value":2},True,True]) as rpc:
+            m.preview_first()
+            self.assertEqual(rpc.call_args_list[2].args, ("Settings.SetSettingValue", {"setting":m.FULLSCREEN_SETTING,"value":2}))
+            self.assertEqual(rpc.call_args_list[3].args, ("Settings.SetSettingValue", {"setting":m.SELECT_SETTING,"value":1}))
+        with patch.object(m,"rpc",side_effect=[{"value":1},{"value":2},True,False,True]) as rpc:
+            with self.assertRaises(RuntimeError):
+                m.preview_first()
+            self.assertEqual(rpc.call_args_list[-1].args, ("Settings.SetSettingValue", {"setting":m.FULLSCREEN_SETTING,"value":1}))
+
     def test_presets_and_keymap_protection(self):
         m=load()
         d=m.xbmcgui.Dialog()

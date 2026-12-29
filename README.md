@@ -37,7 +37,14 @@ In **Settings → Interface → Configure skin → General**, enable **Live TV
 video preview**. Start a PVR TV channel, then press Back and browse TV Channels
 or TV Guide. Channels shows the preview in the upper-right information panel;
 the Guide shows it below the grid at the right, alongside programme details.
-The caption identifies the currently playing channel, not the highlighted one.
+The larger preview identifies the playing channel, not the highlighted one.
+Select the preview with a pointer, or press Right from the scrollbar and OK;
+the TV options menu also offers Continue in full screen.
+For preview-first tuning, use General → Preview-first channel selection and
+accept the native Kodi PVR settings change. The setup wizard enables this
+for a fresh profile. Manually, set PVR & Live TV → Playback → Switch to
+fullscreen to Radio channels (or Never) and Guide → Default select action
+to Switch to channel. Movies and episodes are unchanged.
 In full-screen live TV, open playback controls and select the calendar icon
 for the full guide, or remote-control icon for the full channel list. When
 preview is enabled these open the main PVR windows instead of the small
@@ -48,7 +55,7 @@ video and layout. No IPTV Merge or PVR configuration is changed.
 
 If Back already returns to the EPG when you start a channel from the EPG,
 no extra change is necessary. For Back to open the full TV Guide directly
-even when you started playback elsewhere, install the optional
+even when you started playback elsewhere, use General → Live TV Back shortcut, or manually install the optional
 [Live TV keymap](extras/keymaps/blinkie-live-tv-back.xml) in the active Kodi
 profile's `special://profile/keymaps/` directory. Restart Kodi. Android Back
 maps to Backspace in Kodi; remote Back, browser Back and Escape are also
@@ -58,6 +65,17 @@ Stop, and navigation within the OSD retain their existing mappings.
 Kodi loads keymaps from userdata, not the skin ZIP. Back up any existing
 custom keymaps, and remove this file and restart to undo. Device remote
 acceptance is required; a conflicting user keymap may override this one.
+
+## Channel identity and logos
+
+The EPG includes available channel icons and explicitly identifies the selected
+channel above the programme description. The read-only Blinkie service derives
+its country/source line from Kodi channel-group membership. It never changes
+channel names, channel IDs or existing EPG data. When several channels share a
+name with conflicting membership, the origin line is omitted rather than guessed.
+After installing the 0.4.0 adapters, run IPTV Merge again to create the new
+Source: Samsung TV Plus / IPTV AU / IPTV NZ / Kayo Sports groups. Providers using
+other sources are not automatically identified. Existing logos are reused.
 
 ## Country channel groups
 
@@ -77,7 +95,7 @@ merges. Check custom group persistence after the next automatic merge.
 
 1. Back up Kodi userdata. Leave Estuary installed so you can switch back.
 2. **Settings → Add-ons → Install from zip file** and pick
-   `skin.blinkie-0.4.3.zip` (install `script.blinkie.setup-0.1.0.zip` first if testing outside the repository). Allow Unknown sources if Kodi asks.
+   `skin.blinkie-0.4.4.zip` (install `script.blinkie.setup-0.1.1.zip` first if testing outside the repository). Allow Unknown sources if Kodi asks.
 3. Accept the skin change.
 
 If an earlier Blinkie version is installed, this installs over it as an update.
@@ -93,7 +111,7 @@ feel → Skin → Blinkie Media Centre → Uninstall**.
 Add the source `https://spankman.github.io/Blinkie-Kodi/`, install the
 `repository.blinkie` ZIP from it, then install **Blinkie Media Centre** from
 **Install from repository → Blinkie Repository → Look and feel → Skin**.
-Repository 0.2.1 is unchanged, so existing installs see 0.4.3 as an update
+Repository 0.2.1 is unchanged, so existing installs see 0.4.4 as an update
 once it is published.
 
 ## Build
