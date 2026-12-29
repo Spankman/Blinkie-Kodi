@@ -146,7 +146,7 @@ def merge_rows(path=None):
         for slug, name, number, visible, epg, pid, path, source_type, group, fields in rows:
             overrides = json.loads(fields) if fields else {}
             name = overrides.get("name", name)
-            if not isinstance(name, str) or not name or not re.fullmatch(r"[0-9]+\.[A-Za-z0-9]+(?:\.[0-9]+)?", slug):
+            if not isinstance(name, str) or not name or not re.fullmatch(r"[0-9]+\.[A-Za-z0-9+/]{6}(?:\.[0-9]+)?", slug):
                 continue
             # Source URL/path may contain credentials. Hash it; never display or store it.
             fingerprint = hashlib.sha256(json.dumps([pid, path, name, overrides.get("epg_id", epg)],

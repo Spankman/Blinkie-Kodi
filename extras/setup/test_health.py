@@ -145,12 +145,12 @@ class HealthTests(unittest.TestCase):
                     CREATE TABLE "override"(slug, fields);
                     INSERT INTO playlist VALUES(1,'secret-url-token',0,'Australia',1),
                         (2,'plugin.video.test',2,'NZ',1),(3,'disabled',2,'Other',0);
-                    INSERT INTO channel VALUES('1.abc','Racing.com',10,1,'abc',1,0),
-                        ('2.xyz','Racing.com',20,1,'xyz',2,0),
-                        ('3.abc','Racing.com',30,1,'abc',3,0),
-                        ('1.def','Other',11,1,'def',1,0),
-                        ('1.ghi','Other',12,1,'ghi',1,0);
-                    INSERT INTO "override" VALUES('2.xyz','{"visible":false}');
+                    INSERT INTO channel VALUES('1.ab+/cd','Racing.com',10,1,'abc',1,0),
+                        ('2.xyz123','Racing.com',20,1,'xyz',2,0),
+                        ('3.abc123','Racing.com',30,1,'abc',3,0),
+                        ('1.def456','Other',11,1,'def',1,0),
+                        ('1.ghi789','Other',12,1,'ghi',1,0);
+                    INSERT INTO "override" VALUES('2.xyz123','{"visible":false}');
                 """)
             before = path.read_bytes()
             rows = m.merge_rows(path)
@@ -168,7 +168,7 @@ class HealthTests(unittest.TestCase):
 
     def test_toggle_uses_native_route_and_verifies(self):
         m = load()
-        row = dict(slug="1.abc",fingerprint="same",visible=True)
+        row = dict(slug="1.ab+/cd",fingerprint="same",visible=True)
         with patch.object(m,"merge_idle"),patch.object(m,"merge_rows",side_effect=[[row],[dict(row,visible=False)]]):
             m.toggle_merge(row,False)
         self.assertIn("method=toggle_visible",m.xbmcvfs.listdir.call_args.args[0])
@@ -180,7 +180,7 @@ class HealthTests(unittest.TestCase):
 
     def test_toggle_no_repeated_toggle_or_unverified_success(self):
         m = load()
-        row = dict(slug="1.abc",fingerprint="same",visible=True)
+        row = dict(slug="1.ab+/cd",fingerprint="same",visible=True)
         with patch.object(m,"merge_idle"),patch.object(m,"merge_rows",return_value=[dict(row,visible=False)]):
             m.toggle_merge(row,False)
         m.xbmcvfs.listdir.assert_not_called()
