@@ -130,3 +130,17 @@ def apply_live_preview(xml):
     add(manager, "visible", "Window.IsActive(TVChannels) | Window.IsActive(TVGuide)")
     sidebar.insert(list(sidebar).index(group_selector) + 1, manager)
     write(root, path)
+
+    # The standard OSD icons open single-channel/mini-channel dialogs, not the
+    # main views that contain the preview. Route them to the full PVR windows
+    # only when the owner has enabled live TV preview.
+    path = xml / "VideoOSD.xml"
+    root = ET.parse(path).getroot()
+    for cid, original, target in (
+            ("70040", "PVROSDChannels", "TVChannels"),
+            ("70041", "pvrchannelguide", "TVGuide")):
+        button = unique(root, f".//control[@id='{cid}']")
+        action = unique(button, f"./onclick[.='ActivateWindow({original})']")
+        action.set("condition", f"![{LIVE}]")
+        add(button, "onclick", f"ActivateWindow({target})", condition=LIVE)
+    write(root, path)

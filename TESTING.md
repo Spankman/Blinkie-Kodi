@@ -34,3 +34,8 @@ The automated package checks and physical device acceptance are recorded indepen
 - No public deployment until the owner accepts the Android-device test.
 
 - In TV Channels and TV Guide open Options → Manage channel groups. Create Australia and New Zealand groups and assign known channels; confirm OK, then use the existing Group selector in both views. Check group persistence after a merge and Kodi restart, and ensure All channels and existing categories still work. No automatic country classification is claimed.
+
+## v0.4.2 playback navigation correction
+
+- With preview enabled, start live TV from the full EPG. Bring up playback controls. Select the calendar icon: it must open the full TV Guide grid, not just the current channel's programme pop-up. Select the remote-control icon: it must open TV Channels. In both windows confirm playback remains in the preview and the background is not playing full-screen.
+- With preview disabled, both OSD icons must retain their standard Kodi dialog behavior. Test movies, recordings and radio for no navigation regression. Physical device acceptance is still needed for video rendering. Back keymap remains optional and separate.
