@@ -189,6 +189,56 @@ class HealthTests(unittest.TestCase):
                 m.toggle_merge(row,False)
         m.xbmcvfs.listdir.assert_called_once()
 
+    def test_slyguy_settings_are_read_only_and_typed(self):
+        m = load()
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "settings.db"
+            with sqlite3.connect(path) as conn:
+                conn.execute("CREATE TABLE settings(addon_id,key,value,PRIMARY KEY(addon_id,key))")
+                conn.executemany("INSERT INTO settings VALUES(?,?,?)", [
+                    (m.MERGE,"remove_epg_orphans","true"),
+                    ("different.addon","http_url",'"http://example.invalid/"'),
+                    (m.MERGE,"wrong_type",'"true"')])
+            before = path.read_bytes()
+            self.assertTrue(m.slyguy_setting("remove_epg_orphans",False,path))
+            self.assertEqual(m.slyguy_setting("http_url","",path),"")
+            with self.assertRaises(RuntimeError):
+                m.slyguy_setting("wrong_type",False,path)
+            self.assertEqual(path.read_bytes(),before)
+
+    def test_native_prune_toggle_checked_once(self):
+        m = load()
+        d = MagicMock()
+        d.yesno.return_value = True
+        m.xbmc.Player().isPlaying.return_value = False
+        with patch.object(m,"merge_addon"),patch.object(m,"merge_idle"),patch.object(m,"slyguy_setting",side_effect=[False,False,True]):
+            m.prune_epg(d)
+        m.xbmcvfs.listdir.assert_called_once_with("plugin://plugin.program.iptv.merge/?_=setting_select&id=remove_epg_orphans")
+        m.xbmcvfs.listdir.reset_mock()
+        with patch.object(m,"merge_addon"),patch.object(m,"merge_idle"),patch.object(m,"slyguy_setting",return_value=True):
+            m.prune_epg(d)
+        m.xbmcvfs.listdir.assert_not_called()
+
+    def test_native_prune_failure_is_not_success_or_retry(self):
+        m = load()
+        d = MagicMock()
+        d.yesno.return_value = True
+        m.xbmc.Player().isPlaying.return_value = False
+        with patch.object(m,"merge_addon"),patch.object(m,"merge_idle"),patch.object(m,"slyguy_setting",return_value=False):
+            with self.assertRaises(RuntimeError):
+                m.prune_epg(d)
+        m.xbmcvfs.listdir.assert_called_once()
+        d.ok.assert_not_called()
+
+    def test_local_http_merge_allowed_remote_refused(self):
+        m = load()
+        m.xbmcaddon.Addon().getAddonInfo.return_value = m.MERGE_VERSION
+        with patch.object(m,"slyguy_setting",return_value="http://127.0.0.1:1234/"):
+            m.merge_addon()
+        with patch.object(m,"slyguy_setting",return_value="http://192.168.1.1:1234/"):
+            with self.assertRaises(RuntimeError):
+                m.merge_addon()
+
 
 if __name__ == "__main__":
     unittest.main()
