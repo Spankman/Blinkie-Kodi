@@ -304,11 +304,12 @@ def main(output, release=False, publish=False):
         require(any(href == label == filename for href, label, _ in entries),
                 "Root listing is missing groups installer")
     with zipfile.ZipFile(output / SETUP_ID / SETUP_ZIP) as package:
-        require(set(package.namelist()) == {f"{SETUP_ID}/addon.xml", f"{SETUP_ID}/default.py", f"{SETUP_ID}/channelinfo.py", f"{SETUP_ID}/health.py", f"{SETUP_ID}/resources/blinkie-live-tv-back.xml"}, "Unexpected setup package files")
+        require(set(package.namelist()) == {f"{SETUP_ID}/addon.xml", f"{SETUP_ID}/default.py", f"{SETUP_ID}/channelinfo.py", f"{SETUP_ID}/health.py", f"{SETUP_ID}/duplicates.py", f"{SETUP_ID}/resources/blinkie-live-tv-back.xml"}, "Unexpected setup package files")
         keymap = ET.fromstring(package.read(f"{SETUP_ID}/resources/blinkie-live-tv-back.xml"))
         require(keymap.tag == "keymap" and [child.tag for child in keymap] == ["FullscreenLiveTV"], "Back keymap must apply only to full-screen live TV")
         compile(package.read(f"{SETUP_ID}/default.py"), "default.py", "exec")
         compile(package.read(f"{SETUP_ID}/channelinfo.py"), "channelinfo.py", "exec")
+        compile(package.read(f"{SETUP_ID}/duplicates.py"), "duplicates.py", "exec")
         require(ET.fromstring(package.read(f"{SETUP_ID}/addon.xml")).find("./extension[@point='xbmc.service']").get("library") == "channelinfo.py", "Missing origin info service")
     print("Validated ZIPs, repository indexes and checksums, Blinkie Home, artwork, country groups and destination settings.")
 
