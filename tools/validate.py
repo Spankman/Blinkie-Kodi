@@ -34,6 +34,55 @@ def controls(window):
     return buttons
 
 
+def validate_live_preview(read_xml):
+    from pvr import ACTIVE, CHANNELS, GUIDE, SETTING
+
+    background = read_xml("Includes").find(
+        "./include[@name='DefaultBackground']/definition/control[@type='videowindow']")
+    require(background is not None and f"![{ACTIVE}]" in
+            [v.text for v in background.findall("visible")],
+            "Full-screen video must be suppressed only for active live previews")
+    settings = read_xml("SkinSettings")
+    toggles = settings.findall(".//control[@id='708']")
+    require(len(toggles) == 1 and toggles[0].get("type") == "radiobutton"
+            and toggles[0].findtext("selected") == f"Skin.HasSetting({SETTING})"
+            and toggles[0].findtext("onclick") == f"Skin.ToggleSetting({SETTING})",
+            "Missing persistent opt-in toggle")
+
+    channels = read_xml("MyPVRChannels")
+    require(channels.findtext("views") == "50,51" and
+            channels.findtext("defaultcontrol") == "50" and
+            any(i.text == "PVRInfoPanel" for i in channels.iter("include")),
+            "Channel list views or native information panel changed")
+    guide = read_xml("MyPVRGuide")
+    require(guide.findtext("views") == "50,51,52,53" and
+            guide.findtext("defaultcontrol") == "50",
+            "Guide views or focus changed")
+    require(len(guide.findall(".//include[@content='EpgGrid']")) == 4,
+            "Native guide grid layouts changed")
+
+    for root, condition, width, left, top in (
+            (read_xml("Includes_PVR"), CHANNELS, 320, 510, 135),
+            (guide, GUIDE, 400, 1490, 8)):
+        previews = root.findall(".//control[@type='group'][description='Blinkie live TV preview']")
+        require(len(previews) == 1, "Expected exactly one preview per TV layout")
+        group = previews[0]
+        require(group.findtext("visible") == condition, "Preview visibility must be live-TV only")
+        videos = group.findall("./control[@type='videowindow']")
+        require(len(videos) == 1 and videos[0].get("id") is None,
+                "Preview must use a single unfocusable native video control")
+        video = videos[0]
+        require((video.findtext("width"), video.findtext("height")) ==
+                (str(width), str(width * 9 // 16)), "Preview must be 16:9")
+        require((group.findtext("left"), group.findtext("top")) ==
+                (str(left), str(top)), "Unexpected preview placement")
+        require(group.findtext("./control[@type='label']/label") ==
+                "Watching: $INFO[VideoPlayer.ChannelName]",
+                "Preview must label the actually playing channel")
+        require(any(v.text == f"![{condition}]" for v in root.iter("visible")),
+                "Missing original layout fallback")
+
+
 def validate_skin(archive, addon_id, release, publish):
     entries = set(archive.namelist())
 
@@ -43,6 +92,7 @@ def validate_skin(archive, addon_id, release, publish):
     def media(texture):
         return f"{addon_id}/media/{texture}"
 
+    validate_live_preview(read_xml)
     home = read_xml("Home")
     buttons = controls(home)
     require(home.findtext("defaultcontrol") == str(HOME_TILE), "Home must start on its category")
