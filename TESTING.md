@@ -23,3 +23,14 @@ The automated package checks and physical device acceptance are recorded indepen
 - For Movies, TV Shows, Sports, Live TV and Music, test launch of an installed compatible add-on, Kodi Favourites and the native default. Confirm Back returns correctly and that setting a native route remains reversible.
 - In native library, PVR, music, favourites and add-on browsing, verify the themed backdrop and preserve posters and thumbnails. Toggle Kodi browsing fanart back on and verify the original backdrop returns. Test playback and any add-on-specific screens independently.
 - Confirm rollback ZIP availability, retest on the Android box and Android TV and record results in Issue #1. Development CI validates package structure. It cannot verify physical navigation, colours, persistence, proprietary add-on screens or Kodi's automatic updater in use.
+
+## v0.4.1 preview acceptance (Kodi 21.2 Android box and Android TV)
+
+- Verify the default setting is off; existing TV Channels/Guide and background video behave as before.
+- Enable **Live TV video preview** under Skin Settings → General; start a PVR TV channel and press Back. Confirm the upper-right Channels preview is playing, without a second stream or full-screen background.
+- Open the Guide, cycle every grid layout, move across times and channels, and open/close the side menu. Confirm the bottom-right preview does not hide EPG cells, the selected programme title/plot remains legible, and the caption is the actual playing channel. Select another channel, confirm full-screen playback and return to both menus.
+- Stop playback, switch to radio, play a movie, navigate away from PVR, and switch the setting off; confirm there is no orphan preview, background video returns where applicable, and original layouts return.
+- Restart Kodi; confirm setting persistence, no unexpected focus changes, and no artwork/shortcut regression. Test hardware-decoded live streams specifically; renderer behavior is not covered by static XML checks.
+- No public deployment until the owner accepts the Android-device test.
+
+- In TV Channels and TV Guide open Options → Manage channel groups. Create Australia and New Zealand groups and assign known channels; confirm OK, then use the existing Group selector in both views. Check group persistence after a merge and Kodi restart, and ensure All channels and existing categories still work. No automatic country classification is claimed.

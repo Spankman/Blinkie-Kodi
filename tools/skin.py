@@ -11,6 +11,7 @@ import xml.etree.ElementTree as ET
 from PIL import Image, ImageDraw, ImageOps
 
 from artwork import CATEGORIES, compile_artwork
+from pvr import apply_live_preview
 
 WALLPAPER = "blinkie-home.png"
 LOGO = "blinkie-logo.png"
@@ -375,3 +376,4 @@ def apply_skin(skin: Path, artwork: Path):
     home(xml)
     library_hub(skin)
     edit_destinations(xml)
+    apply_live_preview(xml)
