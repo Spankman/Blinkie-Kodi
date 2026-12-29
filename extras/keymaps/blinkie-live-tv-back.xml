@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Optional per-user Kodi 21 Omega keymap. Movies/episodes are untouched. -->
+<keymap>
+  <FullscreenLiveTV>
+    <remote>
+      <back>ActivateWindow(TVGuide)</back>
+    </remote>
+    <keyboard>
+      <backspace>ActivateWindow(TVGuide)</backspace>
+      <browser_back>ActivateWindow(TVGuide)</browser_back>
+      <escape>ActivateWindow(TVGuide)</escape>
+    </keyboard>
+  </FullscreenLiveTV>
+</keymap>

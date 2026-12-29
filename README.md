@@ -31,6 +31,21 @@ The caption identifies the currently playing channel, not the highlighted one.
 The preview is off by default; switching it off restores the original background
 video and layout. No IPTV Merge or PVR configuration is changed.
 
+## Optional Live TV Back button
+
+If Back already returns to the EPG when you start a channel from the EPG,
+no extra change is necessary. For Back to open the full TV Guide directly
+even when you started playback elsewhere, install the optional
+[Live TV keymap](extras/keymaps/blinkie-live-tv-back.xml) in the active Kodi
+profile's `special://profile/keymaps/` directory. Restart Kodi. Android Back
+maps to Backspace in Kodi; remote Back, browser Back and Escape are also
+covered. The mapping applies only to FullscreenLiveTV. Movies, episodes,
+Stop, and navigation within the OSD retain their existing mappings.
+
+Kodi loads keymaps from userdata, not the skin ZIP. Back up any existing
+custom keymaps, and remove this file and restart to undo. Device remote
+acceptance is required; a conflicting user keymap may override this one.
+
 ## Country channel groups
 
 In TV Channels or TV Guide, open the left Options menu and select **Manage
