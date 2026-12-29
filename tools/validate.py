@@ -245,6 +245,9 @@ def main(output, release=False, publish=False):
                 require(settings.findtext(".//control[@id='710']/onclick") == "RunScript(script.blinkie.setup,preview-first)", "Preview-first settings shortcut missing")
                 require(settings.findtext(".//control[@id='711']/onclick") == "RunScript(script.blinkie.setup,live-tv-back)", "Back shortcut setup missing")
                 require(settings.findtext(".//control[@id='712']/onclick") == "RunScript(script.blinkie.setup,add-source)", "Add-provider shortcut missing")
+                require(settings.findtext(".//control[@id='713']/onclick") == "RunScript(script.blinkie.setup,channel-health)", "Channel Health shortcut missing")
+                sidebar = ET.fromstring(archive.read("skin.blinkie/xml/Includes_MediaMenu.xml"))
+                require(sidebar.findtext(".//control[@id='6061']/onclick") == "RunScript(script.blinkie.setup,channel-health)", "PVR Channel Health shortcut missing")
             elif addon_id == "repository.blinkie":
                 require(version == REPOSITORY_VERSION, "Incorrect repository installer version")
                 dependency = manifest.find("./requires/import[@addon='xbmc.addon']")
@@ -301,7 +304,7 @@ def main(output, release=False, publish=False):
         require(any(href == label == filename for href, label, _ in entries),
                 "Root listing is missing groups installer")
     with zipfile.ZipFile(output / SETUP_ID / SETUP_ZIP) as package:
-        require(set(package.namelist()) == {f"{SETUP_ID}/addon.xml", f"{SETUP_ID}/default.py", f"{SETUP_ID}/channelinfo.py", f"{SETUP_ID}/resources/blinkie-live-tv-back.xml"}, "Unexpected setup package files")
+        require(set(package.namelist()) == {f"{SETUP_ID}/addon.xml", f"{SETUP_ID}/default.py", f"{SETUP_ID}/channelinfo.py", f"{SETUP_ID}/health.py", f"{SETUP_ID}/resources/blinkie-live-tv-back.xml"}, "Unexpected setup package files")
         keymap = ET.fromstring(package.read(f"{SETUP_ID}/resources/blinkie-live-tv-back.xml"))
         require(keymap.tag == "keymap" and [child.tag for child in keymap] == ["FullscreenLiveTV"], "Back keymap must apply only to full-screen live TV")
         compile(package.read(f"{SETUP_ID}/default.py"), "default.py", "exec")

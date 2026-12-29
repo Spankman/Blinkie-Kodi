@@ -495,7 +495,10 @@ def run(first_run=False):
 
 
 if __name__ == "__main__":
-    if "add-source" in sys.argv[1:]:
+    if "channel-health" in sys.argv[1:]:
+        from health import menu
+        menu()
+    elif "add-source" in sys.argv[1:]:
         add_existing_source()
     elif "preview-first" in sys.argv[1:]:
         preview_settings()

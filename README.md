@@ -152,3 +152,24 @@ menu, not as fabricated TV channels. Free accounts, geographic restrictions,
 Kodi dependency errors and provider availability may still apply. No extra
 repositories are installed. Existing PVR setup is preserved, though IPTV Merge
 may refresh its own PVR Simple instance.
+
+### Channel Health (0.4.7)
+
+Open **TV Guide / TV Channels > side menu > Channel Health**, or **Skin
+settings > General > Channel Health**. The local health lists are separate
+from Kodi's native PVR channel groups: Working (observed or manually confirmed),
+Unavailable (explicit user mark), Recheck due, Untested, Horse Racing, and Find
+any channel. Normal live TV viewing is passively observed only on Blinkie;
+advancing live-video playback for at least 10 seconds records evidence, not
+a guarantee of picture quality or a provider's future availability. A user
+can manually test one selected channel and confirm the picture, or mark an
+already-tried channel unavailable. No bulk tuning, automatic stream probes,
+provider credential storage, native group edits, or channel deletion; country
+groups, favourites and guide data remain unchanged. Results use client ID,
+channel unique ID and name, never just name. Failure marks become due for
+recheck after 24 hours, positive marks after seven days. A recheck is a
+user-initiated playback test, not background channel scanning. Horse Racing
+uses the existing native group and conservative channel-name matching, ranking
+recently working channels first and Racing.com prominently when present.
+The addon cannot repair provider-side outages, georestrictions or missing
+subscriptions, nor does it claim every listed channel will play.
