@@ -1,8 +1,8 @@
 """Optional first-run setup, using Kodi and IPTV Merge's own interfaces.
 
-Do not download third-party repositories, write provider settings, or modify
-a pre-existing Kodi PVR profile. Each selected adapter is installed from an
-enabled Kodi repository before IPTV Merge's own setup_addon action is invoked.
+Never download third-party repositories or write provider settings directly.
+Existing profiles require explicit confirmation before the native IPTV Merge
+setup action is invoked for a selected provider.
 """
 import json
 import sys
@@ -27,7 +27,10 @@ SOURCES = (
     ("Plex Live", "slyguy.plex.live"),
     ("Pluto TV", "slyguy.pluto.tv.provider"),
     ("Roku (guide availability varies)", "slyguy.roku"),
-    ("7plus (guide availability varies)", "slyguy.7plus"),
+    ("7plus (account/guide availability varies)", "slyguy.7plus"),
+    ("PBS Live (availability varies)", "slyguy.pbs.live"),
+    ("RugbyPass TV (account/guide availability varies)", "slyguy.rugbypass.tv"),
+    ("Kayo Sports (subscription required)", "plugin.program.blinkie.kayo.groups"),
 )
 
 
@@ -157,10 +160,50 @@ def choose_sources(d):
     if preset == 0:
         return [0, 1, 2]
     if preset == 1:
-        return list(range(len(SOURCES)))
+        return [i for i, (_, addon_id) in enumerate(SOURCES) if addon_id != "plugin.program.blinkie.kayo.groups"]
     if preset == 2:
         return d.multiselect("Choose your TV sources", [name for name, _ in SOURCES], preselect=[0, 1, 2])
     return None
+
+
+def merge_manifest(addon_id):
+    """Read the installed provider's actual integration; never invent a route."""
+    path = xbmcaddon.Addon(addon_id).getAddonInfo("path").rstrip("/\\") + "/.iptv_merge"
+    if not xbmcvfs.exists(path):
+        return {}
+    with xbmcvfs.File(path) as handle:
+        data = json.loads(handle.read())
+    if not isinstance(data, dict):
+        return {}
+    return data
+
+
+def add_existing_source():
+    """Explicit, single-source expansion; native Merge owns the registration."""
+    d = xbmcgui.Dialog()
+    if not installed(MERGE) or not installed(SLYGUY):
+        d.ok(TITLE, "Install IPTV Merge and SlyGuy Repository first, then return here.")
+        return
+    choice = d.select("Add one TV provider", [name for name, _ in SOURCES])
+    if choice < 0:
+        return
+    name, addon_id = SOURCES[choice]
+    if not d.yesno(TITLE, "Add {}? Check IPTV Merge > Playlists first: if the same provider is already listed, cancel to avoid duplicates. IPTV Merge may refresh its PVR Simple configuration and run a merge. Existing sources are not removed.".format(name)):
+        return
+    if "kayo" in addon_id and not d.yesno(TITLE, "Kayo requires your own active subscription and sign-in. Continue?"):
+        return
+    try:
+        install(addon_id)
+        data = merge_manifest(addon_id)
+        if not all(isinstance(data.get(key), str) and data[key].strip() for key in ("playlist", "epg")):
+            d.ok(TITLE, "{} does not advertise both a playlist and EPG in its installed integration. It has not been added to IPTV Merge. You can check the provider manually.".format(name))
+            return
+        if addon_id == "plugin.program.blinkie.au.groups":
+            xbmcaddon.Addon("plugin.video.au.freeview").openSettings()
+        setup_provider(addon_id)
+        d.ok(TITLE, "Registration requested for {}. Wait for the merge to finish, then check Playlists, EPG and TV Guide. Availability and subscriptions are controlled by the provider. Add another provider only after the merge finishes.".format(name))
+    except Exception as exc:
+        d.ok(TITLE, "Could not complete {}: {}. Check IPTV Merge before trying again.".format(name, exc))
 
 
 def run(first_run=False):
@@ -168,14 +211,16 @@ def run(first_run=False):
     xbmc.executebuiltin("Skin.SetBool(BlinkieTVSetupOffered)")
     if existing_pvr():
         if not first_run:
-            if d.yesno(TITLE, "Existing TV configuration detected. It will not be changed. Open IPTV Merge to manage your sources?"):
-                if installed(MERGE):
-                    xbmc.executebuiltin("ActivateWindow(Programs,plugin://{}/,return)".format(MERGE))
+            choice = d.select("Existing Live TV setup", ["Add another TV provider", "Open IPTV Merge"])
+            if choice == 0:
+                add_existing_source()
+            elif choice == 1 and installed(MERGE):
+                xbmc.executebuiltin("ActivateWindow(Programs,plugin://{}/,return)".format(MERGE))
         return
     if not installed(SLYGUY):
         d.ok(TITLE, "First install the SlyGuy Repository from its official source https://slyguy.uk using Kodi File manager and Install from zip. Then reopen Blinkie Live TV Setup in Skin settings. Blinkie will not install another repository silently.")
         return
-    if not d.yesno(TITLE, "Set up free live TV, programme guide and automatic country/sports groups? Kodi will ask to install the selected providers. Paid services will not be installed."):
+    if not d.yesno(TITLE, "Set up free live TV, programme guide and automatic country/sports groups? Kodi will ask to install the selected providers. Paid services are excluded from the free presets and require explicit selection."):
         return
     chosen = choose_sources(d)
     if not chosen:
@@ -187,10 +232,15 @@ def run(first_run=False):
         requested = []
         for addon_id in selected:
             try:
+                if "kayo" in addon_id and not d.yesno(TITLE, "Kayo requires your own active subscription and sign-in. Continue?"):
+                    continue
                 install(addon_id)
                 # The original provider controls its region selector.
                 if addon_id == "plugin.program.blinkie.au.groups":
                     xbmcaddon.Addon("plugin.video.au.freeview").openSettings()
+                data = merge_manifest(addon_id)
+                if not all(isinstance(data.get(key), str) and data[key].strip() for key in ("playlist", "epg")):
+                    raise RuntimeError("Provider does not advertise both playlist and EPG")
                 setup_provider(addon_id)
                 requested.append(addon_id)
             except Exception as exc:
@@ -226,7 +276,9 @@ def run(first_run=False):
 
 
 if __name__ == "__main__":
-    if "preview-first" in sys.argv[1:]:
+    if "add-source" in sys.argv[1:]:
+        add_existing_source()
+    elif "preview-first" in sys.argv[1:]:
         preview_settings()
     elif "live-tv-back" in sys.argv[1:]:
         back_settings()

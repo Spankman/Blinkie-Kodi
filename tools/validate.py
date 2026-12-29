@@ -244,6 +244,7 @@ def main(output, release=False, publish=False):
                 require(settings.findtext(".//control[@id='709']/onclick") == "RunScript(script.blinkie.setup)", "Setup shortcut missing")
                 require(settings.findtext(".//control[@id='710']/onclick") == "RunScript(script.blinkie.setup,preview-first)", "Preview-first settings shortcut missing")
                 require(settings.findtext(".//control[@id='711']/onclick") == "RunScript(script.blinkie.setup,live-tv-back)", "Back shortcut setup missing")
+                require(settings.findtext(".//control[@id='712']/onclick") == "RunScript(script.blinkie.setup,add-source)", "Add-provider shortcut missing")
             elif addon_id == "repository.blinkie":
                 require(version == REPOSITORY_VERSION, "Incorrect repository installer version")
                 dependency = manifest.find("./requires/import[@addon='xbmc.addon']")
@@ -282,7 +283,7 @@ def main(output, release=False, publish=False):
             require(set(archive.namelist()) == {f"{addon_id}/{name}" for name in names},
                     "Unexpected groups package members")
             manifest = ET.fromstring(archive.read(f"{addon_id}/addon.xml"))
-            require(manifest.get("id") == addon_id and manifest.get("version") == "0.4.0",
+            require(manifest.get("id") == addon_id and manifest.get("version") == "0.4.1",
                     "Incorrect groups manifest")
             integration = json.loads(archive.read(f"{addon_id}/.iptv_merge"))
             epgs = {

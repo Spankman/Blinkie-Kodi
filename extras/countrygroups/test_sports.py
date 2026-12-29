@@ -35,3 +35,19 @@ class SportsTests(unittest.TestCase):
         source = '#EXTM3U\n#EXTINF:-1 tvg-id="mjh-trackside-1" group-title="Sport" tvg-logo="logo" tvg-chno="23",Trackside 1\nurl'
         result, _, _ = transform(source,country="New Zealand",sports=True)
         self.assertEqual(result, source.replace('group-title="Sport"', 'group-title="Sport;Horse Racing;New Zealand"'))
+
+    def test_standard_genres_keep_original_groups_and_no_false_sports(self):
+        for native, channel, expected in [
+            ("Sport", "Motor Racing", "Other Sports"),
+            ("Sports", "Trackside 2", "Horse Racing"),
+            ("Drama", "Channel", "Entertainment"),
+            ("Film", "Channel", "Movies"),
+            ("Documentary", "Channel", "Documentaries"),
+        ]:
+            line = f'#EXTM3U\n#EXTINF:-1 tvg-id="sample" group-title="{native}",{channel}\nplugin://original/play'
+            result, _, _ = transform(line,country="Australia",sports=True,categories=True)
+            self.assertIn(expected, result)
+            self.assertIn(native, result)
+            if channel == "Trackside 2":
+                self.assertNotIn("Other Sports", result)
+            self.assertEqual(transform(result,country="Australia",sports=True,categories=True)[0],result)
