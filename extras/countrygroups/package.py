@@ -24,13 +24,13 @@ def packages():
         manifest = ET.parse(source / "addon.xml").getroot()
         manifest.set("id", addon_id)
         manifest.set("name", title)
-        manifest.set("version", "0.4.0")
+        manifest.set("version", "0.4.1")
         manifest.find("./requires/import[@addon='slyguy.samsung.tv.plus']").attrib.update(
             addon=provider, version=provider_version)
         manifest.find("./requires/import[@addon='script.module.slyguy']").set("version", library_version)
         meta = manifest.find("./extension[@point='xbmc.addon.metadata']")
-        meta.find("summary").text = "Automatic TV country and sports groups for IPTV Merge"
-        meta.find("description").text = "Adds country, Horse Racing and AFL groups to existing authorised channels; preserves the EPG and playback links."
+        meta.find("summary").text = "Automatic TV country, sports and genre groups for IPTV Merge"
+        meta.find("description").text = "Adds country, Horse Racing, AFL and standard genre groups to existing authorised channels; preserves the EPG and playback links."
         config = {"playlist": "plugin://$ID/?_=playlist&output=$FILE"}
         epgs = {
             "slyguy.samsung.tv.plus": "https://i.mjh.nz/SamsungTVPlus/all.xml.gz",

@@ -13,6 +13,7 @@ def load():
         spec = importlib.util.spec_from_file_location("blinkie_wizard_test", SCRIPT)
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
+    module.merge_manifest = MagicMock(return_value={"playlist":"plugin://provider/playlist", "epg":"https://example.invalid/epg"})
     return module
 
 
@@ -68,7 +69,7 @@ class SetupTests(unittest.TestCase):
         m=load()
         d=m.xbmcgui.Dialog()
         d.select.return_value=1
-        self.assertEqual(m.choose_sources(d), list(range(len(m.SOURCES))))
+        self.assertEqual(m.choose_sources(d), [i for i, (_, addon_id) in enumerate(m.SOURCES) if addon_id != "plugin.program.blinkie.kayo.groups"])
         d.select.return_value=-1
         self.assertIsNone(m.choose_sources(d))
         m.xbmcvfs.exists.return_value=True
@@ -105,6 +106,23 @@ class SetupTests(unittest.TestCase):
         with patch.object(m,"existing_pvr",return_value=False),patch.object(m,"installed",return_value=True),patch.object(m,"install",side_effect=RuntimeError("blocked")),patch.object(m,"setup_provider") as setup:
             m.run()
             setup.assert_not_called()
+
+    def test_add_existing_provider_requires_confirmation_and_epg(self):
+        m = load()
+        d = m.xbmcgui.Dialog()
+        d.select.return_value = 3
+        with patch.object(m,"installed",return_value=True),patch.object(m,"install") as install,patch.object(m,"setup_provider") as setup:
+            d.yesno.return_value = False
+            m.add_existing_source()
+            install.assert_not_called()
+            setup.assert_not_called()
+            d.yesno.return_value = True
+            m.merge_manifest.return_value = {"playlist":"plugin://provider/playlist"}
+            m.add_existing_source()
+            setup.assert_not_called()
+            m.merge_manifest.return_value = {"playlist":"plugin://provider/playlist","epg":"https://example.invalid/epg"}
+            m.add_existing_source()
+            setup.assert_called_once_with("slyguy.plex.live")
 
     def test_existing_profile_or_enabled_client_is_protected(self):
         m=load()

@@ -127,3 +127,20 @@ python tools/validate.py --publish
 All category backdrops, icons and tile textures are generated from the two
 approved Blinkie masters by `tools/artwork.py`; nothing is hand-edited.
 Labels use Poppins Bold (SIL OFL, `artwork/fonts/`).
+
+
+### Expanding an existing Live TV installation (0.4.5)
+
+In Blinkie Skin settings > General, select **Add more TV providers**. Select one
+source, confirm it is not already in IPTV Merge, and wait for its merge before
+adding another. The wizard checks the installed add-on's real `.iptv_merge`
+manifest and requires both playlist and EPG entries; it does not assume an
+unverified provider is playable. Free providers may be region-limited; Kayo
+requires an active subscription. Existing native sources and EPG associations
+are not removed. IPTV Merge's normal setup action may refresh its own PVR
+Simple instance. No extra repositories are installed automatically.
+The Blinkie adapters add common genre groups from explicit source categories
+in addition to country, racing, AFL, and source groups; original groups,
+channel names, logos, stream URLs, and guide IDs remain unchanged. Other
+providers retain their own native group labels. No generic LG channel source
+is bundled. Channels and EPG availability are determined by the provider.

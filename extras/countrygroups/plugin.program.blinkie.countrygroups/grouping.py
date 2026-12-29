@@ -57,7 +57,31 @@ def sports_groups(ids, name):
     return groups
 
 
-def transform(playlist, index=None, country=None, sports=False, provider=None):
+# Only classify from existing explicit provider categories; do not infer a
+# genre from a programme title or a channel number.
+CATEGORY_ALIASES = {
+    "news": "News", "news & weather": "News", "weather": "News",
+    "movie": "Movies", "movies": "Movies", "film": "Movies", "films": "Movies",
+    "entertainment": "Entertainment", "drama": "Entertainment", "comedy": "Entertainment",
+    "reality": "Entertainment", "reality-tv": "Entertainment", "variety": "Entertainment",
+    "kids": "Kids", "children": "Kids", "family": "Kids",
+    "documentary": "Documentaries", "documentaries": "Documentaries", "history": "Documentaries",
+    "music": "Music", "lifestyle": "Lifestyle", "cooking": "Lifestyle", "travel": "Lifestyle",
+    "sport": "Other Sports", "sports": "Other Sports", "golf": "Other Sports",
+    "soccer": "Other Sports", "football": "Other Sports", "motor sports": "Other Sports",
+    "motorsport": "Other Sports", "motor racing": "Other Sports",
+}
+
+
+def category_groups(existing, extra):
+    result = {CATEGORY_ALIASES.get(" ".join(group.casefold().split())) for group in existing}
+    result.discard(None)
+    if extra.intersection({"Horse Racing", "AFL"}):
+        result.discard("Other Sports")
+    return result
+
+
+def transform(playlist, index=None, country=None, sports=False, provider=None, categories=False):
     if not playlist.lstrip("\ufeff").startswith("#EXTM3U"):
         raise ValueError("Invalid source playlist")
     output = []
@@ -89,11 +113,13 @@ def transform(playlist, index=None, country=None, sports=False, provider=None):
             ids = {m.group(2) for key, m in attributes.items() if key in ("tvg-id", "channel-id")}
             name = attributes["tvg-name"].group(2) if "tvg-name" in attributes else title[1:]
             extra.update(sports_groups(ids, name))
+        group = attributes.get("group-title")
+        groups = group.group(2).split(";") if group else []
+        if categories:
+            extra.update(category_groups(groups, extra))
         if not extra:
             output.append(line)
             continue
-        group = attributes.get("group-title")
-        groups = group.group(2).split(";") if group else []
         groups = list(dict.fromkeys(g.strip() for g in groups if g.strip()))
         groups.extend(c for c in sorted(extra) if c not in groups)
         value = ";".join(groups)

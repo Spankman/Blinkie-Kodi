@@ -38,7 +38,7 @@ def playlist(output, **kwargs):
             original = os.path.join(temp, "original.m3u8")
             run_plugin(PROVIDER + "playlist&output=" + quote_plus(original))
             with open(original, encoding="utf-8", newline="") as source:
-                result, matched, total = transform(source.read(), index=index, country=COUNTRY, sports=True, provider=SOURCE_NAME)
+                result, matched, total = transform(source.read(), index=index, country=COUNTRY, sports=True, provider=SOURCE_NAME, categories=True)
             staged = os.path.join(temp, "grouped.m3u8")
             with open(staged, "w", encoding="utf-8", newline="") as target:
                 target.write(result)
