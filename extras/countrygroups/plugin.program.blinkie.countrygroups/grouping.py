@@ -29,9 +29,37 @@ def region_index(data):
     return index
 
 
-def add_country_groups(playlist, index):
+# Exact provider identifiers and channel names, not event titles or broad
+# keywords like "racing" (which would also match motor racing).
+HORSE_IDS = {
+    "mjh-racing-fast", "mjh-racingwa-fast", "mjh-sky-racing-1",
+    "mjh-sky-racing-2", "mjh-sky-racing-thoroughbred", "mjh-trackside-1",
+    "mjh-trackside-2", "mjh-trackside-premier",
+}
+HORSE_NAMES = {
+    "racing.com", "racing wa", "sky racing 1", "sky racing #1",
+    "sky racing 2", "sky racing #2", "sky racing - thoroughbred central",
+    "sky thoroughbred central", "trackside 1", "trackside 2",
+    "trackside premier", "trackside premiere", "racing tv", "at the races",
+    "fanduel tv", "tvg", "equidia", "sky sports racing",
+}
+AFL_NAMES = {"fox footy", "fox footy hd", "fox footy 504", "fox 504",
+             "afl", "afl tv", "7afl"}
+
+
+def sports_groups(ids, name):
+    name = " ".join(name.casefold().split())
+    groups = set()
+    if HORSE_IDS.intersection(ids) or name in HORSE_NAMES:
+        groups.add("Horse Racing")
+    if name in AFL_NAMES:
+        groups.add("AFL")
+    return groups
+
+
+def transform(playlist, index=None, country=None, sports=False):
     if not playlist.lstrip("\ufeff").startswith("#EXTM3U"):
-        raise ValueError("Invalid Samsung playlist")
+        raise ValueError("Invalid source playlist")
     output = []
     matched = total = 0
     for line in playlist.splitlines(keepends=True):
@@ -43,21 +71,27 @@ def add_country_groups(playlist, index):
         newline = line[len(content):]
         parts = TITLE_SEPARATOR.fullmatch(content)
         if not parts:
-            raise ValueError("Invalid Samsung EXTINF record")
+            raise ValueError("Invalid EXTINF record")
         header, title = parts.groups()
         attributes = {m.group(1).lower(): m for m in ATTRIBUTE.finditer(header)}
         channel = attributes.get("tvg-id")
         if not channel:
-            raise ValueError("Missing Samsung tvg-id")
-        countries = index.get(channel.group(2))
-        if not countries:
+            raise ValueError("Missing tvg-id")
+        countries = set(index.get(channel.group(2), ())) if index is not None else ({country} if country else set())
+        if countries:
+            matched += 1
+        extra = set(countries)
+        if sports:
+            ids = {m.group(2) for key, m in attributes.items() if key in ("tvg-id", "channel-id")}
+            name = attributes["tvg-name"].group(2) if "tvg-name" in attributes else title[1:]
+            extra.update(sports_groups(ids, name))
+        if not extra:
             output.append(line)
             continue
-        matched += 1
         group = attributes.get("group-title")
         groups = group.group(2).split(";") if group else []
         groups = list(dict.fromkeys(g.strip() for g in groups if g.strip()))
-        groups.extend(c for c in sorted(countries) if c not in groups)
+        groups.extend(c for c in sorted(extra) if c not in groups)
         value = ";".join(groups)
         if group:
             start, stop = group.span(2)
@@ -65,6 +99,10 @@ def add_country_groups(playlist, index):
         else:
             header += ' group-title="{}"'.format(value)
         output.append(header + title + newline)
-    if not total or not matched:
-        raise ValueError("No Samsung channels matched provider country metadata")
+    if not total or (index is not None and not matched):
+        raise ValueError("No channels matched source metadata")
     return "".join(output), matched, total
+
+
+def add_country_groups(playlist, index):
+    return transform(playlist, index=index)
