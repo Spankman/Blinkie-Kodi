@@ -444,9 +444,14 @@ def menu():
                                       "Untested ({})".format(len(untested)),
                                       "Horse Racing", "Find any channel", "About Channel Health",
                                       "Paused channels / restore ({})".format(len(store.paused())),
-                                      "Exclude unused guide entries"])
+                                      "Exclude unused guide entries", "Duplicate channels / backups"])
             if choice < 0:
                 return
+            if choice == 9:
+                import duplicates
+                import sys
+                duplicates.menu(sys.modules[__name__], store, d)
+                continue
             if choice == 6:
                 d.ok(TITLE, "Working means recent observed playback or your confirmation, not a guarantee. Unavailable is manually marked and becomes due for recheck after 24 hours; working results expire after 7 days. No background retests. You may pause confirmed failures using the native IPTV Merge hide feature; normal merges omit them until restored. No channels are permanently deleted.")
                 continue
