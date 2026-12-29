@@ -129,18 +129,26 @@ approved Blinkie masters by `tools/artwork.py`; nothing is hand-edited.
 Labels use Poppins Bold (SIL OFL, `artwork/fonts/`).
 
 
-### Expanding an existing Live TV installation (0.4.5)
+### Expanding an existing Live TV installation (0.4.6)
 
-In Blinkie Skin settings > General, select **Add more TV providers**. Select one
-source, confirm it is not already in IPTV Merge, and wait for its merge before
-adding another. The wizard checks the installed add-on's real `.iptv_merge`
-manifest and requires both playlist and EPG entries; it does not assume an
-unverified provider is playable. Free providers may be region-limited; Kayo
-requires an active subscription. Existing native sources and EPG associations
-are not removed. IPTV Merge's normal setup action may refresh its own PVR
-Simple instance. No extra repositories are installed automatically.
-The Blinkie adapters add common genre groups from explicit source categories
-in addition to country, racing, AFL, and source groups; original groups,
-channel names, logos, stream URLs, and guide IDs remain unchanged. Other
-providers retain their own native group labels. No generic LG channel source
-is bundled. Channels and EPG availability are determined by the provider.
+Open **Skin settings > General > Add more TV providers**. Choose **Add all free
+TV providers automatically** to install the curated free apps through Kodi
+and register those exporting both a playlist and EPG. The wizard reads IPTV
+Merge's source registry read-only, skips existing (even disabled or incomplete)
+registrations including known native/adapter aliases, and waits for each native
+merge before requesting the next. An unconfirmed merge stops the queue safely.
+It reports installed apps without guide integration, errors and skipped sources.
+Provider country settings and existing groups/favourites are not overwritten.
+No promise of unique channels across different providers or complete guide data.
+
+**Set up everything** combines the free guide setup and installation of the subscription apps without login. **Subscription services** is a separate menu for optional apps such as Kayo,
+Stan, Paramount+, Disney+, Max and Sky Sport Now. Install/open an individual
+app or request all listed subscription app installations without signing in.
+No subscriptions are purchased or registered automatically. Sign in through the
+provider itself; then explicitly choose Add to TV Guide if the app supports
+both exports. Kayo uses Blinkie's grouped adapter. Other compatible providers
+retain their native groups; on-demand apps are available in the subscription
+menu, not as fabricated TV channels. Free accounts, geographic restrictions,
+Kodi dependency errors and provider availability may still apply. No extra
+repositories are installed. Existing PVR setup is preserved, though IPTV Merge
+may refresh its own PVR Simple instance.
