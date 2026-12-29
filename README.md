@@ -31,6 +31,19 @@ The caption identifies the currently playing channel, not the highlighted one.
 The preview is off by default; switching it off restores the original background
 video and layout. No IPTV Merge or PVR configuration is changed.
 
+## Country channel groups
+
+In TV Channels or TV Guide, open the left Options menu and select **Manage
+channel groups**. Make a new group (e.g. Australia or New Zealand), select
+channels to add, and confirm OK. Use the existing **Group** selector to view
+the chosen country in either screen. All channels remains available.
+
+This is Kodi's native group manager, not an automatic country classifier.
+Samsung TV Plus's merged playlist uses the provider's category per channel;
+the skin cannot identify every channel's country from the PVR metadata alone.
+IPTV Merge's own channel overrides can also maintain group membership across
+merges. Check custom group persistence after the next automatic merge.
+
 ## Install the test ZIP
 
 1. Back up Kodi userdata. Leave Estuary installed so you can switch back.

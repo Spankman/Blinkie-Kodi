@@ -49,6 +49,16 @@ def validate_live_preview(read_xml):
             and toggles[0].findtext("onclick") == f"Skin.ToggleSetting({SETTING})",
             "Missing persistent opt-in toggle")
 
+    sidebar = read_xml("Includes_MediaMenu").find(
+        "./include[@name='PVRSideBar']/definition/control[@id='9000']")
+    manager = sidebar.find("./control[@id='6057']")
+    require(manager is not None and manager.findtext("onclick") ==
+            "ActivateWindow(pvrgroupmanager)" and manager.findtext("visible") ==
+            "Window.IsActive(TVChannels) | Window.IsActive(TVGuide)",
+            "Native TV group manager shortcut missing")
+    require(sidebar.find("./control[@id='6054']").findtext("onclick") == "SendClick(28)",
+            "Native group selector changed")
+
     channels = read_xml("MyPVRChannels")
     require(channels.findtext("views") == "50,51" and
             channels.findtext("defaultcontrol") == "50" and

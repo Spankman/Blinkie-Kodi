@@ -32,3 +32,5 @@ The automated package checks and physical device acceptance are recorded indepen
 - Stop playback, switch to radio, play a movie, navigate away from PVR, and switch the setting off; confirm there is no orphan preview, background video returns where applicable, and original layouts return.
 - Restart Kodi; confirm setting persistence, no unexpected focus changes, and no artwork/shortcut regression. Test hardware-decoded live streams specifically; renderer behavior is not covered by static XML checks.
 - No public deployment until the owner accepts the Android-device test.
+
+- In TV Channels and TV Guide open Options → Manage channel groups. Create Australia and New Zealand groups and assign known channels; confirm OK, then use the existing Group selector in both views. Check group persistence after a merge and Kodi restart, and ensure All channels and existing categories still work. No automatic country classification is claimed.

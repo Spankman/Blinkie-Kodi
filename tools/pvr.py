@@ -114,3 +114,19 @@ def apply_live_preview(xml):
     add(toggle, "selected", f"Skin.HasSetting({SETTING})")
     add(toggle, "onclick", f"Skin.ToggleSetting({SETTING})")
     write(root, path)
+
+    # Expose Kodi's native group manager from both TV views. Country membership
+    # is supplied by the playlist or explicitly assigned by the viewer.
+    path = xml / "Includes_MediaMenu.xml"
+    root = ET.parse(path).getroot()
+    sidebar = unique(root, "./include[@name='PVRSideBar']/definition/control[@id='9000']")
+    group_selector = unique(sidebar, "./control[@id='6054']")
+    if root.find(".//control[@id='6057']") is not None:
+        raise ValueError("Omega sidebar ID 6057 already in use")
+    manager = ET.Element("control", type="button", id="6057")
+    add(manager, "include", "MediaMenuItemsCommon")
+    add(manager, "label", "Manage channel groups")
+    add(manager, "onclick", "ActivateWindow(pvrgroupmanager)")
+    add(manager, "visible", "Window.IsActive(TVChannels) | Window.IsActive(TVGuide)")
+    sidebar.insert(list(sidebar).index(group_selector) + 1, manager)
+    write(root, path)
