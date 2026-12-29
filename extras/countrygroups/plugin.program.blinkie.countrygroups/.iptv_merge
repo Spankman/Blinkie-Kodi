@@ -1,0 +1,4 @@
+{
+  "playlist": "plugin://$ID/?_=playlist&output=$FILE",
+  "configure": "plugin://slyguy.samsung.tv.plus/?_=configure_merge"
+}
