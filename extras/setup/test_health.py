@@ -1,5 +1,6 @@
 import importlib.util
 import sys
+import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
@@ -127,10 +128,66 @@ class HealthTests(unittest.TestCase):
         d.select.return_value = 1
         m.xbmc.Monitor().waitForAbort.return_value = False
         m.xbmcgui.DialogProgress().iscanceled.return_value = False
-        with patch.object(m,"start_channel") as start,patch.object(m,"checked_channel"):
+        with patch.object(m,"start_channel") as start,patch.object(m,"checked_channel"),patch.object(m,"pause_failed") as pause:
             m.test_channel(channel(),store,d)
             start.assert_called_once_with(channel())
             store.save.assert_called_once_with(m.identity(channel()),"unavailable")
+            pause.assert_called_once_with(channel(), store, d)
+
+    def test_merge_read_only_visibility_and_ambiguity(self):
+        m = load()
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "data.db"
+            with sqlite3.connect(path) as conn:
+                conn.executescript("""
+                    CREATE TABLE playlist(id, path, source_type, group_name, enabled);
+                    CREATE TABLE channel(slug, name, chno, visible, epg_id, playlist_id, radio);
+                    CREATE TABLE "override"(slug, fields);
+                    INSERT INTO playlist VALUES(1,'secret-url-token',0,'Australia',1),
+                        (2,'plugin.video.test',2,'NZ',1),(3,'disabled',2,'Other',0);
+                    INSERT INTO channel VALUES('1.abc','Racing.com',10,1,'abc',1,0),
+                        ('2.xyz','Racing.com',20,1,'xyz',2,0),
+                        ('3.abc','Racing.com',30,1,'abc',3,0),
+                        ('1.def','Other',11,1,'def',1,0),
+                        ('1.ghi','Other',12,1,'ghi',1,0);
+                    INSERT INTO "override" VALUES('2.xyz','{"visible":false}');
+                """)
+            before = path.read_bytes()
+            rows = m.merge_rows(path)
+            self.assertEqual(len(rows), 4)
+            self.assertNotIn("secret-url-token", str(rows))
+            self.assertEqual([r["visible"] for r in m.matching_rows(rows,"Racing.com")], [True,False])
+            self.assertEqual(m.matching_rows(rows,"Other"), [])
+            self.assertEqual(m.matching_rows(rows,"Racing"), [])
+            self.assertEqual(path.read_bytes(), before)
+            store = m.Store(Path(folder)/"health.db")
+            store.remember_pause(rows[0])
+            self.assertEqual(store.paused()[0][:4], (rows[0]["slug"],rows[0]["fingerprint"],rows[0]["name"],rows[0]["source"]))
+            store.forget_pause(rows[0]["slug"])
+            self.assertEqual(store.paused(), [])
+
+    def test_toggle_uses_native_route_and_verifies(self):
+        m = load()
+        row = dict(slug="1.abc",fingerprint="same",visible=True)
+        with patch.object(m,"merge_idle"),patch.object(m,"merge_rows",side_effect=[[row],[dict(row,visible=False)]]):
+            m.toggle_merge(row,False)
+        self.assertIn("method=toggle_visible",m.xbmcvfs.listdir.call_args.args[0])
+        m.xbmcvfs.listdir.reset_mock()
+        with patch.object(m,"merge_idle"),patch.object(m,"merge_rows",return_value=[dict(row,fingerprint="changed")]):
+            with self.assertRaises(RuntimeError):
+                m.toggle_merge(row,False)
+        m.xbmcvfs.listdir.assert_not_called()
+
+    def test_toggle_no_repeated_toggle_or_unverified_success(self):
+        m = load()
+        row = dict(slug="1.abc",fingerprint="same",visible=True)
+        with patch.object(m,"merge_idle"),patch.object(m,"merge_rows",return_value=[dict(row,visible=False)]):
+            m.toggle_merge(row,False)
+        m.xbmcvfs.listdir.assert_not_called()
+        with patch.object(m,"merge_idle"),patch.object(m,"merge_rows",return_value=[row]):
+            with self.assertRaises(RuntimeError):
+                m.toggle_merge(row,False)
+        m.xbmcvfs.listdir.assert_called_once()
 
 
 if __name__ == "__main__":

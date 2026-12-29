@@ -1,14 +1,16 @@
 """Local, non-destructive channel health for Kodi Omega.
 
 Only observes the user's own playback or a channel explicitly selected for a
-test. No background stream probes, credentials, PVR edits or provider writes.
+test. No background stream probes, credentials or direct PVR/provider database writes.
 """
+import hashlib
 import json
 import re
 import sqlite3
 import time
 from contextlib import closing
 from pathlib import Path
+from urllib.parse import urlencode
 
 import xbmc
 import xbmcaddon
@@ -16,6 +18,8 @@ import xbmcgui
 import xbmcvfs
 
 TITLE = "Blinkie Channel Health"
+MERGE = "plugin.program.iptv.merge"
+MERGE_VERSION = "0.30.20"
 FIELDS = ["channel", "channeltype", "uniqueid", "clientid", "hidden", "locked", "channelnumber"]
 FRESH = 7 * 86400
 RECHECK = 86400
@@ -64,6 +68,9 @@ class Store:
                 client INTEGER NOT NULL, uid INTEGER NOT NULL, name TEXT NOT NULL,
                 state TEXT NOT NULL, checked INTEGER NOT NULL,
                 PRIMARY KEY (client, uid, name))""")
+            conn.execute("""CREATE TABLE IF NOT EXISTS paused (
+                slug TEXT PRIMARY KEY, fingerprint TEXT NOT NULL, name TEXT NOT NULL,
+                source TEXT NOT NULL, paused INTEGER NOT NULL)""")
             conn.commit()
             return conn
         except Exception:
@@ -92,6 +99,148 @@ class Store:
     def clear(self, key):
         with closing(self.connect()) as conn, conn:
             conn.execute("DELETE FROM health WHERE client=? AND uid=? AND name=?", key)
+
+
+    def paused(self):
+        with closing(self.connect()) as conn:
+            return list(conn.execute("SELECT slug,fingerprint,name,source,paused FROM paused ORDER BY name"))
+
+    def remember_pause(self, row):
+        with closing(self.connect()) as conn, conn:
+            conn.execute("INSERT OR REPLACE INTO paused VALUES (?,?,?,?,?)",
+                         (row["slug"], row["fingerprint"], row["name"], row["source"], int(time.time())))
+
+    def forget_pause(self, slug):
+        with closing(self.connect()) as conn, conn:
+            conn.execute("DELETE FROM paused WHERE slug=?", (slug,))
+
+
+def merge_addon():
+    addon = xbmcaddon.Addon(MERGE)
+    if addon.getAddonInfo("version") != MERGE_VERSION:
+        raise RuntimeError("Pause integration is verified for IPTV Merge 0.30.20 only. Use IPTV Merge > Manage TV to hide or show channels on other versions.")
+    if addon.getSetting("http_url"):
+        raise RuntimeError("Remote IPTV Merge is not supported by Channel Health.")
+    return addon
+
+
+def merge_idle():
+    if xbmcgui.Window(10000).getProperty("_iptv_merge_running"):
+        raise RuntimeError("IPTV Merge is busy. Wait for the current merge to finish.")
+
+
+def merge_rows(path=None):
+    # Only query the documented installed-version schema; never write it.
+    if path is None:
+        addon = merge_addon()
+        merge_idle()
+        path = Path(xbmcvfs.translatePath(addon.getAddonInfo("profile"))) / "data.db"
+    with closing(sqlite3.connect(Path(path).resolve().as_uri() + "?mode=ro", uri=True, timeout=1)) as conn:
+        conn.execute("PRAGMA query_only=ON")
+        rows = conn.execute("""SELECT c.slug,c.name,c.chno,c.visible,c.epg_id,c.playlist_id,
+            p.path,p.source_type,p.group_name,o.fields
+            FROM channel c JOIN playlist p ON c.playlist_id=p.id
+            LEFT JOIN "override" o ON o.slug=c.slug
+            WHERE c.radio=0 AND p.enabled=1""")
+        result = []
+        for slug, name, number, visible, epg, pid, path, source_type, group, fields in rows:
+            overrides = json.loads(fields) if fields else {}
+            name = overrides.get("name", name)
+            if not isinstance(name, str) or not name or not re.fullmatch(r"[0-9]+\.[A-Za-z0-9]+(?:\.[0-9]+)?", slug):
+                continue
+            # Source URL/path may contain credentials. Hash it; never display or store it.
+            fingerprint = hashlib.sha256(json.dumps([pid, path, name, overrides.get("epg_id", epg)],
+                                                    ensure_ascii=False).encode("utf-8")).hexdigest()
+            source = group or (path if source_type == 2 and re.fullmatch(r"[A-Za-z0-9._-]+", path) else "Playlist")
+            result.append(dict(slug=slug, fingerprint=fingerprint, name=name,
+                               source="{} [source {}]".format(source, pid),
+                               number=overrides.get("chno", number),
+                               visible=bool(overrides.get("visible", visible))))
+        return result
+
+
+def matching_rows(rows, name):
+    # Never infer identity from a fuzzy/partial name: user must confirm the
+    # exact IPTV Merge source. Duplicate names in one source are ambiguous.
+    exact = [r for r in rows if r["name"] == name]
+    return [r for r in exact if sum(x["source"] == r["source"] for x in exact) == 1]
+
+
+def toggle_merge(row, visible):
+    merge_idle()
+    current = next((r for r in merge_rows() if r["slug"] == row["slug"]), None)
+    if not current or current["fingerprint"] != row["fingerprint"]:
+        raise RuntimeError("The playlist changed; reopen Channel Health.")
+    if current["visible"] == visible:
+        return
+    url = "plugin://{}/?{}".format(MERGE, urlencode(
+        {"_": "edit_channel_value", "slug": current["slug"], "method": "toggle_visible"}))
+    xbmcvfs.listdir(url)
+    updated = next((r for r in merge_rows() if r["slug"] == row["slug"]), None)
+    if not updated or updated["fingerprint"] != row["fingerprint"] or updated["visible"] != visible:
+        raise RuntimeError("Could not verify the visibility change. Check IPTV Merge > Manage TV.")
+
+
+def pause_failed(channel, store, d):
+    if store.records().get(identity(channel), ("", 0))[0] != "unavailable":
+        d.ok(TITLE, "Mark this channel unavailable first.")
+        return
+    if not d.yesno(TITLE, "Exclude this failed channel from future merged TV guides? It will stay paused until you restore it. No merge is started now."):
+        return
+    try:
+        checked_channel(channel)
+        candidates = [r for r in matching_rows(merge_rows(), channel["channel"]) if r["visible"]]
+        if not candidates:
+            d.ok(TITLE, "No unambiguous, visible IPTV Merge source matches this channel. Use IPTV Merge > Manage TV to hide it manually.")
+            return
+        selected = d.select("Confirm the exact IPTV Merge source (cancel if unsure)",
+                            ["{} · {} · #{}".format(r["name"], r["source"], r["number"] or "?") for r in candidates])
+        if selected < 0:
+            return
+        row = candidates[selected]
+        if not d.yesno(TITLE, "Hide {} from {}? Only this source entry is affected.".format(row["name"], row["source"])):
+            return
+        toggle_merge(row, False)
+        store.remember_pause(row)
+        d.ok(TITLE, "Paused. The next normal IPTV Merge run will omit it. No immediate merge or channel retest was started.")
+    except Exception as exc:
+        d.ok(TITLE, "Health result saved; pause not verified. {}".format(exc))
+
+
+def restore_menu(store, d):
+    records = store.paused()
+    if not records:
+        d.ok(TITLE, "No recorded pauses.")
+        return
+    choice = d.select("Paused channels (manual restore only)",
+                      ["{} · {}".format(name, source) for _, _, name, source, _ in records])
+    if choice < 0:
+        return
+    slug, fingerprint, name, source, _ = records[choice]
+    row = next((r for r in merge_rows() if r["slug"] == slug and r["fingerprint"] == fingerprint), None)
+    if not row:
+        d.ok(TITLE, "That exact source entry is no longer present. It was not changed.")
+        return
+    if d.yesno(TITLE, "Restore {} from {} for a later manual test? No merge will be started.".format(name, source)):
+        toggle_merge(row, True)
+        store.forget_pause(slug)
+        d.ok(TITLE, "Restored for the next normal merge. The original health result remains until you recheck it.")
+
+
+def prune_epg(d):
+    addon = merge_addon()
+    merge_idle()
+    if xbmc.Player().isPlaying():
+        d.ok(TITLE, "Stop playback before changing guide refresh settings.")
+        return
+    if addon.getSettingBool("remove_epg_orphans"):
+        d.ok(TITLE, "Unused guide entries are already excluded.")
+        return
+    if d.yesno(TITLE, "Exclude EPG entries without a visible matching channel? This applies to the entire merged guide. Provider feeds are still downloaded normally; only unused output is removed. No immediate merge."):
+        addon.setSettingBool("remove_epg_orphans", True)
+        if not addon.getSettingBool("remove_epg_orphans"):
+            raise RuntimeError("Could not verify the IPTV Merge setting.")
+        d.ok(TITLE, "Unused guide entries will be excluded on the next normal merge.")
 
 
 def status(record, now=None):
@@ -226,11 +375,13 @@ def test_channel(channel, store, d):
     if answer in (0, 1):
         checked_channel(channel)
         store.save(identity(channel), "confirmed" if answer == 0 else "unavailable")
+        if answer == 1:
+            pause_failed(channel, store, d)
 
 
 def action_menu(channel, store, d):
     choice = d.select(channel["channel"], ["Watch channel", "Test / recheck playback",
-                                         "Mark unavailable (I already tried it)", "Clear health result"])
+                                         "Mark unavailable (I already tried it)", "Clear health result", "Pause failed channel from guide"])
     if choice == 0:
         if d.yesno(TITLE, "Switch to {}?".format(channel["channel"])):
             start_channel(channel)
@@ -241,8 +392,11 @@ def action_menu(channel, store, d):
         if d.yesno(TITLE, "Mark {} unavailable in Channel Health only? The TV guide and favourites stay unchanged.".format(channel["channel"])):
             checked_channel(channel)
             store.save(identity(channel), "unavailable")
+            pause_failed(channel, store, d)
     elif choice == 3:
         store.clear(identity(channel))
+    elif choice == 4:
+        pause_failed(channel, store, d)
     return False
 
 
@@ -263,11 +417,19 @@ def menu():
                                       "Unavailable Channels ({})".format(len(unavailable)),
                                       "Recheck due ({})".format(len(recheck)),
                                       "Untested ({})".format(len(untested)),
-                                      "Horse Racing", "Find any channel", "About Channel Health"])
+                                      "Horse Racing", "Find any channel", "About Channel Health",
+                                      "Paused channels / restore ({})".format(len(store.paused())),
+                                      "Exclude unused guide entries"])
             if choice < 0:
                 return
             if choice == 6:
-                d.ok(TITLE, "Working means recent observed playback or your confirmation, not a guarantee. Unavailable is manually marked and becomes due for recheck after 24 hours; working results expire after 7 days. No channels are hidden, deleted or opened in the background. Country groups and favourites are unchanged.")
+                d.ok(TITLE, "Working means recent observed playback or your confirmation, not a guarantee. Unavailable is manually marked and becomes due for recheck after 24 hours; working results expire after 7 days. No background retests. You may pause confirmed failures using the native IPTV Merge hide feature; normal merges omit them until restored. No channels are permanently deleted.")
+                continue
+            if choice in (7, 8):
+                try:
+                    restore_menu(store, d) if choice == 7 else prune_epg(d)
+                except Exception as exc:
+                    d.ok(TITLE, str(exc))
                 continue
             if choice == 4:
                 items = racing_channels(all_channels)
