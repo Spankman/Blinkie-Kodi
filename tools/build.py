@@ -4,6 +4,7 @@ No network access or third-party addon installation.
 """
 import hashlib
 import shutil
+import subprocess
 import sys
 import tempfile
 import zipfile
@@ -18,6 +19,7 @@ VERSION = "0.4.2"
 REPOSITORY_VERSION = "0.2.1"
 REPOSITORY_URL = "https://spankman.github.io/Blinkie-Kodi/"
 REPOSITORY_INDEX = f"catalogue-{REPOSITORY_VERSION}/addons.xml"
+COUNTRY_INSTALLER = "plugin.program.blinkie.countrygroups-0.1.0.zip"
 
 def package(folder, dest):
     dest.parent.mkdir(parents=True, exist_ok=True)
@@ -84,6 +86,11 @@ def main():
             hashlib.sha256(current_index.read_bytes()).hexdigest() + "\n", encoding="ascii"
         )
         installer = f"repository.blinkie-{REPOSITORY_VERSION}.zip"
+        # Optional standalone installer, not a skin dependency or catalogue change.
+        companion = ROOT / "extras" / "countrygroups"
+        subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", str(companion), "-v"], check=True)
+        subprocess.run([sys.executable, str(companion / "package.py")], check=True)
+        shutil.copyfile(companion / COUNTRY_INSTALLER, OUT / COUNTRY_INSTALLER)
         # Kodi lists HTTP links whose visible text exactly matches the relative href.
         (OUT / "index.html").write_text(
             '<!doctype html>\n<html lang="en"><head><meta charset="utf-8">'
@@ -91,6 +98,8 @@ def main():
             '<h1>Blinkie Kodi Repository</h1>\n<table>\n'
             f'<tr><td><a href="{installer}">{installer}</a></td>'
             f'<td align="right">{(OUT / installer).stat().st_size} B</td></tr>\n'
+            f'<tr><td><a href="{COUNTRY_INSTALLER}">{COUNTRY_INSTALLER}</a></td>'
+            f'<td align="right">{(OUT / COUNTRY_INSTALLER).stat().st_size} B</td></tr>\n'
             '</table>\n</body></html>\n',
             encoding="utf-8",
         )
