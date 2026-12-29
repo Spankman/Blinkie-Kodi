@@ -12,7 +12,7 @@ import zipfile
 from PIL import Image
 
 from artwork import CATEGORIES
-from build import COUNTRY_INSTALLER, OUT, REPOSITORY_INDEX, REPOSITORY_URL, REPOSITORY_VERSION
+from build import GROUP_INSTALLERS, OUT, REPOSITORY_INDEX, REPOSITORY_URL, REPOSITORY_VERSION
 from skin import (DEFAULT_ADDONS, DESTINATIONS, HOME_BASE, HOME_ENTRIES, HOME_TILE, LOGO, LOGO_BADGE,
                   PALETTE, SHARED_LOGO, SHORTCUT_DIALOG, WALLPAPER)
 
@@ -258,23 +258,25 @@ def main(output, release=False, publish=False):
                                      listing, re.IGNORECASE)
                 require(any(href == label == filename for href, label, _ in entries),
                         "Root listing needs a Kodi-readable filename link to the installer")
-    addon_id = "plugin.program.blinkie.countrygroups"
-    with zipfile.ZipFile(output / COUNTRY_INSTALLER) as archive:
-        require(archive.testzip() is None, "Corrupt country groups ZIP")
-        names = {"addon.xml", ".iptv_merge", "default.py", "grouping.py"}
-        require(set(archive.namelist()) == {f"{addon_id}/{name}" for name in names},
-                "Unexpected country groups package members")
-        manifest = ET.fromstring(archive.read(f"{addon_id}/addon.xml"))
-        require(manifest.get("id") == addon_id and manifest.get("version") == "0.1.0",
-                "Incorrect country groups manifest")
-        integration = json.loads(archive.read(f"{addon_id}/.iptv_merge"))
-        require(integration == {"playlist": "plugin://$ID/?_=playlist&output=$FILE",
-                                "configure": "plugin://slyguy.samsung.tv.plus/?_=configure_merge"},
-                "Country grouping must preserve the existing Samsung EPG source and configuration")
-        for name in ("default.py", "grouping.py"):
-            compile(archive.read(f"{addon_id}/{name}"), name, "exec")
-    require(any(href == label == COUNTRY_INSTALLER for href, label, _ in entries),
-            "Root listing is missing the optional country groups installer")
+    for filename in GROUP_INSTALLERS:
+        addon_id = filename.rsplit("-", 1)[0]
+        with zipfile.ZipFile(output / filename) as archive:
+            require(archive.testzip() is None, "Corrupt groups ZIP")
+            names = {"addon.xml", ".iptv_merge", "default.py", "grouping.py"}
+            require(set(archive.namelist()) == {f"{addon_id}/{name}" for name in names},
+                    "Unexpected groups package members")
+            manifest = ET.fromstring(archive.read(f"{addon_id}/addon.xml"))
+            require(manifest.get("id") == addon_id and manifest.get("version") == "0.2.0",
+                    "Incorrect groups manifest")
+            integration = json.loads(archive.read(f"{addon_id}/.iptv_merge"))
+            expected = {"playlist": "plugin://$ID/?_=playlist&output=$FILE"}
+            if addon_id == "plugin.program.blinkie.countrygroups":
+                expected["configure"] = "plugin://slyguy.samsung.tv.plus/?_=configure_merge"
+            require(integration == expected, "Groups must preserve existing EPG source")
+            for name in ("default.py", "grouping.py"):
+                compile(archive.read(f"{addon_id}/{name}"), name, "exec")
+        require(any(href == label == filename for href, label, _ in entries),
+                "Root listing is missing groups installer")
     print("Validated ZIPs, repository indexes and checksums, Blinkie Home, artwork, country groups and destination settings.")
 
 

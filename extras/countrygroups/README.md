@@ -1,4 +1,4 @@
-# Blinkie Country Groups (0.1.0)
+# Blinkie TV Country and Sports Groups (0.2.0)
 
 Optional, separate companion add-on for Kodi 21 Omega and IPTV Merge. Does not
 modify Blinkie skin, Samsung TV Plus, Kodi databases, artwork, EPG, or workflows.
@@ -6,7 +6,7 @@ modify Blinkie skin, Samsung TV Plus, Kodi databases, artwork, EPG, or workflows
 ## Install/test
 
 1. Back up Kodi userdata; keep Samsung TV Plus and IPTV Merge installed.
-2. Install `plugin.program.blinkie.countrygroups-0.1.0.zip` using
+2. Install `plugin.program.blinkie.countrygroups-0.2.0.zip` using
    Settings → Add-ons → Install from zip file. Enable Unknown sources only
    if needed for your trusted ZIP.
 3. Open IPTV Merge → Playlists → the existing Samsung TV Plus playlist →
@@ -51,3 +51,29 @@ python -m unittest discover -s . -v
 python package.py
 ```
 
+
+## Sports groups (0.2.0)
+
+Install only the adapters for providers you already use. Each is a separate
+optional ZIP; change the existing playlist source to the corresponding
+adapter, keeping that playlist record and its EPG source unchanged:
+
+| Existing source | Replace playlist source with |
+| --- | --- |
+| Samsung TV Plus | Blinkie Country Groups |
+| IPTV AU | Blinkie AU Groups |
+| IPTV NZ | Blinkie NZ Groups |
+| Kayo Sports (authorised subscription required) | Blinkie Kayo Groups |
+
+Configure each original add-on's account/region as before. Do not add a
+duplicate playlist. Keep Skip playlist group names off. Automatic groups
+are matched by exact known channel names and provider IDs, so general Seven
+channels and motor-racing channels do not get incorrectly grouped. Dedicated
+racing channels and FOX FOOTY are included when the provider actually lists
+them. No subscription access, DRM or regional restrictions are changed.
+This is not an automatic classification of live events on general TV.
+
+Kodi already supports channel shortcuts via long OK → Add to favourites.
+The main Favourites window is distinct from channel groups; for a
+favourites-only EPG, use Kodi's Group Manager and create your own Favourites
+group. The companion deliberately does not write into Kodi's PVR database.

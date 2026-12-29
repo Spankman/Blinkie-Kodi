@@ -101,6 +101,6 @@ jobs:
           for file in expected/catalogue-*/addons.xml expected/catalogue-*/addons.xml.sha256; do
             check "${file#expected/}"
           done
-          for file in expected/repository.blinkie-*.zip expected/repository.blinkie/*.zip expected/skin.blinkie/*.zip expected/plugin.program.blinkie.countrygroups-*.zip; do
+          for file in expected/repository.blinkie-*.zip expected/repository.blinkie/*.zip expected/skin.blinkie/*.zip expected/plugin.program.blinkie.*groups-*.zip; do
             check "${file#expected/}"
           done
