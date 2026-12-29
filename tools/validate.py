@@ -12,7 +12,7 @@ import zipfile
 from PIL import Image
 
 from artwork import CATEGORIES
-from build import GROUP_INSTALLERS, OUT, REPOSITORY_INDEX, REPOSITORY_URL, REPOSITORY_VERSION
+from build import GROUP_INSTALLERS, SETUP_ID, SETUP_ZIP, OUT, REPOSITORY_INDEX, REPOSITORY_URL, REPOSITORY_VERSION
 from skin import (DEFAULT_ADDONS, DESTINATIONS, HOME_BASE, HOME_ENTRIES, HOME_TILE, LOGO, LOGO_BADGE,
                   PALETTE, SHARED_LOGO, SHORTCUT_DIALOG, WALLPAPER)
 
@@ -207,7 +207,7 @@ def main(output, release=False, publish=False):
     catalogue = ET.parse(index).getroot()
     require(catalogue.tag == "addons", "Kodi requires an addons root element")
     addons = list(catalogue)
-    require({addon.get("id") for addon in addons} == {"skin.blinkie", "repository.blinkie"},
+    require({addon.get("id") for addon in addons} == {"skin.blinkie", "repository.blinkie", SETUP_ID, *(name.rsplit("-", 1)[0] for name in GROUP_INSTALLERS)},
             "Unexpected repository catalogue entries")
     for addon in addons:
         addon_id, version = addon.get("id"), addon.get("version")
@@ -228,7 +228,13 @@ def main(output, release=False, publish=False):
                 require(gui is not None and gui.get("version") == "5.17.0", "Wrong Omega GUI API")
                 require(f"{addon_id}/LICENSE.txt" in archive.namelist(), "Estuary licence missing")
                 validate_skin(archive, addon_id, release or publish, publish)
-            else:
+                require(manifest.find("./requires/import[@addon='script.blinkie.setup']") is not None, "Setup dependency missing")
+                home = ET.fromstring(archive.read("skin.blinkie/xml/Home.xml"))
+                from setup_skin import FIRST_RUN
+                require(any(a.text == "RunScript(script.blinkie.setup,first-run)" and a.get("condition") == FIRST_RUN for a in home.findall("onload")), "First run setup guard missing")
+                settings = ET.fromstring(archive.read("skin.blinkie/xml/SkinSettings.xml"))
+                require(settings.findtext(".//control[@id='709']/onclick") == "RunScript(script.blinkie.setup)", "Setup shortcut missing")
+            elif addon_id == "repository.blinkie":
                 require(version == REPOSITORY_VERSION, "Incorrect repository installer version")
                 dependency = manifest.find("./requires/import[@addon='xbmc.addon']")
                 require(dependency is not None and dependency.get("version") == "12.0.0",
@@ -266,10 +272,16 @@ def main(output, release=False, publish=False):
             require(set(archive.namelist()) == {f"{addon_id}/{name}" for name in names},
                     "Unexpected groups package members")
             manifest = ET.fromstring(archive.read(f"{addon_id}/addon.xml"))
-            require(manifest.get("id") == addon_id and manifest.get("version") == "0.2.0",
+            require(manifest.get("id") == addon_id and manifest.get("version") == "0.3.0",
                     "Incorrect groups manifest")
             integration = json.loads(archive.read(f"{addon_id}/.iptv_merge"))
-            expected = {"playlist": "plugin://$ID/?_=playlist&output=$FILE"}
+            epgs = {
+                "plugin.program.blinkie.countrygroups": "https://i.mjh.nz/SamsungTVPlus/all.xml.gz",
+                "plugin.program.blinkie.au.groups": "plugin://plugin.video.au.freeview/?_=epg",
+                "plugin.program.blinkie.nz.groups": "https://i.mjh.nz/nz/epg.xml.gz",
+                "plugin.program.blinkie.kayo.groups": "plugin://slyguy.kayo.sports/?_=epg&output=$FILE",
+            }
+            expected = {"playlist": "plugin://$ID/?_=playlist&output=$FILE", "epg": epgs[addon_id]}
             if addon_id == "plugin.program.blinkie.countrygroups":
                 expected["configure"] = "plugin://slyguy.samsung.tv.plus/?_=configure_merge"
             require(integration == expected, "Groups must preserve existing EPG source")
@@ -277,6 +289,9 @@ def main(output, release=False, publish=False):
                 compile(archive.read(f"{addon_id}/{name}"), name, "exec")
         require(any(href == label == filename for href, label, _ in entries),
                 "Root listing is missing groups installer")
+    with zipfile.ZipFile(output / SETUP_ID / SETUP_ZIP) as package:
+        require(set(package.namelist()) == {f"{SETUP_ID}/addon.xml", f"{SETUP_ID}/default.py"}, "Unexpected setup package files")
+        compile(package.read(f"{SETUP_ID}/default.py"), "default.py", "exec")
     print("Validated ZIPs, repository indexes and checksums, Blinkie Home, artwork, country groups and destination settings.")
 
 

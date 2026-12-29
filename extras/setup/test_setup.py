@@ -1,0 +1,72 @@
+import importlib.util
+import sys
+import unittest
+from pathlib import Path
+from unittest.mock import MagicMock, patch
+
+SCRIPT = Path(__file__).parent / "script.blinkie.setup" / "default.py"
+
+
+def load():
+    modules = {name: MagicMock() for name in ("xbmc", "xbmcaddon", "xbmcgui", "xbmcvfs")}
+    with patch.dict(sys.modules, modules):
+        spec = importlib.util.spec_from_file_location("blinkie_wizard_test", SCRIPT)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+    return module
+
+
+class SetupTests(unittest.TestCase):
+    def test_existing_first_run_never_installs(self):
+        m = load()
+        with patch.object(m, "existing_pvr", return_value=True), patch.object(m, "install") as install, patch.object(m,"setup_provider") as setup:
+            m.run(first_run=True)
+            install.assert_not_called()
+            setup.assert_not_called()
+
+    def test_missing_slyguy_never_installs(self):
+        m = load()
+        with patch.object(m, "existing_pvr", return_value=False), patch.object(m, "installed", return_value=False), patch.object(m, "install") as install:
+            m.run()
+            install.assert_not_called()
+            m.xbmcgui.Dialog().ok.assert_called_once()
+
+    def test_selected_only_with_preview(self):
+        m = load()
+        d=m.xbmcgui.Dialog()
+        d.yesno.return_value=True
+        d.multiselect.return_value=[0,1,2]
+        with patch.object(m,"existing_pvr",return_value=False),patch.object(m,"installed",return_value=True),patch.object(m,"install") as install,patch.object(m,"setup_provider") as setup,patch.object(m,"rpc",return_value={"channelgroups":[{"label":"Australia"}]}):
+            m.run()
+            self.assertEqual([a.args[0] for a in install.call_args_list],[m.MERGE,*[a[1] for a in m.SOURCES[:3]]])
+            self.assertEqual([a.args[0] for a in setup.call_args_list],[a[1] for a in m.SOURCES[:3]])
+            m.xbmc.executebuiltin.assert_any_call("Skin.SetBool(BlinkieLiveTVPreview)")
+            self.assertFalse(any("kayo" in a.args[0] for a in install.call_args_list))
+
+    def test_cancel_and_failure(self):
+        m=load()
+        d=m.xbmcgui.Dialog()
+        d.yesno.return_value=False
+        with patch.object(m,"existing_pvr",return_value=False),patch.object(m,"installed",return_value=True),patch.object(m,"install") as install:
+            m.run()
+            install.assert_not_called()
+        d.yesno.return_value=True
+        d.multiselect.return_value=[0]
+        with patch.object(m,"existing_pvr",return_value=False),patch.object(m,"installed",return_value=True),patch.object(m,"install",side_effect=RuntimeError("blocked")),patch.object(m,"setup_provider") as setup:
+            m.run()
+            setup.assert_not_called()
+
+    def test_existing_profile_or_enabled_client_is_protected(self):
+        m=load()
+        with patch.object(m,"installed",return_value=False):
+            m.xbmcvfs.exists.return_value=True
+            self.assertTrue(m.existing_pvr())
+            m.xbmcvfs.exists.return_value=False
+            with patch.object(m,"rpc",return_value={"addons":[{"addonid":"pvr.other"}]}):
+                self.assertTrue(m.existing_pvr())
+            with patch.object(m,"rpc",return_value={"addons":[]}):
+                self.assertFalse(m.existing_pvr())
+
+
+if __name__ == "__main__":
+    unittest.main()

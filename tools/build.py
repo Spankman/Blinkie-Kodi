@@ -12,17 +12,21 @@ from pathlib import Path
 import xml.etree.ElementTree as ET
 
 from skin import apply_skin
+from setup_skin import apply_setup
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "docs"
-VERSION = "0.4.2"
+VERSION = "0.4.3"
 REPOSITORY_VERSION = "0.2.1"
 REPOSITORY_URL = "https://spankman.github.io/Blinkie-Kodi/"
 REPOSITORY_INDEX = f"catalogue-{REPOSITORY_VERSION}/addons.xml"
 GROUP_INSTALLERS = tuple(
-    f"plugin.program.blinkie.{name}-0.2.0.zip"
+    f"plugin.program.blinkie.{name}-0.3.0.zip"
     for name in ("countrygroups", "au.groups", "nz.groups", "kayo.groups")
 )
+
+SETUP_ID = "script.blinkie.setup"
+SETUP_ZIP = SETUP_ID + "-0.1.0.zip"
 
 def package(folder, dest):
     dest.parent.mkdir(parents=True, exist_ok=True)
@@ -57,8 +61,10 @@ def main():
         assets = metadata.find("assets")
         for screenshot in assets.findall("screenshot"):
             assets.remove(screenshot)
+        ET.SubElement(original.find("requires"), "import", addon=SETUP_ID, version="0.1.0")
         ET.ElementTree(original).write(skin / "addon.xml", encoding="utf-8", xml_declaration=True)
         apply_skin(skin, ROOT / "artwork")
+        apply_setup(skin / "xml")
         for xml_file in skin.rglob("*.xml"):
             ET.parse(xml_file)
         package(skin, OUT / "skin.blinkie" / f"skin.blinkie-{VERSION}.zip")
@@ -78,8 +84,27 @@ def main():
         ET.ElementTree(addon).write(repo / "addon.xml", encoding="utf-8", xml_declaration=True)
         package(repo, OUT / "repository.blinkie" / f"repository.blinkie-{REPOSITORY_VERSION}.zip")
         shutil.copyfile(OUT / "repository.blinkie" / f"repository.blinkie-{REPOSITORY_VERSION}.zip", OUT / f"repository.blinkie-{REPOSITORY_VERSION}.zip")
+        # Package all local companions into the normal Kodi repository catalogue
+        # and retain root ZIP links for users who prefer Install from zip.
+        companion = ROOT / "extras" / "countrygroups"
+        setup = ROOT / "extras" / "setup"
+        subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", str(companion), "-v"], check=True)
+        subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", str(setup), "-v"], check=True)
+        subprocess.run([sys.executable, str(companion / "package.py")], check=True)
+        setup_dir = Path(tmp) / SETUP_ID
+        shutil.copytree(setup / SETUP_ID, setup_dir, ignore=shutil.ignore_patterns("__pycache__"))
+        package(setup_dir, OUT / SETUP_ID / SETUP_ZIP)
+        shutil.copyfile(OUT / SETUP_ID / SETUP_ZIP, OUT / SETUP_ZIP)
         index = ET.Element("addons")
-        index.extend([original, addon])
+        index.extend([original, addon, ET.parse(setup_dir / "addon.xml").getroot()])
+        for name in GROUP_INSTALLERS:
+            groups_id = name.rsplit("-", 1)[0]
+            folder = OUT / groups_id
+            folder.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(companion / name, folder / name)
+            shutil.copyfile(folder / name, OUT / name)
+            with zipfile.ZipFile(folder / name) as archive:
+                index.append(ET.fromstring(archive.read(groups_id + "/addon.xml")))
         ET.ElementTree(index).write(OUT / "addons.xml", encoding="utf-8", xml_declaration=True)
         (OUT / "addons.xml.md5").write_text(hashlib.md5((OUT / "addons.xml").read_bytes()).hexdigest())
         current_index = OUT / REPOSITORY_INDEX
@@ -89,16 +114,10 @@ def main():
             hashlib.sha256(current_index.read_bytes()).hexdigest() + "\n", encoding="ascii"
         )
         installer = f"repository.blinkie-{REPOSITORY_VERSION}.zip"
-        # Optional standalone installer, not a skin dependency or catalogue change.
-        companion = ROOT / "extras" / "countrygroups"
-        subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", str(companion), "-v"], check=True)
-        subprocess.run([sys.executable, str(companion / "package.py")], check=True)
-        for groups_zip in GROUP_INSTALLERS:
-            shutil.copyfile(companion / groups_zip, OUT / groups_zip)
         group_listing = "".join(
             f'<tr><td><a href="{name}">{name}</a></td>'
             f'<td align="right">{(OUT / name).stat().st_size} B</td></tr>\n'
-            for name in GROUP_INSTALLERS
+            for name in (*GROUP_INSTALLERS, SETUP_ZIP)
         )
         # Kodi lists HTTP links whose visible text exactly matches the relative href.
         (OUT / "index.html").write_text(
