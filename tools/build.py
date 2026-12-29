@@ -21,7 +21,7 @@ REPOSITORY_VERSION = "0.2.1"
 REPOSITORY_URL = "https://spankman.github.io/Blinkie-Kodi/"
 REPOSITORY_INDEX = f"catalogue-{REPOSITORY_VERSION}/addons.xml"
 GROUP_INSTALLERS = tuple(
-    f"plugin.program.blinkie.{name}-0.3.0.zip"
+    f"plugin.program.blinkie.{name}-0.4.0.zip"
     for name in ("countrygroups", "au.groups", "nz.groups", "kayo.groups")
 )
 

@@ -66,6 +66,17 @@ Kodi loads keymaps from userdata, not the skin ZIP. Back up any existing
 custom keymaps, and remove this file and restart to undo. Device remote
 acceptance is required; a conflicting user keymap may override this one.
 
+## Channel identity and logos
+
+The EPG includes available channel icons and explicitly identifies the selected
+channel above the programme description. The read-only Blinkie service derives
+its country/source line from Kodi channel-group membership. It never changes
+channel names, channel IDs or existing EPG data. When several channels share a
+name with conflicting membership, the origin line is omitted rather than guessed.
+After installing the 0.4.0 adapters, run IPTV Merge again to create the new
+Source: Samsung TV Plus / IPTV AU / IPTV NZ / Kayo Sports groups. Providers using
+other sources are not automatically identified. Existing logos are reused.
+
 ## Country channel groups
 
 In TV Channels or TV Guide, open the left Options menu and select **Manage

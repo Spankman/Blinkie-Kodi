@@ -57,7 +57,7 @@ def sports_groups(ids, name):
     return groups
 
 
-def transform(playlist, index=None, country=None, sports=False):
+def transform(playlist, index=None, country=None, sports=False, provider=None):
     if not playlist.lstrip("\ufeff").startswith("#EXTM3U"):
         raise ValueError("Invalid source playlist")
     output = []
@@ -81,6 +81,10 @@ def transform(playlist, index=None, country=None, sports=False):
         if countries:
             matched += 1
         extra = set(countries)
+        if provider:
+            if any(c in provider for c in ';"\r\n'):
+                raise ValueError("Invalid provider name")
+            extra.add("Source: " + provider)
         if sports:
             ids = {m.group(2) for key, m in attributes.items() if key in ("tvg-id", "channel-id")}
             name = attributes["tvg-name"].group(2) if "tvg-name" in attributes else title[1:]

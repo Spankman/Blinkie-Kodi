@@ -9,6 +9,28 @@ GUIDE = f"[{LIVE}] + Window.IsActive(TVGuide)"
 ACTIVE = f"[{CHANNELS}] | [{GUIDE}]"
 CHANNEL_PREVIEW_ID = "9101"
 GUIDE_PREVIEW_ID = "9102"
+ORIGIN_VISIBLE = "String.IsEqual(ListItem.ChannelName,Window(Home).Property(BlinkieOriginChannel)) + !String.IsEmpty(Window(Home).Property(BlinkieChannelOrigin))"
+
+
+def origin_label(parent, top, left=None, right=None, with_name=False):
+    label = add(parent, "control", type="label")
+    add(label, "top", top)
+    if left is not None:
+        add(label, "left", left)
+    if right is not None:
+        add(label, "right", right)
+    add(label, "height", 30)
+    add(label, "font", "font12")
+    add(label, "textcolor", "FFE8B648")
+    add(label, "scroll", "true")
+    add(label, "label", ("$INFO[ListItem.ChannelName]  •  " if with_name else "") + "$INFO[Window(Home).Property(BlinkieChannelOrigin)]")
+    add(label, "visible", f"[{ORIGIN_VISIBLE}] + [Window.IsActive(TVGuide) | Window.IsActive(TVChannels)]")
+    if with_name:
+        fallback = deepcopy(label)
+        fallback.find("label").text = "$INFO[ListItem.ChannelName]"
+        fallback.find("visible").text = f"![{ORIGIN_VISIBLE}]"
+        parent.append(fallback)
+
 
 
 def add(parent, tag, value=None, **attrs):
@@ -102,8 +124,25 @@ def apply_live_preview(xml):
     heading = unique(panel, "./control[@type='group'][width='600']")
     compact = alternative(panel, heading, CHANNELS)
     compact.find("width").text = "370"
+    origin_label(heading, 215)
+    origin_label(compact, 215)
     preview(panel, CHANNELS, 390, 85, 440, CHANNEL_PREVIEW_ID, "73")
     scrollbar = unique(root, "./include[@name='EpgGrid']/definition/control[@id='60']")
+    grid = unique(root, "./include[@name='EpgGrid']/definition/control[@type='epggrid']")
+    for kind in ("channellayout", "focusedchannellayout"):
+        layout = unique(grid, f"./{kind}")
+        number = unique(layout, "./control[@type='label'][left='2']")
+        number.find("width").text = "70"
+        name = unique(layout, "./control[@type='label'][@id='1']")
+        name.find("left").text = "140"
+        logo = add(layout, "control", type="image")
+        add(logo, "left", 74)
+        add(logo, "top", 5)
+        add(logo, "width", 60)
+        add(logo, "height", 52)
+        add(logo, "aspectratio", "keep")
+        add(logo, "texture", "$INFO[ListItem.Icon]")
+        add(logo, "visible", "!String.IsEmpty(ListItem.Icon)")
     original_right = unique(scrollbar, "./onright")
     original_right.set("condition", f"![{GUIDE}]")
     add(scrollbar, "onright", GUIDE_PREVIEW_ID, condition=GUIDE)
@@ -127,6 +166,11 @@ def apply_live_preview(xml):
     heading = unique(compact, "./control[@type='group'][left='350']")
     add(heading, "right", 535)
     unique(compact, "./control[@type='textbox'][left='350']/right").text = "535"
+    for group, right in ((details, 30), (compact, 535)):
+        plot = unique(group, "./control[@type='textbox'][left='350']")
+        plot.find("top").text = "110"
+        plot.find("height").text = "145"
+        origin_label(group, 70, left=350, right=right, with_name=True)
     preview(compact, GUIDE, 1410, 0, 480, GUIDE_PREVIEW_ID, "60")
     write(root, path)
 

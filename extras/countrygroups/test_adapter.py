@@ -37,7 +37,7 @@ class AdapterTests(unittest.TestCase):
             with tempfile.TemporaryDirectory() as tmp:
                 output = Path(tmp) / "merge output.m3u8"
                 adapter.playlist(str(output))
-                expected = original.replace('group-title="News"', 'group-title="News;Australia"')
+                expected = original.replace('group-title="News"', 'group-title="News;Australia;Source: Samsung TV Plus"')
                 self.assertEqual(output.read_text(), expected)
                 with patch.object(adapter, "run_plugin", side_effect=RuntimeError("simulated error")):
                     with self.assertRaises(RuntimeError):

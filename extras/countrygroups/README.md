@@ -1,4 +1,4 @@
-# Blinkie TV Country and Sports Groups (0.2.0)
+# Blinkie TV Country and Sports Groups (0.4.0)
 
 Optional, separate companion add-on for Kodi 21 Omega and IPTV Merge. Does not
 modify Blinkie skin, Samsung TV Plus, Kodi databases, artwork, EPG, or workflows.
@@ -6,7 +6,7 @@ modify Blinkie skin, Samsung TV Plus, Kodi databases, artwork, EPG, or workflows
 ## Install/test
 
 1. Back up Kodi userdata; keep Samsung TV Plus and IPTV Merge installed.
-2. Install `plugin.program.blinkie.countrygroups-0.2.0.zip` using
+2. Install `plugin.program.blinkie.countrygroups-0.4.0.zip` using
    Settings → Add-ons → Install from zip file. Enable Unknown sources only
    if needed for your trusted ZIP.
 3. Open IPTV Merge → Playlists → the existing Samsung TV Plus playlist →
@@ -52,7 +52,7 @@ python package.py
 ```
 
 
-## Sports groups (0.2.0)
+## Sports groups (0.4.0)
 
 Install only the adapters for providers you already use. Each is a separate
 optional ZIP; change the existing playlist source to the corresponding
@@ -77,3 +77,5 @@ Kodi already supports channel shortcuts via long OK → Add to favourites.
 The main Favourites window is distinct from channel groups; for a
 favourites-only EPG, use Kodi's Group Manager and create your own Favourites
 group. The companion deliberately does not write into Kodi's PVR database.
+
+Version 0.4.0 adds explicit Source: provider groups without renaming channels, changing logos or changing channel IDs. Re-merge after upgrading.

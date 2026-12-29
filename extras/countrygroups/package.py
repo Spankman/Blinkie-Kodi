@@ -24,7 +24,7 @@ def packages():
         manifest = ET.parse(source / "addon.xml").getroot()
         manifest.set("id", addon_id)
         manifest.set("name", title)
-        manifest.set("version", "0.3.0")
+        manifest.set("version", "0.4.0")
         manifest.find("./requires/import[@addon='slyguy.samsung.tv.plus']").attrib.update(
             addon=provider, version=provider_version)
         manifest.find("./requires/import[@addon='script.module.slyguy']").set("version", library_version)
@@ -44,6 +44,11 @@ def packages():
         py = (source / "default.py").read_text()
         py = py.replace("PROVIDER = SAMSUNG", "PROVIDER = " + repr("plugin://" + provider + "/?_="))
         py = py.replace("COUNTRY = None", "COUNTRY = " + repr(country))
+        source_names = {"slyguy.samsung.tv.plus": "Samsung TV Plus",
+                        "plugin.video.au.freeview": "IPTV AU",
+                        "plugin.video.nz.freeview": "IPTV NZ",
+                        "slyguy.kayo.sports": "Kayo Sports"}
+        py = py.replace('SOURCE_NAME = "Samsung TV Plus"', "SOURCE_NAME = " + repr(source_names[provider]))
         py = py.replace('TITLE = "Blinkie Country Groups"', "TITLE = " + repr(title))
         contents = {"addon.xml": ET.tostring(manifest, encoding="utf-8", xml_declaration=True),
                     ".iptv_merge": json.dumps(config).encode(), "default.py": py.encode(),
