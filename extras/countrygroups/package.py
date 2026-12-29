@@ -24,6 +24,7 @@ def packages():
         manifest = ET.parse(source / "addon.xml").getroot()
         manifest.set("id", addon_id)
         manifest.set("name", title)
+        manifest.set("version", "0.3.0")
         manifest.find("./requires/import[@addon='slyguy.samsung.tv.plus']").attrib.update(
             addon=provider, version=provider_version)
         manifest.find("./requires/import[@addon='script.module.slyguy']").set("version", library_version)
@@ -31,6 +32,13 @@ def packages():
         meta.find("summary").text = "Automatic TV country and sports groups for IPTV Merge"
         meta.find("description").text = "Adds country, Horse Racing and AFL groups to existing authorised channels; preserves the EPG and playback links."
         config = {"playlist": "plugin://$ID/?_=playlist&output=$FILE"}
+        epgs = {
+            "slyguy.samsung.tv.plus": "https://i.mjh.nz/SamsungTVPlus/all.xml.gz",
+            "plugin.video.au.freeview": "plugin://plugin.video.au.freeview/?_=epg",
+            "plugin.video.nz.freeview": "https://i.mjh.nz/nz/epg.xml.gz",
+            "slyguy.kayo.sports": "plugin://slyguy.kayo.sports/?_=epg&output=$FILE",
+        }
+        config["epg"] = epgs[provider]
         if country is None:
             config["configure"] = "plugin://slyguy.samsung.tv.plus/?_=configure_merge"
         py = (source / "default.py").read_text()
