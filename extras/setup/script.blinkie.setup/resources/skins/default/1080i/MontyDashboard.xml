@@ -664,5 +664,22 @@
       <aligny>center</aligny>
       <visible>String.IsEqual(Window.Property(MontyView),full)</visible>
     </control>
+    <control type="button" id="124">
+      <left>0</left>
+      <top>0</top>
+      <width>1920</width>
+      <height>1080</height>
+      <label>Back to Monty</label>
+      <font>font27</font>
+      <textcolor>00FFFFFF</textcolor>
+      <focusedcolor>00FFFFFF</focusedcolor>
+      <texturefocus>-</texturefocus>
+      <texturenofocus>-</texturenofocus>
+      <onup>124</onup>
+      <ondown>124</ondown>
+      <onleft>124</onleft>
+      <onright>124</onright>
+      <visible>String.IsEqual(Window.Property(MontyView),full)</visible>
+    </control>
   </controls>
 </window>

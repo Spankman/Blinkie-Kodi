@@ -218,7 +218,17 @@ def launch():
             self.mode = mode
             self.setProperty("MontyView", mode)
             if focus is not None:
-                self.setFocusId(focus)
+                # A property-driven visibility change is applied on the next
+                # GUI render. Focusing a newly-visible control before that tick
+                # leaves the remote with no selected control.
+                for _ in range(8):
+                    xbmc.sleep(100)
+                    try:
+                        self.setFocusId(focus)
+                        if self.getFocusId() == focus:
+                            break
+                    except RuntimeError:
+                        pass
 
         def onInit(self):
             self.change_view("menu", 100)
@@ -256,13 +266,16 @@ def launch():
             if control == 112:
                 if xbmc.getCondVisibility("PVR.IsPlayingTV + Player.HasVideo"):
                     self.previous_mode = self.mode
-                    self.change_view("full", None)
+                    self.change_view("full", 124)
                 else:
                     dialog.ok("Monty Racing", "Start a live TV channel first.")
                 return
             if control == 113:
                 if xbmc.getCondVisibility("PVR.IsPlayingTV"):
                     xbmc.Player().stop()
+                return
+            if control == 124:
+                self.change_view(self.previous_mode, 112)
                 return
             if control == 122:
                 self.change_view("menu", self.last_tile)

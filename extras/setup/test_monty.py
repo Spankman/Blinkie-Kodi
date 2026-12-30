@@ -73,7 +73,7 @@ class TestMonty(unittest.TestCase):
         root=ET.parse(ROOT/"resources/skins/default/1080i/MontyDashboard.xml")
         buttons=root.findall(".//control[@type='button']")
         ids={b.get("id") for b in buttons}
-        self.assertEqual(len(ids),15)
+        self.assertEqual(len(ids),16)
         categories=[b for b in buttons if 100 <= int(b.get("id")) < 110]
         self.assertEqual([b.findtext("label") for b in categories],[t[0] for t in m.TILES])
         ids.update(c.get("id") for c in root.findall(".//control") if c.get("id"))

@@ -239,7 +239,7 @@ def validate_setup_package(package):
     menu = ET.fromstring(package.read(f"{SETUP_ID}/resources/skins/default/1080i/MontyDashboard.xml"))
     buttons = controls(menu)
     require({str(i) for i in range(100,110)} <= set(buttons), "Monty dashboard must contain ten navigable tiles")
-    require({str(i) for i in (110,111,112,113,122)} <= set(buttons), "Monty preview controls missing")
+    require({str(i) for i in (110,111,112,113,122,124)} <= set(buttons), "Monty preview controls missing")
     require(menu.find("./controls/control[@type='image'][texture='monty-vision-official.jpg']") is not None,
             "Monty dashboard logo missing")
     require(package.read(logo_path) == (OUT.parent / "artwork/approved/Monty-Vision-Official-Master.jpeg").read_bytes(),

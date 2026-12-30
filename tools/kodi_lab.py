@@ -370,6 +370,8 @@ def run():
         rpc("Input.Left")
         eventually(focused,lambda value:value=="RMA",seconds=10)
         rpc("Input.Select")
+        time.sleep(2)
+        subprocess.run(["import","-window","root",str(RESULTS/"monty-report-transition.png")],check=True,timeout=15)
         current=eventually(focused,lambda value:value=="Back to Monty categories",seconds=15)
         check("monty_report_runtime_focus",current=="Back to Monty categories",current)
         time.sleep(1)
