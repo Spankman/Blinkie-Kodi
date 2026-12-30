@@ -180,7 +180,7 @@ def apply_live_preview(xml):
     root = ET.parse(path).getroot()
     timeline = unique(root, "./controls/control[@type='group']/control[@type='group'][description='Guide Timeline']")
     details = unique(timeline, "./control[@type='group'][height='300']")
-    grid_back = unique(timeline, "./control[@type='image'][bottom='336']")
+    grid_back = unique(timeline, ".//control[@type='image'][bottom='336']")
     grid_back.find("bottom").text = "438"
     details.find("bottom").text = "120"
     details.find("height").text = "315"
