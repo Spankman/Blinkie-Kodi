@@ -265,3 +265,19 @@ Unresolved or ambiguous PVR favourites still block changes rather than risk
 hiding a favourite. Favourite groups, schedule matching, confirmation,
 reversible pauses and the ten-item batch cap are unchanged. Android testing
 is required.
+
+
+### 0.5.4 — Guided duplicate review and playback checks
+
+The duplicate menu offers an explicit automatic playback test of up to eight
+mapped matching-schedule candidates, one at a time, for up to 25 seconds each.
+It records advancing live video using the existing health observer policy,
+never automatically labels failures or hides channels, and stops on timeout
+or cancellation to avoid overlapping playback requests. Advancing video is
+not proof of correct programme content. The manual keeper review explains
+each excluded or protected copy, including missing playlist or Kodi groups,
+and proposes only backups that meet every original safety rule. The default
+keeper maximises safe exclusions, with existing health and Australian
+preference as tie-breakers. Confirmation, re-scan, exact identity, the ten-item
+batch cap, favourites and reversible pauses are retained. Name-only matches
+remain read-only. Real Android playback testing is required.
