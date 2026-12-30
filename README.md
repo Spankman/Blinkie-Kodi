@@ -212,8 +212,8 @@ ranks recent confirmed/observed playback before untested or failed streams,
 then prefers Australia when source groups identify it. Requires an unambiguous
 Kodi name + explicit channel-number match, matching schedule, and identical
 or covered playlist and Kodi group memberships. Customised entries, favourite
-groups, and opaque Kodi favourites are protected (any Kodi favourite blocks
-bulk exclusion). Native IPTV Merge visibility toggles are journalled in the
+groups, and individually identified Kodi favourites are protected (unresolved
+PVR favourites block exclusion). Native IPTV Merge visibility toggles are journalled in the
 existing Paused channels / restore list before each change. Only explicit
 batch confirmation permits changes; no immediate merge or background sweep.
 Stop playback first. Restore a backup individually and merge normally.
@@ -253,3 +253,15 @@ to the current IPTV Merge local playlist or its configured loopback HTTP
 playlist. Do not disable or reset any client. If provenance is missing or
 ambiguous, schedules and names remain reviewable but exclusions stay disabled.
 No provider requests, settings writes or channel changes are made by the scan.
+
+
+### 0.5.3 — Targeted Kodi favourite protection
+
+Recognise Kodi Omega native channel favourite paths using the add-on ID,
+instance ID and channel UID, not the channel name, channel number or group
+ID. Legacy paths protect matching UIDs across instances of the same add-on.
+Ordinary non-PVR favourites no longer prevent unrelated exclusions.
+Unresolved or ambiguous PVR favourites still block changes rather than risk
+hiding a favourite. Favourite groups, schedule matching, confirmation,
+reversible pauses and the ten-item batch cap are unchanged. Android testing
+is required.

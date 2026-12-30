@@ -172,6 +172,70 @@ class DuplicateTests(unittest.TestCase):
             m.protections(health,[],{1})
         self.assertEqual(health.rpc.call_count,1)
 
+    def test_exact_native_favourite_protects_only_matching_instance_and_uid(self):
+        health=MagicMock()
+        channels=[{"channelid":1,"clientid":11,"uniqueid":99},
+                  {"channelid":2,"clientid":12,"uniqueid":99},
+                  {"channelid":3,"clientid":11,"uniqueid":100}]
+        clients=[{"addonid":"pvr.iptvsimple","instanceid":1,"clientid":11},
+                 {"addonid":"pvr.iptvsimple","instanceid":2,"clientid":12}]
+        health.rpc.side_effect=[
+            {"favourites":[{"type":"media","path":"pvr://channels/tv/Favourites@-1/1@pvr.iptvsimple_99.pvr"},
+                           {"type":"window","windowparameter":"pvr://channels/tv/*/1@pvr.iptvsimple_99.pvr"},
+                           {"type":"media","path":"plugin://plugin.video.example/"}]},
+            {"clients":clients},
+            {"channelgroups":[{"channelgroupid":8,"label":"All channels"}]},
+            {"channels":channels}]
+        self.assertEqual(m.protections(health,channels,{1,2,3}),({1:{8},2:{8},3:{8}},{1}))
+        self.assertEqual(health.rpc.call_args_list[1].args,("PVR.GetClients",))
+        a,b,c=row("a",1),row("b",2),row("c",3)
+        pairs=m.plan([[a,b,c]],{1:{8},2:{8},3:{8}},{1})
+        self.assertEqual({backup["channel"]["channelid"] for _,backup in pairs},{2,3})
+
+    def test_non_pvr_and_radio_favourites_do_not_block(self):
+        health=MagicMock()
+        health.rpc.return_value={"favourites":[
+            {"type":"media","path":"https://example.com/video"},
+            {"type":"script","path":"script.example"},
+            {"type":"androidapp","path":"androidapp://sources/apps/example"},
+            {"type":"window","windowparameter":""},
+            {"type":"media","path":"pvr://channels/radio/All%20channels@-1/1@pvr.iptvsimple_99.pvr"}]}
+        self.assertEqual(m.native_favourite_ids(health,[],{1}),set())
+        self.assertEqual(health.rpc.call_count,1)
+
+    def test_legacy_favourite_protects_across_same_addon_instances(self):
+        health=MagicMock()
+        health.rpc.side_effect=[
+            {"favourites":[{"type":"media","path":"pvr://channels/tv/*/pvr.iptvsimple_99.pvr"}]},
+            {"clients":[{"addonid":"pvr.iptvsimple","instanceid":1,"clientid":11},
+                        {"addonid":"pvr.iptvsimple","instanceid":2,"clientid":12},
+                        {"addonid":"pvr.other","instanceid":1,"clientid":13}]}]
+        channels=[{"channelid":i,"clientid":i+10,"uniqueid":99} for i in (1,2,3)]
+        self.assertEqual(m.native_favourite_ids(health,channels,{1,2,3}),{1,2})
+
+    def test_opaque_or_unknown_favourite_never_allows_changes(self):
+        for favourite in (
+            {"type":"media","path":"pvr://channels/tv/All channels/xyz"},
+            {"type":"window","windowparameter":"pvr%3A%2F%2Fchannels%2Ftv%2F"},
+            {"type":"unknown","path":"plugin://example"},
+            {"type":"media"},
+        ):
+            with self.subTest(favourite=favourite):
+                health=MagicMock()
+                health.rpc.return_value={"favourites":[favourite]}
+                with self.assertRaises(RuntimeError):
+                    m.native_favourite_ids(health,[],{1})
+
+    def test_missing_or_ambiguous_instance_fails_closed(self):
+        target={"type":"media","path":"pvr://channels/tv/*/1@pvr.iptvsimple_99.pvr"}
+        client={"addonid":"pvr.iptvsimple","instanceid":1,"clientid":11}
+        for clients in ([], [client,dict(client,clientid=12)], [dict(client,instanceid="1")]):
+            with self.subTest(clients=clients):
+                health=MagicMock()
+                health.rpc.side_effect=[{"favourites":[target]},{"clients":clients}]
+                with self.assertRaises(RuntimeError):
+                    m.native_favourite_ids(health,[],{1})
+
     def test_favourites_group_is_protected(self):
         health=MagicMock()
         health.rpc.side_effect=[{"favourites":[]},{"channelgroups":[{"channelgroupid":8,"label":"Favourites"}]},
