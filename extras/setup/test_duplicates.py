@@ -100,9 +100,17 @@ class DuplicateTests(unittest.TestCase):
     def test_simple_client_requires_single_omega_instance(self):
         health=MagicMock()
         health.xbmcaddon.Addon().getAddonInfo.return_value="21.11.0"
-        health.rpc.return_value={"clients":[{"addonid":"pvr.iptvsimple","clientid":3}]}
+        clients = [{"addonid":"pvr.iptvsimple","clientid":3}]
+        def omega_rpc(method, params=None):
+            # Actual Omega schema only accepts optional limits, never properties.
+            self.assertEqual(method, "PVR.GetClients")
+            if params is not None and set(params) - {"limits"}:
+                raise RuntimeError("Invalid params.")
+            return {"clients": clients}
+        health.rpc.side_effect = omega_rpc
         self.assertEqual(m.simple_client(health),3)
-        health.rpc.return_value["clients"].append({"addonid":"pvr.iptvsimple","clientid":4})
+        health.rpc.assert_called_once_with("PVR.GetClients")
+        clients.append({"addonid":"pvr.iptvsimple","clientid":4})
         with self.assertRaises(RuntimeError):
             m.simple_client(health)
 
