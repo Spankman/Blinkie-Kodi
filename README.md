@@ -309,3 +309,15 @@ untested and skipped candidates. Exclusions remain explicit, reversible, and
 require matching programme schedules, exact identities, group coverage and
 favourite/customisation protection. A lower-priority copy cannot hide a
 higher-priority label.
+
+### 0.5.7 — Cross-provider duplicate exclusions
+
+The working copy may replace a matching-schedule backup from another provider
+even if the keeper lacks the backup's own recognised provider browsing group.
+Only exact Plex Live and Samsung TV Plus labels tied to their supported source
+IDs qualify; all other playlist and Kodi groups still require coverage.
+A Kodi provider-group exception requires a corresponding playlist label.
+Unknown groups, country/genre groups, native favourites, customised rows,
+different schedules and preferred quality labels retain their protection.
+The confirmation explicitly notes provider browsing impact; backups are
+journalled and reversible. The same checks run again after confirmation.

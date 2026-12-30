@@ -12,7 +12,14 @@ import xml.etree.ElementTree as ET
 from contextlib import closing
 from pathlib import Path
 
-PROVIDERS = {"slyguy.plex.live", "slyguy.samsung.tv.plus", "plugin.program.blinkie.countrygroups"}
+# Only the source's own exact provider label may be dropped. All other
+# playlist/Kodi groups preserve the existing coverage requirement.
+PROVIDER_GROUPS = {
+    "slyguy.plex.live": "plex live",
+    "slyguy.samsung.tv.plus": "samsung tv plus",
+    "plugin.program.blinkie.countrygroups": "samsung tv plus",
+}
+PROVIDERS = set(PROVIDER_GROUPS)
 MAX_BATCH = 10
 MAX_PLAYBACK_TESTS = 8
 PLAYBACK_SECONDS = 10
@@ -323,6 +330,12 @@ def keeper_reason(row, memberships):
     return None
 
 
+def provider_group(row, label):
+    """Recognise the row's own known provider label, not arbitrary group names."""
+    expected = PROVIDER_GROUPS.get(row.get("provider"))
+    return bool(expected and isinstance(label, str) and normalized(label) == expected)
+
+
 def backup_reason(keeper, row, memberships, protected, group_names=None):
     if row is keeper:
         return "Keep this copy"
@@ -344,32 +357,41 @@ def backup_reason(keeper, row, memberships, protected, group_names=None):
     if cid == kid:
         return "Same Kodi identity - unsafe to hide"
     missing = row["groups"] - keeper["groups"]
+    # Provider browsing may lose this duplicate, but country, genre, custom
+    # and unrecognised groups must still be covered by the working copy.
+    missing = {g for g in missing if not provider_group(row, g)}
     if missing:
         return "Keeper lacks playlist groups: " + ", ".join(sorted(missing))
+    names = group_names or {}
     missing_kodi = memberships[cid] - memberships[kid]
+    # Only exempt a named Kodi group when the same provider label is present
+    # in the backing playlist. Unknown or Kodi-only groups stay protected.
+    has_provider_label = any(provider_group(row, g) for g in row["groups"])
+    missing_kodi = {gid for gid in missing_kodi
+                    if not (has_provider_label and provider_group(row, names.get(gid)))}
     if missing_kodi:
-        return "Keeper lacks Kodi groups: " + ", ".join((group_names or {}).get(x, str(x)) for x in sorted(missing_kodi))
+        return "Keeper lacks Kodi groups: " + ", ".join(names.get(x, str(x)) for x in sorted(missing_kodi))
     return None
 
 
-def keeper_pairs(group, keeper, memberships, protected):
+def keeper_pairs(group, keeper, memberships, protected, group_names=None):
     return [(keeper, row) for row in sorted(group, key=rank)
-            if backup_reason(keeper, row, memberships, protected) is None]
+            if backup_reason(keeper, row, memberships, protected, group_names) is None]
 
 
-def best_keeper(group, memberships, protected):
+def best_keeper(group, memberships, protected, group_names=None):
     # Prefer the highest-priority working label that has safe exclusions.
     # Preserve coverage and existing ranking within that quality tier.
     return min(group, key=lambda r: (
-        not bool(keeper_pairs(group, r, memberships, protected)), quality(r),
-        -len(keeper_pairs(group, r, memberships, protected)), rank(r)))
+        not bool(keeper_pairs(group, r, memberships, protected, group_names)), quality(r),
+        -len(keeper_pairs(group, r, memberships, protected, group_names)), rank(r)))
 
 
-def plan(verified, memberships, protected):
-    """Only hide a redundant copy when a fresh working keeper covers all groups."""
+def plan(verified, memberships, protected, group_names=None):
+    """Only hide redundant copies when a fresh working keeper covers non-provider groups."""
     return [pair for group in verified
-            for pair in keeper_pairs(group, best_keeper(group, memberships, protected),
-                                     memberships, protected)]
+            for pair in keeper_pairs(group, best_keeper(group, memberships, protected, group_names),
+                                     memberships, protected, group_names)]
 
 
 def mapped_ids(verified):
@@ -387,7 +409,7 @@ def explain_group(d, group, keeper, membership, protected, group_names=None):
     for row in sorted(group, key=rank):
         reason = ((keeper_reason(row, membership) or "Selected keeper") if row is keeper
                   else (backup_reason(keeper, row, membership, protected, group_names) or "Eligible backup"))
-        labels.append(source_label(row) + " | " + reason)
+        labels.append(reason + " | " + source_label(row))
     selected = d.select("Why copies are kept / eligible", labels)
     if selected >= 0:
         d.ok(TITLE, labels[selected])
@@ -787,18 +809,20 @@ def confirm_exclusions(health, store, d, pairs):
     lines = "\n".join("{} #{} → {} #{}".format(b["name"], b["channel"].get("channelnumber"),
                                                   k["name"], k["channel"].get("channelnumber")) for k,b in pairs)
     if not d.yesno(TITLE, "Hide {} matching-guide backup(s) on the next normal merge?\n{}\n"
-                   "Restore via Paused channels. No immediate merge.".format(len(pairs), lines)):
+                   "Copies may disappear from their provider groups. Restore via Paused channels. "
+                   "No immediate merge.".format(len(pairs), lines)):
         return
     # Re-scan after confirmation; a manual keeper must remain the exact same
     # source and have fresh evidence. Do not silently swap in another keeper.
     (_, verified2), channels2, warning2 = snapshot(health, store, d)
     if warning2:
         raise RuntimeError("Client identity changed; review again. Nothing changed.")
-    membership2, protected2 = protections(health, channels2, mapped_ids(verified2))
+    group_names2 = {}
+    membership2, protected2 = protections(health, channels2, mapped_ids(verified2), group_names2)
     fresh = {}
     for group in verified2:
         for keeper in group:
-            for k,b in keeper_pairs(group, keeper, membership2, protected2):
+            for k,b in keeper_pairs(group, keeper, membership2, protected2, group_names2):
                 fresh[pair_key(k,b)] = (k,b)
     keys = [pair_key(k,b) for k,b in pairs]
     if not all(key in fresh for key in keys):
@@ -862,7 +886,7 @@ def menu(health, store, d):
             group_names = {}
             membership, protected = protections(health, channels, relevant, group_names)
             if choice == 2:
-                pairs = plan(verified, membership, protected)
+                pairs = plan(verified, membership, protected, group_names)
                 if not pairs:
                     d.ok(TITLE, "No safe exclusions yet. Use Test duplicate playback or Why are duplicates kept? to see what is blocking them.")
                     return
@@ -879,8 +903,8 @@ def menu(health, store, d):
                         return
                     keeper = group[picked]
                     explain_group(d, group, keeper, membership, protected, group_names)
-                    confirm_exclusions(health, store, d, keeper_pairs(group, keeper, membership, protected))
+                    confirm_exclusions(health, store, d, keeper_pairs(group, keeper, membership, protected, group_names))
                 else:
-                    explain_group(d, group, best_keeper(group, membership, protected), membership, protected, group_names)
+                    explain_group(d, group, best_keeper(group, membership, protected, group_names), membership, protected, group_names)
     except Exception as exc:
         d.ok(TITLE, "Scan stopped. Any recorded pauses remain reversible in Paused channels. {}".format(exc))
