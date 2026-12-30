@@ -4,7 +4,7 @@ import importlib.util
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 SPEC = importlib.util.spec_from_file_location("duplicates", Path(__file__).parent / "script.blinkie.setup" / "duplicates.py")
 m = importlib.util.module_from_spec(SPEC)
@@ -97,22 +97,73 @@ class DuplicateTests(unittest.TestCase):
         self.assertEqual(len(m.iplayer_ids("Café","plugin://test")),2)
         self.assertEqual(m.m3u_name('#EXTINF:-1 tvg-name="A,B" , Title, Part 2'),"Title, Part 2")
 
-    def test_simple_client_requires_single_omega_instance(self):
-        health=MagicMock()
-        health.xbmcaddon.Addon().getAddonInfo.return_value="21.11.0"
-        clients = [{"addonid":"pvr.iptvsimple","clientid":3}]
+    def test_simple_client_selects_exact_merge_instance(self):
+        health = MagicMock()
+        clients = [{"addonid":"pvr.iptvsimple","clientid":3,"instanceid":1},
+                   {"addonid":"pvr.iptvsimple","clientid":4,"instanceid":2},
+                   {"addonid":"pvr.other","clientid":5,"instanceid":1}]
         def omega_rpc(method, params=None):
-            # Actual Omega schema only accepts optional limits, never properties.
             self.assertEqual(method, "PVR.GetClients")
             if params is not None and set(params) - {"limits"}:
                 raise RuntimeError("Invalid params.")
             return {"clients": clients}
         health.rpc.side_effect = omega_rpc
-        self.assertEqual(m.simple_client(health),3)
-        health.rpc.assert_called_once_with("PVR.GetClients")
-        clients.append({"addonid":"pvr.iptvsimple","clientid":4})
-        with self.assertRaises(RuntimeError):
-            m.simple_client(health)
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            profile = folder / "merge"
+            def info(key):
+                return {"version":"21.11.0","profile":str(folder)}[key]
+            health.xbmcaddon.Addon().getAddonInfo.side_effect = info
+            health.xbmcvfs.translatePath.side_effect = lambda value: value
+            health.slyguy_setting.return_value = "http://127.0.0.1:8097/"
+            def config(i, kind, source):
+                field = "m3uPath" if kind == 0 else "m3uUrl"
+                (folder / ("instance-settings-%s.xml" % i)).write_text(
+                    '<settings version="2"><setting id="m3uPathType">%s</setting><setting id="%s">%s</setting></settings>' % (kind, field, source))
+            config(1, 1, "https://example.invalid/other.m3u")
+            config(2, 1, "http://127.0.0.1:8097/playlist.m3u8")
+            self.assertEqual(m.simple_client(health, profile), 4)
+            health.rpc.assert_called_once_with("PVR.GetClients")
+            # Local path also works; competing exact sources must not be guessed.
+            config(2, 0, str(profile / "playlist.m3u8"))
+            self.assertEqual(m.simple_client(health, profile), 4)
+            config(1, 1, "http://127.0.0.1:8097/playlist.m3u8")
+            with self.assertRaisesRegex(m.ClientIdentityUnavailable, "2 matching"):
+                m.simple_client(health, profile)
+            config(1, 1, "https://example.invalid/other.m3u")
+            config(2, 1, "http://127.0.0.1:9999/playlist.m3u8")
+            with self.assertRaisesRegex(m.ClientIdentityUnavailable, "0 matching"):
+                m.simple_client(health, profile)
+            (folder / "instance-settings-2.xml").unlink()
+            with self.assertRaisesRegex(m.ClientIdentityUnavailable, "Cannot read"):
+                m.simple_client(health, profile)
+            clients.clear()
+            with self.assertRaisesRegex(m.ClientIdentityUnavailable, "no IPTV Simple"):
+                m.simple_client(health, profile)
+
+    def test_ambiguous_client_keeps_review_and_disables_changes(self):
+        health, store, dialog = MagicMock(), MagicMock(), MagicMock()
+        health.xbmc.Player().isPlaying.return_value = False
+        with tempfile.TemporaryDirectory() as tmp:
+            profile = Path(tmp)
+            (profile / "playlist.m3u8").write_text("#EXTM3U\n")
+            (profile / "epg.xml").write_text("<tv/>")
+            health.merge_addon().getAddonInfo.return_value = tmp
+            health.xbmcvfs.translatePath.side_effect = lambda p: p
+            rows = [row("a", 1), row("b", 2)]
+            guide = {"a": ("same",), "b": ("same",)}
+            with patch.object(m, "read_rows", return_value=rows), \
+                 patch.object(m, "schedules", return_value=guide), \
+                 patch.object(m, "simple_client", side_effect=m.ClientIdentityUnavailable("Ambiguous client")):
+                (names, verified), channels, warning = m.snapshot(health, store, dialog)
+                self.assertEqual(len(names), 1)
+                self.assertEqual(len(verified), 1)
+                self.assertEqual(warning, "Ambiguous client")
+                self.assertTrue(all(r["channel"] is None for r in rows))
+                dialog.select.return_value = 2
+                m.menu(health, store, dialog)
+                health.toggle_merge.assert_not_called()
+                store.remember_pause.assert_not_called()
 
     def test_native_favourites_are_protected(self):
         health=MagicMock()
