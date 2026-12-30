@@ -88,7 +88,7 @@ def validate_live_preview(read_xml):
             "Native guide grid layouts changed")
 
     for root, condition, width, left, top, bid in (
-            (read_xml("Includes_PVR"), CHANNELS, 440, 390, 85, CHANNEL_PREVIEW_ID),
+            (read_xml("Includes_PVR"), CHANNELS, 640, 190, 85, CHANNEL_PREVIEW_ID),
             (guide, GUIDE, 480, 1410, 0, GUIDE_PREVIEW_ID)):
         previews = root.findall(".//control[@type='group'][description='Blinkie live TV preview']")
         require(len(previews) == 1, "Expected exactly one preview per TV layout")
@@ -289,14 +289,20 @@ def main(output, release=False, publish=False):
                 validate_skin(archive, addon_id, release or publish, publish)
                 require(manifest.find("./requires/import[@addon='script.blinkie.setup']") is not None, "Setup dependency missing")
                 home = ET.fromstring(archive.read("skin.blinkie/xml/Home.xml"))
-                from setup_skin import FIRST_RUN
+                from setup_skin import FIRST_RUN, READY_LINEUP, PREVIEW_UPGRADE
                 require(any(a.text == "RunScript(script.blinkie.setup,first-run)" and a.get("condition") == FIRST_RUN for a in home.findall("onload")), "First run setup guard missing")
+                for action, guard in (("RunScript(script.blinkie.setup,ready-lineup)", READY_LINEUP),
+                                      ("Skin.SetBool(BlinkieLineupReadyOffered)", READY_LINEUP),
+                                      ("Skin.SetBool(BlinkieLiveTVPreview)", PREVIEW_UPGRADE),
+                                      ("Skin.SetBool(BlinkieLargePreviewOffered)", PREVIEW_UPGRADE)):
+                    require(any(a.text == action and a.get("condition") == guard for a in home.findall("onload")), "Missing guarded upgrade action: " + action)
                 settings = ET.fromstring(archive.read("skin.blinkie/xml/SkinSettings.xml"))
                 require(settings.findtext(".//control[@id='709']/onclick") == "RunScript(script.blinkie.setup)", "Setup shortcut missing")
                 require(settings.findtext(".//control[@id='710']/onclick") == "RunScript(script.blinkie.setup,preview-first)", "Preview-first settings shortcut missing")
                 require(settings.findtext(".//control[@id='711']/onclick") == "RunScript(script.blinkie.setup,live-tv-back)", "Back shortcut setup missing")
                 require(settings.findtext(".//control[@id='712']/onclick") == "RunScript(script.blinkie.setup,add-source)", "Add-provider shortcut missing")
                 require(settings.findtext(".//control[@id='713']/onclick") == "RunScript(script.blinkie.setup,channel-health)", "Channel Health shortcut missing")
+                require(settings.findtext(".//control[@id='715']/onclick") == "RunScript(script.blinkie.setup,ready-lineup)", "One-step lineup shortcut missing")
                 sidebar = ET.fromstring(archive.read("skin.blinkie/xml/Includes_MediaMenu.xml"))
                 require(sidebar.findtext(".//control[@id='6061']/onclick") == "RunScript(script.blinkie.setup,channel-health)", "PVR Channel Health shortcut missing")
             elif addon_id == "repository.blinkie":

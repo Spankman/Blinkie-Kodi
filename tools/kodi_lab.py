@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 import shutil
 import socket
+import sqlite3
 import subprocess
 import sys
 import threading
@@ -214,9 +215,22 @@ def inject_synthetic_monty():
 '''
     addon.write_text(src.replace("def launch():", helper+"def launch():",1))
 
+def inject_synthetic_cleanup():
+    # Native PVR playback is real; substitute only the provider identity adapter.
+    # Production mutation safety is tested separately with offline fake providers.
+    addon=ADDONS/"script.blinkie.setup"/"duplicates.py"
+    with addon.open("a") as f:
+        f.write("""\n\ndef collect_ready(health, store, d):
+    selected=[]
+    for name in ("Lab Channel 0002", "Lab Channel 0003"):
+        selected.append(min((c for c in health.channels() if c["channel"]==name), key=lambda c:c["channelid"]))
+    return [], selected, [], {}, set(), {}
+""")
+
 def run():
     folder=prepare()
     inject_synthetic_monty()
+    inject_synthetic_cleanup()
     class Handler(http.server.SimpleHTTPRequestHandler):
         def __init__(self,*a,**k): super().__init__(*a,directory=str(folder),**k)
         def log_message(self,*a): pass
@@ -409,7 +423,31 @@ def run():
         subprocess.run(["import","-window","root",str(RESULTS/"tv-channels.png")],check=True,timeout=15)
         frac=light_fraction(RESULTS/"tv-channels.png","600x540+670+85")
         check("channels_detail_panel_paper",frac>.45,round(frac,3))
+        # Preview is enabled on the first Home load, even for an upgraded profile.
+        # Assert real moving pixels in the enlarged window, not just layout XML.
+        rpc("Player.Open",{"item":{"channelid":first}})
+        eventually(channel_label,lambda value:bool(value),seconds=30)
+        def video_fraction(shot, x,y,w,h):
+            crop=f"{w*width//1920}x{h*height//1080}+{x*width//1920}+{y*height//1080}"
+            rgb=subprocess.check_output(["convert",str(shot),"-crop",crop,"+repage","-depth","8","rgb:-"],timeout=15)
+            return sum(1 for i in range(0,len(rgb),3) if max(rgb[i:i+3])-min(rgb[i:i+3])>80)/(len(rgb)//3),rgb
+        def preview_motion(view, box):
+            shots=[]
+            for n in range(2):
+                time.sleep(2)
+                shot=RESULTS/(view+"-live-preview-"+str(n)+".png")
+                subprocess.run(["import","-window","root",str(shot)],check=True,timeout=15)
+                shots.append(video_fraction(shot,*box))
+            check(view+"_live_preview_video",min(x[0] for x in shots)>.25,[round(x[0],3) for x in shots])
+            delta=sum(1 for a,b in zip(shots[0][1],shots[1][1]) if abs(a-b)>20)
+            check(view+"_live_preview_moving",delta>1000,delta)
+        phase("channels_large_native_preview")
+        preview_motion("channels",(1255,100,610,330))
         rpc("GUI.ActivateWindow",{"window":"tvguide"})
+        time.sleep(3)
+        phase("guide_native_preview")
+        preview_motion("guide",(1425,765,440,240))
+        for player in rpc("Player.GetActivePlayers"): rpc("Player.Stop",{"playerid":player["playerid"]})
         time.sleep(3)
         subprocess.run(["import","-window","root",str(RESULTS/"tv-guide.png")],check=True,timeout=15)
         frac=light_fraction(RESULTS/"tv-guide.png")
@@ -419,6 +457,25 @@ def run():
         subprocess.run(["import","-window","root",str(RESULTS/"settings.png")],check=True,timeout=15)
         frac=light_fraction(RESULTS/"settings.png")
         check("settings_paper_cards_visible",frac>.55,round(frac,3))
+        phase("one_step_cleanup_runtime")
+        rpc("Addons.ExecuteAddon",{"addonid":"script.blinkie.setup","params":["ready-lineup"],"wait":False})
+        current=eventually(focused,lambda v:v in ("Yes","No"),seconds=25)
+        if current=="No":
+            rpc("Input.Left")
+            if focused()!="Yes": rpc("Input.Right")
+        check("ready_lineup_single_confirmation",focused()=="Yes",focused())
+        rpc("Input.Select")
+        def cleanup_evidence():
+            db=PROFILE/"addon_data/script.blinkie.setup/channel-health.db"
+            if not db.exists(): return []
+            with sqlite3.connect(str(db)) as c:
+                return c.execute("SELECT name,state FROM health WHERE name IN ('Lab Channel 0002','Lab Channel 0003') AND state='played' ORDER BY name").fetchall()
+        evidence=eventually(cleanup_evidence,lambda rows:len(rows)==2,seconds=100)
+        check("ready_lineup_sequential_native_playback",len(evidence)==2,evidence)
+        eventually(lambda:rpc("Player.GetActivePlayers"),lambda p:not p,seconds=30)
+        check("ready_lineup_no_residual_player",not rpc("Player.GetActivePlayers"))
+        eventually(focused,lambda v:v=="OK",seconds=30)
+        rpc("Input.Select")
         phase("cleanup_after_checks")
     finally:
         try: rpc("Application.Quit")

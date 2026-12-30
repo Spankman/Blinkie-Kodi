@@ -123,10 +123,25 @@ def apply_live_preview(xml):
     add(logo, "visible", f"![{CHANNELS}]")
     heading = unique(panel, "./control[@type='group'][width='600']")
     compact = alternative(panel, heading, CHANNELS)
-    compact.find("width").text = "370"
+    # A 640×360 preview has just over twice the area of 440×247.
+    # Move channel/programme details below it, rather than covering the list.
+    compact.find("width").text = "830"
+    compact.find("top").text = "485"
+    labels = compact.findall("./control[@type='label']")
+    labels[0].find("height").text = "50"
+    labels[1].find("top").text = "55"
+    labels[1].find("height").text = "45"
+    for bar in compact.findall("./control[@type='progress']"):
+        bar.find("top").text = "105"
     origin_label(heading, 215)
-    origin_label(compact, 215)
-    preview(panel, CHANNELS, 390, 85, 440, CHANNEL_PREVIEW_ID, "73")
+    origin_label(compact, 120)
+    for node in list(panel):
+        if node.get("type") in ("label", "textbox") and node.findtext("top") in ("365", "410", "465"):
+            alt = alternative(panel, node, CHANNELS)
+            alt.find("top").text = {"365":"650", "410":"705", "465":"755"}[node.findtext("top")]
+            if alt.get("type") == "label":
+                alt.find("height").text = "50"
+    preview(panel, CHANNELS, 190, 85, 640, CHANNEL_PREVIEW_ID, "73")
     scrollbar = unique(root, "./include[@name='EpgGrid']/definition/control[@id='60']")
     grid = unique(root, "./include[@name='EpgGrid']/definition/control[@type='epggrid']")
     for kind in ("channellayout", "focusedchannellayout"):

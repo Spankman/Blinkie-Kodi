@@ -37,7 +37,7 @@ In **Settings → Interface → Configure skin → General**, enable **Live TV
 video preview**. Start a PVR TV channel, then press Back and browse TV Channels
 or TV Guide. Channels shows the preview in the upper-right information panel;
 the Guide shows it below the grid at the right, alongside programme details.
-The larger preview identifies the playing channel, not the highlighted one.
+The Channels preview is 640×360 (just over twice the previous video area), with programme details below it. The preview identifies the playing channel, not the highlighted one.
 Select the preview with a pointer, or press Right from the scrollbar and OK;
 the TV options menu also offers Continue in full screen.
 For preview-first tuning, use General → Preview-first channel selection and
@@ -48,7 +48,7 @@ to Switch to channel. Movies and episodes are unchanged.
 In full-screen live TV, open playback controls and select the calendar icon
 for the full guide, or remote-control icon for the full channel list. When
 preview is enabled these open the main PVR windows instead of the small
-single-channel dialogs. The preview is off by default; switching it off restores the original background
+single-channel dialogs. The upgrade enables the preview once; switching it off restores the original background
 video and layout. No IPTV Merge or PVR configuration is changed.
 
 ## Optional Live TV Back button
@@ -404,3 +404,7 @@ protections are rechecked independently; nothing is hidden automatically.
 - All ten categories use a single Monty dashboard with a 960×540 in-window native PVR preview and a scrollable report pane alongside it. Official Monty Vision artwork is packaged unchanged and displayed on the dashboard/report views. Sky Racing 1/2 buttons offer existing configured, unlocked TV sources only, with stable source numbers and local health labels. No new streams or subscriptions are installed. Preview-first PVR settings may be required on the device.
 - Scooter, Blinkie and Chilli each have a small independently bobbing portrait cropped from the original cartoon master. Reduce cartoon motion in Skin Settings turns it off. The illustration and photo master stay unchanged; this is individual portrait motion, not articulated character animation.
 - Live provider availability, Android hardware playback and result-pane navigation remain acceptance checks. The Linux lab uses only synthetic TV fixtures, never private archive credentials.
+
+### One-step TV lineup preparation
+
+On upgrade, accept the Prepare TV lineup prompt from Home, or select it in Skin Settings. The scan is resumable and tests due visible streams sequentially. It can take hours on a large lineup. Exact supported duplicate backups and repeat playback failures may be reversibly paused; favourites, racing, custom groups and uncertain or unsupported sources remain protected. A later run may be necessary to verify failures at least 15 minutes apart. Actual streaming access depends on the device, region and provider; the isolated Linux Kodi lab uses synthetic channels, not live provider accounts.

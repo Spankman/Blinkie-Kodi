@@ -77,6 +77,11 @@ class Store:
                 client INTEGER NOT NULL, uid INTEGER NOT NULL, name TEXT NOT NULL,
                 state TEXT NOT NULL, checked INTEGER NOT NULL,
                 PRIMARY KEY (client, uid, name))""")
+            conn.execute("""CREATE TABLE IF NOT EXISTS cleanup_failures (
+                client INTEGER NOT NULL, uid INTEGER NOT NULL, name TEXT NOT NULL,
+                source_key TEXT NOT NULL, first INTEGER NOT NULL, last INTEGER NOT NULL,
+                count INTEGER NOT NULL,
+                PRIMARY KEY (client, uid, name))""")
             conn.commit()
             return conn
         except Exception:
@@ -94,6 +99,8 @@ class Store:
         now = int(time.time() if now is None else now)
         with closing(self.connect()) as conn, conn:
             conn.execute("BEGIN IMMEDIATE")
+            if state in ("played","confirmed"):
+                conn.execute("DELETE FROM cleanup_failures WHERE client=? AND uid=? AND name=?", key)
             if observed:
                 # A provider may play a placeholder slate. Do not overwrite
                 # a user's explicit failure or confirmation with passive evidence.
@@ -119,6 +126,35 @@ class Store:
         now = int(time.time() if now is None else now)
         with closing(self.connect()) as conn, conn:
             conn.execute("INSERT OR REPLACE INTO duplicate_tests VALUES (?,?,?,?,?)", (*key, state, now))
+
+    def cleanup_failures(self):
+        with closing(self.connect()) as conn:
+            return {(client,uid,name):(source,first,last,count)
+                    for client,uid,name,source,first,last,count in conn.execute(
+                        "SELECT client,uid,name,source_key,first,last,count FROM cleanup_failures")}
+
+    def record_cleanup_result(self, key, source, state, safe, now=None):
+        # Only a conclusively stopped failed tune counts; never classify
+        # timeouts, audio, unidentified/pending tunes or interruptions as dead.
+        if not key or not source:
+            return
+        now = int(time.time() if now is None else now)
+        with closing(self.connect()) as conn, conn:
+            conn.execute("BEGIN IMMEDIATE")
+            if state == "played":
+                conn.execute("DELETE FROM cleanup_failures WHERE client=? AND uid=? AND name=?", key)
+                return
+            if state != "failed" or not safe:
+                return
+            old = conn.execute("SELECT source_key,first,last,count FROM cleanup_failures WHERE client=? AND uid=? AND name=?", key).fetchone()
+            if not old or old[0] != source or now < old[2] or now-old[1] > 86400*7:
+                first,last,count = now,now,1
+            elif now-old[2] >= 900:
+                first,last,count = old[1],now,old[3]+1
+            else:
+                return
+            conn.execute("INSERT OR REPLACE INTO cleanup_failures VALUES (?,?,?,?,?,?,?)",
+                         (*key,source,first,last,count))
 
     def paused(self):
         with closing(self.connect()) as conn:
@@ -176,17 +212,19 @@ def offer_merge(d, message="Run IPTV Merge to refresh channels and the programme
     if not d.yesno(TITLE, message, nolabel="Merge later", yeslabel="Merge now"):
         return False
     try:
-        merge_addon()
-        merge_idle()
-        if xbmc.Player().isPlaying() or rpc("Player.GetActivePlayers"):
-            d.ok(TITLE, "Stop playback before merging, then select Run IPTV Merge now.")
-            return False
-        # Exact Run Merge menu route in IPTV Merge 0.30.20.
-        xbmc.executebuiltin("RunPlugin(plugin://{}/?_=merge)".format(MERGE))
+        launch_merge()
         return True
     except Exception as exc:
         d.ok(TITLE, "Merge not launched. Your saved changes remain reversible. {}".format(exc))
         return False
+
+
+def launch_merge():
+    merge_addon()
+    merge_idle()
+    if xbmc.Player().isPlaying() or rpc("Player.GetActivePlayers"):
+        raise RuntimeError("Stop playback before merging.")
+    xbmc.executebuiltin("RunPlugin(plugin://{}/?_=merge)".format(MERGE))
 
 
 def merge_rows(path=None):
@@ -548,6 +586,7 @@ def menu():
                 ("guide", "Clean up programme guide"),
                 ("merge", "Run IPTV Merge now"),
                 ("about", "About Channel Health"),
+                ("ready", "Prepare TV lineup (one step)"),
             ]
             choice = d.select(TITLE, [label for _,label in options], preselect=previous)
             if choice < 0:
@@ -560,10 +599,10 @@ def menu():
                     import sys
                     if smart.menu(sys.modules[__name__], store, d):
                         return
-                elif key in ("duplicates", "cleanup"):
+                elif key in ("duplicates", "cleanup", "ready"):
                     import duplicates
                     import sys
-                    action = duplicates.cleanup_menu if key == "cleanup" else duplicates.menu
+                    action = {"ready":duplicates.ready_lineup,"cleanup":duplicates.cleanup_menu,"duplicates":duplicates.menu}[key]
                     if action(sys.modules[__name__], store, d):
                         return
                 elif key == "restore":

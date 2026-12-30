@@ -8,6 +8,10 @@ FIRST_RUN = (
     "!System.HasAddon(plugin.program.iptv.merge)"
 )
 
+READY_LINEUP = ("System.HasAddon(plugin.program.iptv.merge) + !Player.HasMedia + "
+                "!Skin.HasSetting(BlinkieLineupReadyOffered)")
+PREVIEW_UPGRADE = "!Skin.HasSetting(BlinkieLargePreviewOffered)"
+
 
 def save(root, path):
     ET.indent(root)
@@ -20,6 +24,21 @@ def apply_setup(xml):
     action = ET.Element("onload", condition=FIRST_RUN)
     action.text = f"RunScript({SCRIPT},first-run)"
     root.insert(0, action)
+    # One owner-approved upgrade prompt. Never tune unattended on startup;
+    # the same action stays available in Skin Settings afterwards.
+    prompt = ET.Element("onload", condition=READY_LINEUP)
+    prompt.text = f"RunScript({SCRIPT},ready-lineup)"
+    root.insert(1,prompt)
+    mark = ET.Element("onload", condition=READY_LINEUP)
+    mark.text = "Skin.SetBool(BlinkieLineupReadyOffered)"
+    root.insert(2,mark)
+    # Enable the requested large preview once on upgrade; the owner can still
+    # toggle it off later without Home resetting that choice.
+    for index, command in ((3, "Skin.SetBool(BlinkieLiveTVPreview)"),
+                           (4, "Skin.SetBool(BlinkieLargePreviewOffered)")):
+        action = ET.Element("onload", condition=PREVIEW_UPGRADE)
+        action.text = command
+        root.insert(index, action)
     save(root, path)
 
     path = xml / "SkinSettings.xml"
@@ -34,7 +53,8 @@ def apply_setup(xml):
             ("710", "Preview-first channel selection", "preview-first"),
             ("711", "Live TV Back shortcut", "live-tv-back"),
             ("712", "Add more TV providers", "add-source"),
-            ("713", "Channel Health", "channel-health")):
+            ("713", "Channel Health", "channel-health"),
+            ("715", "Prepare TV lineup (one step)", "ready-lineup")):
         assert root.find(f".//control[@id='{cid}']") is None
         button = ET.SubElement(settings, "control", type="button", id=cid)
         ET.SubElement(button, "label").text = label

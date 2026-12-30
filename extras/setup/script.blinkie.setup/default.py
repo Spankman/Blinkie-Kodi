@@ -498,6 +498,13 @@ if __name__ == "__main__":
     if "monty" in sys.argv[1:]:
         from monty import launch
         launch()
+    elif "ready-lineup" in sys.argv[1:]:
+        import health
+        import duplicates
+        try:
+            duplicates.ready_lineup(health, health.Store(), xbmcgui.Dialog())
+        except Exception as exc:
+            xbmcgui.Dialog().ok("Prepare TV lineup", "Stopped safely; saved pauses remain reversible. " + str(exc))
     elif "channel-health" in sys.argv[1:]:
         from health import menu
         menu()

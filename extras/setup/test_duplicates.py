@@ -433,6 +433,78 @@ class DuplicateTests(unittest.TestCase):
         self.assertEqual([r["channel"]["channelid"] for _,r in queue],[3])
         self.assertEqual(skipped,2)
 
+    def test_ready_queue_tests_all_distinct_due_channels(self):
+        health,store=MagicMock(),MagicMock()
+        health.identity.side_effect=lambda c:c["channelid"]
+        health.status.side_effect=lambda record,now:record[0] if record else "untested"
+        store.records.return_value={1:("played",100)}
+        store.duplicate_attempts.return_value={5:("failed",100)}
+        ch=lambda i:{"channelid":i,"channel":"Channel "+str(i)}
+        rows=[row("a",1),row("b",2),row("c",3),row("d",4),row("e",5)]
+        for r in rows: r["channel"]=ch(r["channel"]["channelid"])
+        q,skipped=m.ready_queue(health,store,rows,[ch(i) for i in range(1,6)],[(rows[0],rows[1])],1200)
+        self.assertEqual({n for n,_ in q},{3,4,5})
+        self.assertEqual(skipped,2)
+        self.assertEqual(len({g for g,_ in q}),len(q))
+
+    def test_failed_quarantine_requires_exact_repeated_failure_and_protects_groups(self):
+        import sys
+        from types import SimpleNamespace
+        health,store=MagicMock(),MagicMock()
+        health.identity.side_effect=lambda c:c["channelid"]
+        health.status.side_effect=lambda record,now:record[0] if record else "untested"
+        health.RACING=m.re.compile("racing",m.re.I)
+        r=row("a",1,name="Example TV",provider="slyguy.plex.live",stream_key=b"a"*32,groups=("Australia",))
+        key=m.cleanup_source(r)
+        store.records.return_value={}
+        groups={1:{1,2}}
+        names={1:"All channels",2:"Australia"}
+        with patch.dict(sys.modules,{"lineup":SimpleNamespace(GROUPS={"Australia","Plex Live","Horse Racing"})}):
+            store.cleanup_failures.return_value={1:(key,1000,1900,1)}
+            self.assertEqual(m.failed_rows(health,store,[r],groups,set(),names,2000),[])
+            store.cleanup_failures.return_value={1:(key,1000,1900,2)}
+            self.assertEqual(m.failed_rows(health,store,[r],groups,set(),names,2000),[r])
+            for variant,protected,labels in ((dict(r,name="Sky Racing 1"),set(),names),
+                    (dict(r,customized=True),set(),names),(r,{1},names),(r,set(),{1:"All channels",2:"My favourites"}),
+                    (dict(r,stream_key=b"b"*32),set(),names)):
+                self.assertEqual(m.failed_rows(health,store,[variant],groups,protected,labels,2000),[])
+            store.records.return_value={1:("played",1950)}
+            self.assertEqual(m.failed_rows(health,store,[r],groups,set(),names,2000),[])
+
+    def test_prepare_lineup_stops_before_mutation_on_unsafe_tune(self):
+        health,store,d=MagicMock(),MagicMock(),MagicMock()
+        health.xbmc.Player().isPlaying.return_value=False
+        health.rpc.return_value=[]
+        store.duplicate_attempts.return_value={}
+        d.yesno.return_value=True
+        with patch.object(m,"collect_ready",return_value=([],[],[],{},{},{})), \
+             patch.object(m,"ready_queue",return_value=([(1,row("a",1))],0)), \
+             patch.object(m,"run_queue",return_value=False),patch.object(m,"apply") as apply:
+            self.assertFalse(m.ready_lineup(health,store,d))
+            apply.assert_not_called()
+            health.launch_merge.assert_not_called()
+            d.yesno.assert_called_once()
+
+    def test_prepare_lineup_bulk_applies_and_merges_once(self):
+        health,store,d=MagicMock(),MagicMock(),MagicMock()
+        health.xbmc.Player().isPlaying.return_value=False
+        health.rpc.return_value=[]
+        health.status.return_value="played"
+        store.duplicate_attempts.return_value={}
+        store.records.return_value={}
+        d.yesno.return_value=True
+        a,b=row("a",1),row("b",2)
+        channels=[a["channel"],b["channel"]]
+        first=([a,b],channels,[(a,b)],{},{},{})
+        second=([a],channels,[],{},{},{})
+        with patch.object(m,"collect_ready",side_effect=[first,first,second]), \
+             patch.object(m,"ready_queue",return_value=([],1)),patch.object(m,"failed_rows",return_value=[]), \
+             patch.object(m,"apply",return_value=1) as apply:
+            self.assertTrue(m.ready_lineup(health,store,d))
+            apply.assert_called_once()
+            health.launch_merge.assert_called_once()
+            d.yesno.assert_called_once()
+
     def test_quality_suffix_only_and_matching_schedule_required(self):
         hd=row("h",1,name="GB News HD")
         fhd=row("f",2,name="GB News (FHD)")
