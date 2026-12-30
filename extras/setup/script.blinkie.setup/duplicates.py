@@ -10,6 +10,7 @@ import time
 import unicodedata
 import xml.etree.ElementTree as ET
 from contextlib import closing
+from functools import lru_cache
 from pathlib import Path
 
 # Only the source's own exact provider label may be dropped. All other
@@ -26,8 +27,10 @@ PLAYBACK_SECONDS = 10
 RETRY_SECONDS = 15
 SUSTAIN_SECONDS = 3
 RETEST_COOLDOWN = 15 * 60
-MAX_EPG_BYTES = 160 * 1024 * 1024
-MAX_SCAN_SECONDS = 30
+MAX_EPG_BYTES = 768 * 1024 * 1024  # decompressed bytes; streamed, not loaded into RAM
+MAX_SCAN_SECONDS = 240
+MAX_SCHEDULE_ITEMS = 300_000
+GUIDE_CACHE_SECONDS = 600
 TITLE = "Blinkie Duplicate Channels"
 
 
@@ -64,10 +67,19 @@ def test_rank(row):
     return (quality(row), rank(row))
 
 
+@lru_cache(maxsize=32768)
 def timestamp(value):
+    # Many thousands of programmes share the same start/stop times. A bounded
+    # cache avoids repeatedly invoking Python's relatively expensive strptime.
     if not re.fullmatch(r"\d{14} [+-]\d{4}", value or ""):
         raise ValueError("Missing timezone or incomplete XMLTV time")
     return int(dt.datetime.strptime(value, "%Y%m%d%H%M%S %z").timestamp())
+
+
+def guide_stamp(path):
+    stat = path.stat()
+    return (str(path.resolve()), stat.st_dev, stat.st_ino, stat.st_size,
+            stat.st_mtime_ns, stat.st_ctime_ns)
 
 
 class BoundedReader:
@@ -75,61 +87,143 @@ class BoundedReader:
         self.stream, self.check, self.total = stream, check, 0
 
     def read(self, size):
-        self.check()
         block = self.stream.read(size)
         self.total += len(block)
         if self.total > MAX_EPG_BYTES:
             raise RuntimeError("Guide exceeds the safe scan size; no channels changed.")
+        self.check(self.total)
         return block
 
 
-def schedules(path, ids, now, cancelled=lambda: False):
-    """Read only the next 24 hours; clear elements to bound memory."""
+def scan_schedules(path, ids, now, end_window, cancelled, progress):
+    """Stream the XML; retain only candidate programme tuples in a bounded window."""
     deadline = time.monotonic() + MAX_SCAN_SECONDS
     results = collections.defaultdict(set)
     invalid = set()
-    def check():
-        if cancelled() or time.monotonic() > deadline:
-            raise RuntimeError("Guide scan cancelled or timed out; no channels changed.")
-    opener = gzip.open if path.suffix == ".gz" else open
-    with opener(path, "rb") as stream:
-        root = None
-        depth = 0
-        for event, elem in ET.iterparse(BoundedReader(stream, check), events=("start", "end")):
-            if event == "start":
-                depth += 1
-                if root is None:
-                    root = elem
-                    if elem.tag != "tv":
-                        raise ValueError("Not an XMLTV guide")
-                continue
-            if depth == 2:
-                if elem.tag == "programme" and elem.get("channel") in ids:
-                    cid = elem.get("channel")
-                    try:
-                        start, end = timestamp(elem.get("start")), timestamp(elem.get("stop"))
-                        title = normalized(elem.findtext("title") or "")
-                        subtitle = normalized(elem.findtext("sub-title") or "")
-                        episode = normalized(elem.findtext("episode-num") or "")
-                        if end <= start or not title:
-                            raise ValueError("Incomplete programme")
-                        if start >= now and end <= now + 86400:
-                            results[cid].add((start, end, title, subtitle, episode))
-                    except ValueError:
-                        invalid.add(cid)
-                root.remove(elem)
-            depth -= 1
-    # Reject inconsistent overlapping EPG entries, generic repeated slates,
-    # and schedules too short to provide substantive evidence.
+    items_count = 0
+    next_poll = 0
+    next_report = 0
+    source_size = max(1, path.stat().st_size)
+    with path.open("rb") as raw:
+        stream = gzip.GzipFile(fileobj=raw) if path.suffix == ".gz" else raw
+        def check(total, force=False):
+            nonlocal next_poll, next_report
+            current = time.monotonic()
+            if current > deadline:
+                raise RuntimeError("Guide scan timed out after {} seconds; no channels changed.".format(MAX_SCAN_SECONDS))
+            # Kodi dialog calls are expensive on Android. Check on a short
+            # interval, not on every 16 KiB XML parser read.
+            if force or current >= next_poll:
+                next_poll = current + 0.25
+                if cancelled():
+                    raise RuntimeError("Guide scan cancelled; no channels changed.")
+            if force or current >= next_report:
+                next_report = current + 1
+                progress(min(99, int(raw.tell() * 100 / source_size)),
+                         "Reading guide: {} MiB processed. No streams opened.".format(total // (1024*1024)))
+        reader = BoundedReader(stream, check)
+        try:
+            check(0, force=True)
+            root = None
+            depth = 0
+            for event, elem in ET.iterparse(reader, events=("start", "end")):
+                if event == "start":
+                    depth += 1
+                    if root is None:
+                        root = elem
+                        if elem.tag != "tv":
+                            raise ValueError("Not an XMLTV guide")
+                    continue
+                if depth == 2:
+                    if elem.tag == "programme" and elem.get("channel") in ids:
+                        cid = elem.get("channel")
+                        if cid not in invalid:
+                            try:
+                                start, end = timestamp(elem.get("start")), timestamp(elem.get("stop"))
+                                title = normalized(elem.findtext("title") or "")
+                                if end <= start or not title:
+                                    raise ValueError("Incomplete programme")
+                                if start >= now and end <= end_window:
+                                    subtitle = normalized(elem.findtext("sub-title") or "")
+                                    episode = normalized(elem.findtext("episode-num") or "")
+                                    item = (start, end, title, subtitle, episode)
+                                    if item not in results[cid]:
+                                        items_count += 1
+                                        if items_count > MAX_SCHEDULE_ITEMS:
+                                            raise RuntimeError("Too many candidate programme entries; no channels changed.")
+                                        results[cid].add(item)
+                            except ValueError:
+                                invalid.add(cid)
+                                items_count -= len(results.pop(cid, ()))
+                    root.remove(elem)
+                    elem.clear()
+                depth -= 1
+            check(reader.total, force=True)
+        finally:
+            if stream is not raw:
+                stream.close()
+    return results, invalid
+
+
+def valid_schedules(results, invalid, ids, now):
+    # Preserve the same exact 24-hour schedule evidence rules on fresh and
+    # cached scans, including all invalid-entry and continuity checks.
     valid = {}
     for cid, items in results.items():
-        seq = tuple(sorted(items))
-        if (cid not in invalid and len(seq) >= 4
-                and len({x[2:5] for x in seq}) >= 3
+        if cid not in ids or cid in invalid:
+            continue
+        seq = tuple(sorted(x for x in items if x[0] >= now and x[1] <= now + 86400))
+        if (len(seq) >= 4 and len({x[2:5] for x in seq}) >= 3
                 and seq[-1][1] - seq[0][0] >= 3 * 3600
                 and all(a[1] == b[0] for a, b in zip(seq, seq[1:]))):
             valid[cid] = seq
     return valid
+
+
+class GuideCache:
+    """One in-memory scan, reusable for a short window on the exact same file."""
+    def __init__(self):
+        self.entry = None
+
+    def scan(self, path, ids, now, cancelled, progress):
+        stamp = guide_stamp(path)
+        ids = frozenset(ids)
+        if cancelled():
+            raise RuntimeError("Guide scan cancelled; no channels changed.")
+        if self.entry is not None:
+            old_stamp, old_ids, start, created, results, invalid = self.entry
+            if (stamp == old_stamp and ids <= old_ids
+                    and 0 <= now - start <= GUIDE_CACHE_SECONDS
+                    and 0 <= time.monotonic() - created <= GUIDE_CACHE_SECONDS):
+                progress(99, "Reusing current guide; checking matching schedules.")
+                valid = valid_schedules(results, invalid, ids, now)
+                if guide_stamp(path) != stamp:
+                    self.entry = None
+                    raise RuntimeError("Guide changed during scan. Please retry.")
+                if cancelled():
+                    raise RuntimeError("Guide scan cancelled; no channels changed.")
+                return valid
+        self.entry = None
+        created = time.monotonic()
+        results, invalid = scan_schedules(path, ids, now, now + 86400 + GUIDE_CACHE_SECONDS,
+                                          cancelled, progress)
+        if guide_stamp(path) != stamp:
+            raise RuntimeError("Guide changed during scan. Please retry.")
+        valid = valid_schedules(results, invalid, ids, now)
+        if guide_stamp(path) != stamp:
+            raise RuntimeError("Guide changed during scan. Please retry.")
+        if cancelled():
+            raise RuntimeError("Guide scan cancelled; no channels changed.")
+        self.entry = (stamp, ids, now, created, results, invalid)
+        return valid
+
+
+_GUIDE_CACHE = GuideCache()
+
+
+def schedules(path, ids, now, cancelled=lambda: False, progress=lambda pct, msg: None, cache=None):
+    """Validate matching schedules, optionally reusing a bounded local cache."""
+    return (cache if cache is not None else GuideCache()).scan(path, ids, now, cancelled, progress)
 
 
 def read_rows(health, profile):
@@ -748,14 +842,15 @@ def snapshot(health, store, d):
         path = files[0]
         if now - path.stat().st_mtime > 86400:
             raise RuntimeError("Guide older than 24 hours. Run IPTV Merge first.")
-        stamp = path.stat().st_mtime_ns
+        stamp = guide_stamp(path)
         progress = health.xbmcgui.DialogProgress()
         progress.create(TITLE, "Comparing local programme schedules. No streams are opened.")
         try:
-            guide = schedules(path, ids, now, progress.iscanceled)
+            guide = schedules(path, ids, now, progress.iscanceled, progress.update, _GUIDE_CACHE)
+            progress.update(100, "Guide compared. Checking exact channel identities.")
         finally:
             progress.close()
-        if path.stat().st_mtime_ns != stamp:
+        if guide_stamp(path) != stamp:
             raise RuntimeError("Guide changed during scan. Please retry.")
     health.merge_idle()
     channels = health.channels()

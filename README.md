@@ -334,3 +334,16 @@ IPTV Merge 0.30.20's native Run Merge route once, after local-version, idle
 and playback checks; Blinkie exits its menus for the native operation.
 Selecting Merge later does not launch or schedule a merge. Existing duplicate
 evidence, protection rules and reversible journals remain unchanged.
+
+### 0.5.9 — Large programme guide scanning
+
+Stream XMLTV (including gzip) without retaining the guide tree. Allow up to
+240 seconds, 768 MiB decompressed data and 300,000 unique candidate programme
+entries; fail closed on bounds, cancellation, malformed or changed guides.
+Show file progress and processed decompressed MiB. Cache repeated timestamps
+and throttle Kodi dialog calls. Reuse one in-memory scan for up to ten
+minutes only with an identical guide file identity and a subset of the same
+candidate EPG IDs. Re-filter and validate the exact current 24-hour window on
+reuse; changed files, expanded candidates or expired windows trigger a full
+scan. Playlist identity, source rows, channel health, favourites and group
+protections are rechecked independently; nothing is hidden automatically.
