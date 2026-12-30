@@ -64,6 +64,7 @@ def run():
     except Exception:
         observer = None
     last_health = -float("inf")
+    last_idle = -float("inf")
     try:
         while not monitor.abortRequested():
             blinkie = xbmc.getSkinDir() == "skin.blinkie"
@@ -73,6 +74,16 @@ def run():
                 last_health = now
             elif observer is not None and not blinkie:
                 observer.reset()
+            if (observer is not None and blinkie and now-last_idle>=900
+                    and xbmc.getCondVisibility("System.IdleTime(120)")
+                    and not home.getProperty("_iptv_merge_running")):
+                last_idle=now
+                try:
+                    import health
+                    from smart import record_idle_snapshot
+                    record_idle_snapshot(health,observer.store)
+                except Exception:
+                    pass
             active = blinkie and xbmc.getCondVisibility("Window.IsActive(TVGuide) | Window.IsActive(TVChannels)")
             if active:
                 now = time.monotonic()
