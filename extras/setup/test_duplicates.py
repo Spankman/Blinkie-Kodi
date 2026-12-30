@@ -237,11 +237,11 @@ class DuplicateTests(unittest.TestCase):
         self.assertIn("fresh working",m.keeper_reason(dict(wide,health="untested"),membership))
 
     def test_candidate_batch_bounded_and_never_name_only(self):
-        rows=[row(str(i),i,state="untested") for i in range(1,15)]
+        rows=[row(str(i),i,state="untested") for i in range(1,m.MAX_PLAYBACK_TESTS+7)]
         rows.insert(0,row("fresh",99))
         rows.insert(0,row("opaque",100,channel=None))
         self.assertEqual(len(m.test_candidates([rows])),m.MAX_PLAYBACK_TESTS)
-        self.assertEqual(len(m.test_candidates([rows],limit=None)),14)
+        self.assertEqual(len(m.test_candidates([rows],limit=None)),m.MAX_PLAYBACK_TESTS+6)
         self.assertEqual(len(m.test_candidates([rows,rows])),m.MAX_PLAYBACK_TESTS)
 
     def playback_fixture(self):
@@ -255,7 +255,7 @@ class DuplicateTests(unittest.TestCase):
         probe=health.new_playback_probe.return_value
         probe.terminal=None
         probe.av_started=True
-        health.rpc.side_effect=[[],"OK",[]]
+        health.rpc.side_effect=[[],"OK",[],[]]
         return health,store,monitor,channel,key,probe
 
     def test_fast_playback_without_advancing_clock(self):
@@ -303,7 +303,7 @@ class DuplicateTests(unittest.TestCase):
                              ("timeout",True))
         store.save.assert_not_called()
         store.save_duplicate_attempt.assert_called_once_with(key,"timeout")
-        self.assertEqual(monitor.waitForAbort.call_count,m.PLAYBACK_SECONDS)
+        self.assertEqual(monitor.waitForAbort.call_count,m.PLAYBACK_SECONDS + m.QUIET_TICKS - 1)
 
     def test_pending_tune_never_overlaps_next(self):
         health,store,monitor,channel,key,probe=self.playback_fixture()
@@ -337,9 +337,9 @@ class DuplicateTests(unittest.TestCase):
     def test_correlated_terminal_can_continue_after_idle(self):
         for terminal, outcome in (("failed","failed"),("stopped","interrupted")):
             health,store,monitor,channel,key,probe=self.playback_fixture()
-            health.rpc.side_effect=[[],[]]
+            health.rpc.side_effect=[[],[],[]]
             probe.isPlaying.return_value=False
-            calls=iter([1,None,None,None])
+            calls=iter([1]+[None]*m.PLAYBACK_SECONDS)
             def active(*args):
                 pid=next(calls)
                 if pid is None:
@@ -393,6 +393,45 @@ class DuplicateTests(unittest.TestCase):
         self.assertIn("Timed out: 1",d.ok.call_args_list[0].args[1])
         self.assertIn("Not tested: 1",d.ok.call_args_list[0].args[1])
         self.assertIn("pending",d.ok.call_args_list[1].args[1])
+
+    def test_transient_stop_during_tune_recovers(self):
+        health,store,monitor,channel,key,probe=self.playback_fixture()
+        probe.isPlaying.return_value=False
+        calls=iter([1,None,None,1,1,1,1,1])
+        def active(*args):
+            pid=next(calls)
+            if pid is None:
+                probe.terminal="stopped"
+            return pid
+        with patch.object(m,"active_test_player",side_effect=active), \
+             patch.object(m,"stream_signal",side_effect=[None,"played","played","played","played"]):
+            self.assertEqual(m.check_playback(health,store,channel,lambda tick:None,monitor,lambda:False),
+                             ("played",True))
+
+    def test_interrupted_tune_retried_once_before_next(self):
+        health,store,d=MagicMock(),MagicMock(),MagicMock()
+        health.xbmcgui.DialogProgress().iscanceled.return_value=False
+        health.xbmc.Monitor().abortRequested.return_value=False
+        health.status.return_value="played"
+        a,b=row("a",1,state="untested"),row("b",2,state="untested")
+        with patch.object(m,"check_playback",side_effect=[("interrupted",True),("played",True),("played",True)]) as check:
+            self.assertTrue(m.run_queue(health,store,d,[(0,a),(1,b)],0,2,m.PLAYBACK_SECONDS))
+        self.assertEqual([c.args[2]["channelid"] for c in check.call_args_list],[1,1,2])
+        self.assertIn("Video: 2",d.ok.call_args.args[1])
+
+    def test_cleanup_queues_unique_channels_without_retesting_backups(self):
+        health,store=MagicMock(),MagicMock()
+        health.identity.side_effect=lambda c:c["channelid"]
+        health.status.side_effect=lambda record,now: record[0] if record else "untested"
+        first,backup=row("a",1),row("b",2,state="untested")
+        unique={"channelid":3,"channel":"Unique"}
+        tested={"channelid":4,"channel":"Recently tested"}
+        store.records.return_value={}
+        store.duplicate_attempts.return_value={4:("timeout",100)}
+        queue,skipped=m.cleanup_queue(health,store,[[first,backup]],
+                                      [first["channel"],backup["channel"],unique,tested],2000)
+        self.assertEqual([r["channel"]["channelid"] for _,r in queue],[3])
+        self.assertEqual(skipped,2)
 
     def test_quality_suffix_only_and_matching_schedule_required(self):
         hd=row("h",1,name="GB News HD")
