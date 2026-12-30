@@ -188,6 +188,14 @@ def smart_entries(playlist):
     return lines,entries
 
 
+def protected_racing(value):
+    # Mirrors the setup add-on guard, independent because this adapter is packaged separately.
+    import unicodedata
+    return isinstance(value, str) and bool(re.search(
+        r"(?<![a-z0-9])sky[\W_]*racing[\W_]*0?[12](?!\d)",
+        unicodedata.normalize("NFKC", value).casefold()))
+
+
 def smart_consolidate(playlist, rules, metadata, now, playlist_groups=(), hidden_groups=()):
     parsed=smart_entries(playlist)
     if parsed is None:
@@ -213,6 +221,8 @@ def smart_consolidate(playlist, rules, metadata, now, playlist_groups=(), hidden
             return playlist, 0
         seen.update(keys)
         if any(k not in entries for k in keys):
+            continue
+        if any(protected_racing(entries[x][4][1:]) for x in keys):
             continue
         k = entries[keys[0]]
         sig = schedules.get(k[1])
@@ -302,6 +312,8 @@ def smart_incremental(playlist,rules,metadata,now,labels,hidden,context,seen,lin
                           or entries[m["key"]][2].union(labels)!=set(m["groups"])
                           or by_id.get(m["epg"])!=sig for m in [k]+r["backups"]):
             continue
+        if any(protected_racing(entries[m["key"]][4][1:]) for m in [k]+r["backups"]):
+            continue
         union=set().union(*(set(m["groups"]) for m in [k]+r["backups"]))
         if union.intersection(hidden):
             continue
@@ -312,6 +324,8 @@ def smart_incremental(playlist,rules,metadata,now,labels,hidden,context,seen,lin
         if key in occupied:
             continue
         i,epg,groups,_,title,_=e
+        if protected_racing(title[1:]):
+            continue
         old=links.get(epg)
         # Previously encountered copy is never newly approved. A previously
         # auto-approved exact copy may continue only while absent from Kodi.

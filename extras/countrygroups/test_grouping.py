@@ -193,3 +193,12 @@ class RuleGuardTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class ProtectedRacingExportTests(SmartExportTests):
+    def test_preexisting_racing_rule_not_applied(self):
+        import hashlib
+        raw=self.raw.replace(",TV\n",",Sky Racing 1 HD\n")
+        for member in [self.rules[0]["keeper"]]+self.rules[0]["backups"]:
+            epg=member["epg"]
+            member["key"]=hashlib.sha256(("Sky Racing 1 HD\0plugin://slyguy.samsung.tv.plus/?id="+epg).encode()).hexdigest()
+        self.assertEqual(self.run_export(raw=raw),(raw,0))

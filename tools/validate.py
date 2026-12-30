@@ -208,6 +208,26 @@ def validate_skin(archive, addon_id, release, publish):
     require(not stray, f"Retired theme files still packaged: {stray}")
 
 
+def validate_setup_package(package):
+    # Explicit allowlist: the runtime depends on racing_sources as well as the
+    # pre-existing setup modules. Never accept arbitrary new packaged files.
+    modules = ("default.py", "channelinfo.py", "health.py", "duplicates.py",
+               "smart.py", "lineup.py", "racing_sources.py")
+    expected = {f"{SETUP_ID}/{name}" for name in
+                ("addon.xml", *modules, "resources/blinkie-live-tv-back.xml")}
+    members = package.namelist()
+    require(len(members) == len(expected) and set(members) == expected,
+            "Unexpected setup package files")
+    keymap = ET.fromstring(package.read(f"{SETUP_ID}/resources/blinkie-live-tv-back.xml"))
+    require(keymap.tag == "keymap" and [child.tag for child in keymap] == ["FullscreenLiveTV"],
+            "Back keymap must apply only to full-screen live TV")
+    for name in modules:
+        compile(package.read(f"{SETUP_ID}/{name}"), name, "exec")
+    require(ET.fromstring(package.read(f"{SETUP_ID}/addon.xml")).find(
+        "./extension[@point='xbmc.service']").get("library") == "channelinfo.py",
+        "Missing origin info service")
+
+
 def main(output, release=False, publish=False):
     index = output / "addons.xml"
     require(hashlib.md5(index.read_bytes()).hexdigest() ==
@@ -304,15 +324,7 @@ def main(output, release=False, publish=False):
         require(any(href == label == filename for href, label, _ in entries),
                 "Root listing is missing groups installer")
     with zipfile.ZipFile(output / SETUP_ID / SETUP_ZIP) as package:
-        require(set(package.namelist()) == {f"{SETUP_ID}/addon.xml", f"{SETUP_ID}/default.py", f"{SETUP_ID}/channelinfo.py", f"{SETUP_ID}/health.py", f"{SETUP_ID}/duplicates.py", f"{SETUP_ID}/smart.py", f"{SETUP_ID}/lineup.py", f"{SETUP_ID}/resources/blinkie-live-tv-back.xml"}, "Unexpected setup package files")
-        keymap = ET.fromstring(package.read(f"{SETUP_ID}/resources/blinkie-live-tv-back.xml"))
-        require(keymap.tag == "keymap" and [child.tag for child in keymap] == ["FullscreenLiveTV"], "Back keymap must apply only to full-screen live TV")
-        compile(package.read(f"{SETUP_ID}/default.py"), "default.py", "exec")
-        compile(package.read(f"{SETUP_ID}/channelinfo.py"), "channelinfo.py", "exec")
-        compile(package.read(f"{SETUP_ID}/duplicates.py"), "duplicates.py", "exec")
-        compile(package.read(f"{SETUP_ID}/smart.py"), "smart.py", "exec")
-        compile(package.read(f"{SETUP_ID}/lineup.py"), "lineup.py", "exec")
-        require(ET.fromstring(package.read(f"{SETUP_ID}/addon.xml")).find("./extension[@point='xbmc.service']").get("library") == "channelinfo.py", "Missing origin info service")
+        validate_setup_package(package)
     print("Validated ZIPs, repository indexes and checksums, Blinkie Home, artwork, country groups and destination settings.")
 
 
