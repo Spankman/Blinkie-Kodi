@@ -741,12 +741,21 @@ def run_queue(health, store, d, queue, skipped, cap, seconds):
                 def report(tick):
                     progress.update(min(99, int(100 * (i + min(tick/(seconds+SUSTAIN_SECONDS), 1)) / cap)),
                                     "Testing {}/{}: {}".format(i+1, cap, row["name"]))
+                try:
+                    import smart
+                    marker = smart.log_marker(health)
+                except (ImportError, AttributeError):
+                    smart, marker = None, None
                 outcome, safe = check_playback(health, store, row["channel"], report,
                                                monitor, progress.iscanceled, seconds)
                 if outcome == "interrupted" and safe and not progress.iscanceled() and not monitor.abortRequested():
                     retries += 1
+                    if smart:
+                        marker = smart.log_marker(health)
                     outcome, safe = check_playback(health, store, row["channel"], report,
                                                    monitor, progress.iscanceled, RETRY_SECONDS)
+                if smart and outcome not in ("played","cancelled"):
+                    smart.record_findings(store, health.identity(row["channel"]), outcome, marker)
             except Exception as exc:
                 results["interrupted"] += 1
                 halt = "Stopped: " + str(exc)
