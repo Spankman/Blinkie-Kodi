@@ -267,6 +267,10 @@ def toggle_auto(health,store,d):
     health.merge_idle()
     with closing(store.connect()) as conn,conn:
         conn.execute("INSERT OR REPLACE INTO smart_auto_config VALUES (1,?)",(int(not enabled),))
+        # Start each enabled period with a fresh baseline, preserving the
+        # history of IDs already seen and clearing previous automatic links.
+        if conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='smart_auto_state'").fetchone():
+            conn.execute("UPDATE smart_auto_state SET pid=-1,links='{}' WHERE id=1")
     return health.offer_merge(d,"Incremental mode {}. Run IPTV Merge now?".format("enabled" if not enabled else "disabled"))
 
 
