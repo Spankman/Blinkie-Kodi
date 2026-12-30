@@ -354,8 +354,19 @@ def simple_client(health, profile):
         if kind == "0":
             source = settings.get("m3uPath", "")
             if source and (source.startswith("special://") or source.startswith("/")):
-                if Path(health.xbmcvfs.translatePath(source)).resolve() == expected:
+                actual=Path(health.xbmcvfs.translatePath(source)).resolve()
+                if actual == expected:
                     matches.append(cid)
+                else:
+                    # Explicitly prepared local overlay uses the same instance
+                    # and stream identities. Original merge remains authoritative.
+                    try:
+                        import lineup
+                        store=health.Store()
+                        if actual==lineup.state_path(store).resolve() and lineup.config(store)["prepared"]:
+                            matches.append(cid)
+                    except Exception:
+                        pass
         elif kind == "1" and http:
             url = urlsplit(http)
             if (url.scheme == "http" and url.hostname == "127.0.0.1"
