@@ -481,7 +481,8 @@ def menu(health, store, d):
                                   "Apply safe Plex / cross-provider backups",
                                   "Automatic new Samsung copies: "+("ON" if auto_setting(store) else "OFF"),
                                   "Background health summary",
-                                  "Last Samsung consolidation result"], preselect=previous)
+                                  "Last Samsung consolidation result",
+                                  "Smart Plex / Samsung lineup (new)"], preselect=previous)
         if choice < 0:
             return False
         previous = choice
@@ -502,6 +503,9 @@ def menu(health, store, d):
             show_idle_snapshot(store,d)
         elif choice == 8:
             show_export_status(store,d)
+        elif choice == 9:
+            import lineup
+            lineup.menu(health,store,d)
         elif choice == 2:
             d.ok(TITLE, "{} exact source entries linked to preferred keepers. "
                  "Never used to hide a channel without fresh evidence.".format(len(reg.preferences())))
