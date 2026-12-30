@@ -136,3 +136,91 @@ def transform(playlist, index=None, country=None, sports=False, provider=None, c
 
 def add_country_groups(playlist, index):
     return transform(playlist, index=index)
+
+
+# Smart Blinkie: atomically combine only approved, exact Samsung export entries.
+# The original provider playlist is regenerated on every merge; no stream or
+# provider database is modified. All invalid or stale rules fall back to copies.
+def smart_signature(programs, now):
+    if not isinstance(programs, list):
+        return None
+    seq = tuple((p[0], " ".join(p[1].casefold().split())) for p in programs
+                if isinstance(p, list) and len(p) >= 2 and type(p[0]) is int
+                and isinstance(p[1], str) and now <= p[0] <= now + 86400)
+    if (len(seq) < 5 or len({p[1] for p in seq if p[1]}) < 3
+            or any(not p[1] for p in seq) or seq[-1][0] - seq[0][0] < 10800
+            or any(a[0] >= b[0] for a, b in zip(seq, seq[1:]))):
+        return None
+    return seq
+
+
+def smart_consolidate(playlist, rules, metadata, now, playlist_groups=(), hidden_groups=()):
+    import hashlib
+    # Samsung's verified export format contains exactly EXTINF + plugin URL.
+    # If it changes, leave the whole playlist untouched.
+    lines = playlist.splitlines(keepends=True)
+    if not lines or lines[0].strip() != "#EXTM3U" or (len(lines)-1) % 2:
+        return playlist, 0
+    entries = {}
+    ids = set()
+    for i in range(1, len(lines), 2):
+        parts = TITLE_SEPARATOR.fullmatch(lines[i].rstrip("\r\n"))
+        url = lines[i+1].strip()
+        if not parts or not url.startswith("plugin://slyguy.samsung.tv.plus/"):
+            return playlist, 0
+        header, title = parts.groups()
+        attrs = {m.group(1).lower():m for m in ATTRIBUTE.finditer(header)}
+        if "tvg-id" not in attrs or "group-title" not in attrs:
+            return playlist, 0
+        epg = attrs["tvg-id"].group(2)
+        digest = hashlib.sha256((title[1:].strip()+"\0"+url).encode()).hexdigest()
+        if digest in entries or epg in ids:
+            return playlist, 0
+        ids.add(epg)
+        groups = set(attrs["group-title"].group(2).split(";")) - {""}
+        entries[digest] = (i,epg,groups,header,title,attrs["group-title"])
+    wanted = {m["epg"] for r in rules for m in [r["keeper"]]+r["backups"]}
+    schedules = {}
+    for region in metadata.get("regions", {}).values():
+        for epg,row in region.get("channels", {}).items():
+            if epg not in wanted:
+                continue
+            sig = smart_signature(row.get("programs"),now)
+            if epg in schedules and schedules[epg] != sig:
+                schedules[epg] = None
+            else:
+                schedules[epg] = sig
+    removed=set()
+    seen=set()
+    for rule in rules:
+        keeper = rule["keeper"]
+        keys = [keeper["key"]] + [b["key"] for b in rule["backups"]]
+        if len(set(keys)) != len(keys) or seen.intersection(keys):
+            return playlist, 0
+        seen.update(keys)
+        if any(k not in entries for k in keys):
+            continue
+        k = entries[keys[0]]
+        sig = schedules.get(k[1])
+        if not sig or any(schedules.get(entries[x][1]) != sig for x in keys):
+            continue
+        # Exact approved identity AND original group memberships. A changed
+        # source is never silently removed. Country union is applied before omit.
+        members = [keeper] + rule["backups"]
+        if any(entries[m["key"]][1] != m["epg"] or
+               entries[m["key"]][2].union(playlist_groups) != set(m["groups"])
+               for m in members):
+            continue
+        union = set().union(*(entries[x][2] for x in keys))
+        if union.union(playlist_groups).intersection(hidden_groups):
+            continue
+        if any(any(c in g for c in ';"\r\n') for g in union):
+            continue
+        i,_,_,header,title,group=k
+        start,end=group.span(2)
+        newline=lines[i][len(lines[i].rstrip("\r\n")):]
+        lines[i]=header[:start]+";".join(sorted(union))+header[end:]+title+newline
+        for key in keys[1:]:
+            j=entries[key][0]
+            removed.update((j,j+1))
+    return "".join(line for i,line in enumerate(lines) if i not in removed),len(removed)//2
