@@ -24,7 +24,7 @@ def packages():
         manifest = ET.parse(source / "addon.xml").getroot()
         manifest.set("id", addon_id)
         manifest.set("name", title)
-        manifest.set("version", "0.4.2")
+        manifest.set("version", "0.4.3")
         manifest.find("./requires/import[@addon='slyguy.samsung.tv.plus']").attrib.update(
             addon=provider, version=provider_version)
         manifest.find("./requires/import[@addon='script.module.slyguy']").set("version", library_version)
