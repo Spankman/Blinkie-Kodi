@@ -1,0 +1,30 @@
+name: Smart Blinkie catalogue audit (report only)
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 18 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: smart-blinkie-catalogue-audit
+  cancel-in-progress: false
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Retrieve public catalogue metadata only
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --max-time 45 --max-filesize 20000000 --retry 2 https://i.mjh.nz/SamsungTVPlus/.channels.json.gz -o samsung.json.gz
+          curl --fail --silent --show-error --max-time 45 --max-filesize 20000000 --retry 2 https://i.mjh.nz/Plex/.channels.json.gz -o plex.json.gz
+      - name: Compare catalogues and generate advisory report
+        run: python tools/channel_audit.py --samsung samsung.json.gz --plex plex.json.gz --regions au ca nz gb us --output channel-audit.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: smart-blinkie-catalogue-audit
+          path: channel-audit.json
+          retention-days: 14
