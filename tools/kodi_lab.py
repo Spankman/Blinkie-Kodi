@@ -303,9 +303,10 @@ def run():
         time.sleep(3)
         live_shot=RESULTS/"monty-live-preview.png"
         subprocess.run(["import","-window","root",str(live_shot)],check=True,timeout=15)
-        frac=light_fraction(live_shot,"900x480+960+200")
+        width,height=map(int,subprocess.check_output(["identify","-format","%w %h",str(live_shot)],text=True).split())
+        crop=f"{900*width//1920}x{480*height//1080}+{960*width//1920}+{200*height//1080}"
         # The generated test clip is a moving colourful pattern, not white cards.
-        raw=subprocess.check_output(["convert",str(live_shot),"-crop","900x480+960+200","+repage","-depth","8","rgb:-"],timeout=15)
+        raw=subprocess.check_output(["convert",str(live_shot),"-crop",crop,"+repage","-depth","8","rgb:-"],timeout=15)
         colorful=sum(1 for i in range(0,len(raw),3) if max(raw[i:i+3])-min(raw[i:i+3])>80)/(len(raw)//3)
         check("monty_quarter_preview_contains_video",colorful>.25,round(colorful,3))
         check("monty_menu_retained_while_playing",focused()=="Sky Racing 1",focused())
