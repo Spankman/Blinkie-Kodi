@@ -95,42 +95,127 @@ class DuplicateTests(unittest.TestCase):
         self.assertEqual(len(m.test_candidates([rows],limit=None)),14)
         self.assertEqual(len(m.test_candidates([rows,rows])),m.MAX_PLAYBACK_TESTS)
 
-    def test_playback_check_observes_exact_advancing_video_and_stops(self):
+    def playback_fixture(self):
         health,store,monitor=MagicMock(),MagicMock(),MagicMock()
         channel={"channelid":7,"clientid":11,"uniqueid":99,"channel":"Example TV"}
         key=(11,99,"Example TV")
         health.xbmc.Player().isPlaying.return_value=False
-        health.rpc.return_value=[]
         health.checked_channel.return_value=channel
         health.identity.return_value=key
         monitor.waitForAbort.return_value=False
-        health.current_sample.side_effect=[(key,float(i)) for i in range(11)]
-        with patch.object(m,"active_test_player",return_value=1):
-            health.rpc.side_effect=[[],"OK"]
-            self.assertEqual(m.check_playback(health,store,channel,lambda tick:None,monitor,lambda:False),"played")
-        store.save.assert_called_once_with(key,"played",observed=True)
-        health.start_channel.assert_called_once_with(channel)
-        health.rpc.assert_called_with("Player.Stop",{"playerid":1})
+        probe=health.new_playback_probe.return_value
+        probe.terminal=None
+        probe.av_started=True
+        health.rpc.side_effect=[[],"OK",[]]
+        return health,store,monitor,channel,key,probe
 
-    def test_playback_timeout_and_cancellation_never_mark_failure(self):
-        for cancel in (False,True):
-            with self.subTest(cancel=cancel):
-                health,store,monitor=MagicMock(),MagicMock(),MagicMock()
-                channel={"channelid":7}
-                health.xbmc.Player().isPlaying.return_value=False
-                health.rpc.side_effect=[[],"OK"]
-                health.identity.return_value=(11,99,"Example TV")
-                monitor.waitForAbort.return_value=False
-                health.current_sample.return_value=((11,99,"Example TV"),0.0)
-                calls=[0]
-                def cancelled():
-                    calls[0]+=1
-                    return cancel and calls[0]>1
-                with patch.object(m,"active_test_player",return_value=1):
-                    self.assertEqual(m.check_playback(health,store,channel,lambda tick:None,monitor,cancelled),
-                                     "cancelled" if cancel else "timeout")
-                store.save.assert_not_called()
-                health.rpc.assert_called_with("Player.Stop",{"playerid":1})
+    def test_fast_playback_without_advancing_clock(self):
+        health,store,monitor,channel,key,probe=self.playback_fixture()
+        with patch.object(m,"active_test_player",return_value=1), \
+             patch.object(m,"stream_signal",return_value="played") as signal:
+            self.assertEqual(m.check_playback(health,store,channel,lambda tick:None,monitor,lambda:False),
+                             ("played",True))
+        self.assertEqual(signal.call_count,4)
+        health.current_sample.assert_not_called()
+        store.save.assert_called_once_with(key,"played",observed=True)
+        store.save_duplicate_attempt.assert_called_once_with(key,"played")
+        health.rpc.assert_called_with("Player.GetActivePlayers")
+
+    def test_audio_only_does_not_qualify_keeper(self):
+        health,store,monitor,channel,key,probe=self.playback_fixture()
+        with patch.object(m,"active_test_player",return_value=1), patch.object(m,"stream_signal",return_value="audio"):
+            self.assertEqual(m.check_playback(health,store,channel,lambda tick:None,monitor,lambda:False),
+                             ("audio",True))
+        store.save.assert_not_called()
+        store.save_duplicate_attempt.assert_called_once_with(key,"audio")
+
+    def test_stream_signal_distinguishes_video_audio_and_buffering(self):
+        health,store,monitor,channel,key,probe=self.playback_fixture()
+        health.xbmc.getCondVisibility.return_value=False
+        probe.isPlaying.return_value=True
+        probe.isPlayingVideo.return_value=True
+        health.rpc.side_effect=None
+        health.rpc.return_value={"currentvideostream":{"index":0,"width":1280,"height":720,"codec":"h264"},
+                                 "currentaudiostream":{"index":0,"channels":2,"codec":"aac"}}
+        self.assertEqual(m.stream_signal(health,probe,1),"played")
+        health.rpc.return_value={"currentvideostream":{},"currentaudiostream":{"index":0,"channels":2,"codec":"aac"}}
+        self.assertEqual(m.stream_signal(health,probe,1),"audio")
+        health.rpc.return_value={}
+        self.assertEqual(m.stream_signal(health,probe,1),"signal")
+        probe.av_started=False
+        self.assertIsNone(m.stream_signal(health,probe,1))
+        health.xbmc.getCondVisibility.return_value=True
+        self.assertIsNone(m.stream_signal(health,probe,1))
+
+    def test_timeout_with_stopped_player_can_continue(self):
+        health,store,monitor,channel,key,probe=self.playback_fixture()
+        with patch.object(m,"active_test_player",return_value=1), patch.object(m,"stream_signal",return_value=None):
+            self.assertEqual(m.check_playback(health,store,channel,lambda tick:None,monitor,lambda:False),
+                             ("timeout",True))
+        store.save.assert_not_called()
+        store.save_duplicate_attempt.assert_called_once_with(key,"timeout")
+        self.assertEqual(monitor.waitForAbort.call_count,m.PLAYBACK_SECONDS)
+
+    def test_pending_tune_never_overlaps_next(self):
+        health,store,monitor,channel,key,probe=self.playback_fixture()
+        health.rpc.side_effect=[[]]
+        probe.av_started=False
+        with patch.object(m,"active_test_player",return_value=None):
+            self.assertEqual(m.check_playback(health,store,channel,lambda tick:None,monitor,lambda:False),
+                             ("pending",False))
+        store.save.assert_not_called()
+        store.save_duplicate_attempt.assert_called_once_with(key,"pending")
+
+    def test_explicit_player_error_can_continue_but_never_marks_unavailable(self):
+        health,store,monitor,channel,key,probe=self.playback_fixture()
+        probe.terminal="failed"
+        health.rpc.side_effect=[[],[]]
+        with patch.object(m,"active_test_player",return_value=None):
+            self.assertEqual(m.check_playback(health,store,channel,lambda tick:None,monitor,lambda:False),
+                             ("failed",True))
+        store.save.assert_not_called()
+        store.save_duplicate_attempt.assert_called_once_with(key,"failed")
+
+    def test_cancelled_stops_own_playback_and_never_continues(self):
+        health,store,monitor,channel,key,probe=self.playback_fixture()
+        with patch.object(m,"active_test_player",return_value=1):
+            self.assertEqual(m.check_playback(health,store,channel,lambda tick:None,monitor,
+                                             MagicMock(side_effect=[False,True])),("cancelled",False))
+        store.save.assert_not_called()
+
+    def test_batch_skips_recent_and_continues_stopped_timeout(self):
+        health,store,d=MagicMock(),MagicMock(),MagicMock()
+        health.xbmc.Player().isPlaying.return_value=False
+        health.xbmcgui.DialogProgress().iscanceled.return_value=False
+        health.xbmc.Monitor().abortRequested.return_value=False
+        health.identity.side_effect=lambda c: c["channelid"]
+        store.duplicate_attempts.return_value={1:("timeout",100)}
+        d.select.return_value=0
+        d.yesno.return_value=True
+        rows=[row("a",1,state="untested"),row("b",2,state="untested"),row("c",3,state="untested")]
+        with patch.object(m.time,"time",return_value=110), \
+             patch.object(m,"check_playback",side_effect=[("timeout",True),("played",True)]) as check:
+            m.auto_test(health,store,d,[rows])
+        self.assertEqual([c.args[2]["channelid"] for c in check.call_args_list],[2,3])
+        self.assertIn("Video: 1",d.ok.call_args.args[1])
+        self.assertIn("Timed out: 1",d.ok.call_args.args[1])
+        self.assertIn("Not tested: 0",d.ok.call_args.args[1])
+        health.toggle_merge.assert_not_called()
+
+    def test_batch_counts_pending_and_untested(self):
+        health,store,d=MagicMock(),MagicMock(),MagicMock()
+        health.xbmc.Player().isPlaying.return_value=False
+        health.xbmcgui.DialogProgress().iscanceled.return_value=False
+        health.xbmc.Monitor().abortRequested.return_value=False
+        store.duplicate_attempts.return_value={}
+        d.select.return_value=0
+        d.yesno.return_value=True
+        rows=[row("a",1,state="untested"),row("b",2,state="untested")]
+        with patch.object(m,"check_playback",return_value=("pending",False)) as check:
+            m.auto_test(health,store,d,[rows])
+        check.assert_called_once()
+        self.assertIn("Timed out: 1",d.ok.call_args.args[1])
+        self.assertIn("Not tested: 1",d.ok.call_args.args[1])
 
     def test_different_playback_never_stopped(self):
         health=MagicMock()
@@ -159,6 +244,7 @@ class DuplicateTests(unittest.TestCase):
     def test_auto_playback_requires_explicit_consent(self):
         health,store,d=MagicMock(),MagicMock(),MagicMock()
         health.xbmc.Player().isPlaying.return_value=False
+        store.duplicate_attempts.return_value={}
         d.select.return_value=0
         d.yesno.return_value=False
         with patch.object(m,"check_playback") as test:
