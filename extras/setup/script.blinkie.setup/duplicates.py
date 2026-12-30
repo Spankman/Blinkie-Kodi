@@ -1,8 +1,9 @@
-"""Local, opt-in duplicate review. No stream probes or external network requests."""
+"""Local duplicate review and explicit, bounded Kodi playback checks."""
 import collections
 import datetime as dt
 import gzip
 import hashlib
+import math
 import re
 import sqlite3
 from urllib.parse import unquote, urlsplit
@@ -14,6 +15,8 @@ from pathlib import Path
 
 PROVIDERS = {"slyguy.plex.live", "slyguy.samsung.tv.plus", "plugin.program.blinkie.countrygroups"}
 MAX_BATCH = 10
+MAX_PLAYBACK_TESTS = 8
+PLAYBACK_SECONDS = 25
 MAX_EPG_BYTES = 160 * 1024 * 1024
 MAX_SCAN_SECONDS = 30
 TITLE = "Blinkie Duplicate Channels"
@@ -280,28 +283,210 @@ def rank(row):
              "unavailable": 4}.get(row["health"], 5), not australia(row), row["slug"])
 
 
+def keeper_reason(row, memberships):
+    if row["channel"] is None:
+        return "Keeper identity is not mapped"
+    if row["channel"]["channelid"] not in memberships:
+        return "Keeper Kodi groups are unknown"
+    if row["health"] not in ("confirmed", "played"):
+        return "Keeper needs fresh working playback (" + row["health"] + ")"
+    return None
+
+
+def backup_reason(keeper, row, memberships, protected, group_names=None):
+    if row is keeper:
+        return "Keep this copy"
+    if row["channel"] is None:
+        return "Channel identity is not mapped"
+    if row["customized"]:
+        return "Customised channel is protected"
+    cid = row["channel"]["channelid"]
+    if cid in protected:
+        return "Favourite is protected"
+    if cid not in memberships:
+        return "Kodi groups are unknown"
+    reason = keeper_reason(keeper, memberships)
+    if reason:
+        return reason
+    kid = keeper["channel"]["channelid"]
+    if cid == kid:
+        return "Same Kodi identity - unsafe to hide"
+    missing = row["groups"] - keeper["groups"]
+    if missing:
+        return "Keeper lacks playlist groups: " + ", ".join(sorted(missing))
+    missing_kodi = memberships[cid] - memberships[kid]
+    if missing_kodi:
+        return "Keeper lacks Kodi groups: " + ", ".join((group_names or {}).get(x, str(x)) for x in sorted(missing_kodi))
+    return None
+
+
+def keeper_pairs(group, keeper, memberships, protected):
+    return [(keeper, row) for row in sorted(group, key=rank)
+            if backup_reason(keeper, row, memberships, protected) is None]
+
+
+def best_keeper(group, memberships, protected):
+    # Maximise safe exclusions, then use the existing health/Australia ranking.
+    return min(group, key=lambda r: (-len(keeper_pairs(group, r, memberships, protected)), rank(r)))
+
+
 def plan(verified, memberships, protected):
     """Only hide a redundant copy when a fresh working keeper covers all groups."""
-    choices = []
+    return [pair for group in verified
+            for pair in keeper_pairs(group, best_keeper(group, memberships, protected),
+                                     memberships, protected)]
+
+
+def mapped_ids(verified):
+    return {r["channel"]["channelid"] for group in verified for r in group if r["channel"]}
+
+
+def source_label(row):
+    return "{} · #{} · {} · {}".format(
+        row["source"], (row["channel"].get("channelnumber") if row["channel"] else row["number"]) or "?",
+        row["health"], ", ".join(sorted(row["groups"])) or "No playlist group")
+
+
+def explain_group(d, group, keeper, membership, protected, group_names=None):
+    labels = []
+    for row in sorted(group, key=rank):
+        reason = ((keeper_reason(row, membership) or "Selected keeper") if row is keeper
+                  else (backup_reason(keeper, row, membership, protected, group_names) or "Eligible backup"))
+        labels.append(source_label(row) + " | " + reason)
+    selected = d.select("Why copies are kept / eligible", labels)
+    if selected >= 0:
+        d.ok(TITLE, labels[selected])
+
+
+def test_candidates(verified, limit=MAX_PLAYBACK_TESTS):
+    seen = set()
+    result = []
     for group in verified:
-        ordered = sorted(group, key=rank)
-        keeper = next((r for r in ordered if r["health"] in ("confirmed", "played")
-                       and r["channel"] is not None), None)
-        if not keeper:
-            continue
-        kid = keeper["channel"]["channelid"]
-        if kid not in memberships:
-            continue
-        for row in ordered:
-            if row is keeper or row["channel"] is None or row["customized"]:
+        for row in sorted(group, key=rank):
+            c = row["channel"]
+            if c and row["health"] not in ("confirmed", "played") and c["channelid"] not in seen:
+                seen.add(c["channelid"])
+                result.append(row)
+    return result[:limit] if limit is not None else result
+
+
+def active_test_player(health, channel):
+    """Return only the exact active test player; never stop unrelated playback."""
+    active = health.rpc("Player.GetActivePlayers")
+    if not active:
+        return None
+    if len(active) != 1 or active[0].get("type") != "video":
+        raise RuntimeError("Other playback detected; test stopped.")
+    pid = active[0]["playerid"]
+    item = health.rpc("Player.GetItem", {"playerid": pid})["item"]
+    if item.get("type") != "channel" or item.get("id") != channel["channelid"]:
+        raise RuntimeError("Different playback detected; test stopped.")
+    health.checked_channel(channel)
+    return pid
+
+
+def check_playback(health, store, channel, progress, monitor, cancelled):
+    """Observe advancing video of the selected live channel only, for <=25s."""
+    health.merge_idle()
+    if health.xbmc.Player().isPlaying() or health.rpc("Player.GetActivePlayers"):
+        raise RuntimeError("Stop playback before starting the test.")
+    key = health.identity(health.checked_channel(channel))
+    if not key:
+        raise RuntimeError("Cannot verify test channel identity.")
+    if cancelled():
+        return "cancelled"
+    health.start_channel(channel)
+    started = None
+    last = None
+    state = "timeout"
+    try:
+        for tick in range(PLAYBACK_SECONDS):
+            if cancelled() or monitor.waitForAbort(1):
+                state = "cancelled"
+                break
+            progress(tick)
+            if active_test_player(health, channel) is None:
+                started = last = None
                 continue
-            cid = row["channel"]["channelid"]
-            if (cid == kid or cid in protected or cid not in memberships
-                    or not row["groups"] <= keeper["groups"]
-                    or not memberships[cid] <= memberships[kid]):
+            sample = health.current_sample()
+            if not sample or sample[0] != key:
+                started = last = None
                 continue
-            choices.append((keeper, row))
-    return choices
+            position = sample[1]
+            if not math.isfinite(position):
+                started = last = None
+                continue
+            if started is None or position < last or position - last > 3:
+                started = (tick, position)
+            last = position
+            if tick - started[0] >= 10 and position - started[1] >= 8:
+                # Same passive evidence policy as the existing health observer.
+                store.save(key, "played", observed=True)
+                state = "played"
+                break
+    finally:
+        pid = active_test_player(health, channel)
+        if pid is not None:
+            if health.rpc("Player.Stop", {"playerid": pid}) != "OK":
+                raise RuntimeError("Could not stop test playback. Stop it before continuing.")
+    return state
+
+
+def auto_test(health, store, d, verified):
+    candidates = test_candidates(verified, limit=None)
+    if not candidates:
+        d.ok(TITLE, "No mapped matching-schedule candidates need testing.")
+        return
+    if health.xbmc.Player().isPlaying():
+        d.ok(TITLE, "Stop playback before testing duplicates.")
+        return
+    choice = d.select("Choose playback tests", ["Automatic batch (up to {})".format(MAX_PLAYBACK_TESTS)] +
+                      [r["name"] + " · " + source_label(r) for r in candidates])
+    if choice < 0:
+        return
+    rows = candidates[:MAX_PLAYBACK_TESTS] if choice == 0 else [candidates[choice-1]]
+    if not d.yesno(TITLE, "Test up to {} matching-schedule channels, one at a time? "
+                   "Each may take up to {} seconds. Streams will open and stop; "
+                   "no channels are hidden. Cancel at any time.".format(len(rows), PLAYBACK_SECONDS)):
+        return
+    progress = health.xbmcgui.DialogProgress()
+    monitor = health.xbmc.Monitor()
+    progress.create(TITLE, "Testing duplicate playback")
+    played = 0
+    result = "complete"
+    try:
+        for i, row in enumerate(rows):
+            if progress.iscanceled() or monitor.abortRequested():
+                result = "cancelled"
+                break
+            result = check_playback(
+                health, store, row["channel"],
+                lambda tick: progress.update(int(100 * (i * PLAYBACK_SECONDS + tick) /
+                                                 (len(rows) * PLAYBACK_SECONDS)),
+                                             "Testing {}/{}: {}".format(i+1, len(rows), row["name"])),
+                monitor, progress.iscanceled)
+            if result != "played":
+                # A late asynchronous Player.Open may still be pending.
+                # Never overlap it with the next request.
+                break
+            played += 1
+            for _ in range(5):
+                if not health.xbmc.Player().isPlaying() and not health.rpc("Player.GetActivePlayers"):
+                    break
+                if progress.iscanceled() or monitor.waitForAbort(1):
+                    result = "cancelled"
+                    break
+            else:
+                result = "stop pending"
+                break
+            if result == "cancelled":
+                break
+    finally:
+        progress.close()
+    d.ok(TITLE, "{} of {} showed advancing video. {}. No channels hidden. "
+         "Stop any remaining playback, then reopen Duplicate Channels to review fresh evidence. "
+         "A test cannot confirm actual programme content.".format(
+             played, len(rows), "Testing finished" if played == len(rows) else result))
 
 
 def native_favourite_ids(health, channels, relevant):
@@ -363,13 +548,15 @@ def native_favourite_ids(health, channels, relevant):
     return protected
 
 
-def protections(health, channels, relevant):
+def protections(health, channels, relevant, group_names=None):
     """Keep individually identified native favourites and favourite groups."""
     protected = native_favourite_ids(health, channels, relevant)
     result = health.rpc("PVR.GetChannelGroups", {"channeltype": "tv"})
     memberships = {cid: set() for cid in relevant}
     for group in result["channelgroups"]:
         gid, label = group["channelgroupid"], group["label"]
+        if group_names is not None:
+            group_names[gid] = label
         members = health.rpc("PVR.GetChannels", {"channelgroupid": gid})["channels"]
         for c in members:
             cid = c["channelid"]
@@ -453,6 +640,40 @@ def apply(health, store, pairs):
     return done
 
 
+def confirm_exclusions(health, store, d, pairs):
+    if not pairs:
+        d.ok(TITLE, "No safe exclusions for this keeper. Review reasons or test playback first.")
+        return
+    pairs = pairs[:MAX_BATCH]
+    lines = "\n".join("{} · #{} → #{}".format(b["name"], b["channel"].get("channelnumber"),
+                                                  k["channel"].get("channelnumber")) for k,b in pairs)
+    if not d.yesno(TITLE, "Hide {} matching-guide backup(s) on the next normal merge?\n{}\n"
+                   "Restore via Paused channels. No immediate merge.".format(len(pairs), lines)):
+        return
+    # Re-scan after confirmation; a manual keeper must remain the exact same
+    # source and have fresh evidence. Do not silently swap in another keeper.
+    (_, verified2), channels2, warning2 = snapshot(health, store, d)
+    if warning2:
+        raise RuntimeError("Client identity changed; review again. Nothing changed.")
+    membership2, protected2 = protections(health, channels2, mapped_ids(verified2))
+    fresh = {}
+    for group in verified2:
+        for keeper in group:
+            for k,b in keeper_pairs(group, keeper, membership2, protected2):
+                fresh[pair_key(k,b)] = (k,b)
+    keys = [pair_key(k,b) for k,b in pairs]
+    if not all(key in fresh for key in keys):
+        raise RuntimeError("Evidence changed; review again. Nothing changed.")
+    done = apply(health, store, [fresh[key] for key in keys])
+    d.ok(TITLE, "{} backups paused. Run Merge when ready; restore any backup from Paused channels.".format(done))
+
+
+def pair_key(keeper, backup):
+    # Include stable Kodi identity as well as source fingerprints.
+    return tuple((r["slug"], r["fingerprint"], r["channel"].get("clientid"),
+                  r["channel"].get("uniqueid"), r["channel"]["channelid"]) for r in (keeper, backup))
+
+
 def menu(health, store, d):
     try:
         (names, verified), channels, warning = snapshot(health, store, d)
@@ -463,9 +684,12 @@ def menu(health, store, d):
         mapped = sum(r["channel"] is not None for g in verified for r in g)
         options = ["Review matching schedules ({})".format(evidence),
                    "Review name matches ({})".format(count),
-                   "Check safe backup exclusions ({} mapped entries)".format(mapped)]
+                   "Check safe backup exclusions ({} mapped entries)".format(mapped),
+                   "Test duplicate playback (up to {})".format(MAX_PLAYBACK_TESTS),
+                   "Choose keeper manually",
+                   "Why are duplicates kept?"]
         choice = d.select(TITLE, options)
-        if choice == 0 or choice == 1:
+        if choice in (0, 1):
             items = verified if choice == 0 else list(names.values())
             if not items:
                 d.ok(TITLE, "No matches found.")
@@ -474,35 +698,50 @@ def menu(health, store, d):
                                 ["{} ({} copies)".format(g[0]["name"], len(g)) for g in items])
             if selected >= 0:
                 g = sorted(items[selected], key=rank)
-                d.select("Sources and health (read only)",
-                         ["{} · #{} · {} · {}".format(r["source"], (r["channel"].get("channelnumber") if r["channel"] else r["number"]) or "?", r["health"], ", ".join(sorted(r["groups"]))) for r in g])
-        elif choice == 2:
+                if choice == 1:
+                    proven = {r["slug"] for group in verified for r in group}
+                    labels = [source_label(r) + (" | Matching schedule found" if r["slug"] in proven
+                                                 else " | Name only - matching schedule not verified") for r in g]
+                else:
+                    labels = [source_label(r) for r in g]
+                picked = d.select("Sources and health (read only)", labels)
+                if picked >= 0:
+                    d.ok(TITLE, labels[picked])
+        elif choice == 3:
+            if warning:
+                d.ok(TITLE, "Client identity uncertain; testing disabled.")
+                return
+            auto_test(health, store, d, verified)
+        elif choice in (2, 4, 5):
             if health.xbmc.Player().isPlaying():
                 d.ok(TITLE, "Stop playback before checking exclusions.")
                 return
-            relevant = {r["channel"]["channelid"] for g in verified for r in g if r["channel"]}
-            if not relevant:
+            relevant = mapped_ids(verified)
+            if warning or not relevant:
                 d.ok(TITLE, "No unambiguous matching Kodi channels using final playlist identities. Nothing changed. Try running IPTV Merge and waiting for PVR import.")
                 return
-            membership, protected = protections(health, channels, relevant)
-            pairs = plan(verified, membership, protected)
-            if not pairs:
-                d.ok(TITLE, "No safe exclusions yet. A fresh working copy must cover every group. Different regional feeds remain visible.")
-                return
-            pairs = pairs[:MAX_BATCH]
-            lines = "\n".join("{} · #{} → #{}".format(b["name"], b["channel"].get("channelnumber"), k["channel"].get("channelnumber")) for k,b in pairs)
-            if d.yesno(TITLE, "Hide {} matching-guide backup(s) on the next normal merge?\n{}\nRestore via Paused channels. No immediate merge.".format(len(pairs), lines)):
-                # Re-scan after confirmation, including favourites and memberships.
-                (_, verified2), channels2, warning2 = snapshot(health, store, d)
-                if warning2:
-                    raise RuntimeError("Client identity changed; review again. Nothing changed.")
-                membership2, protected2 = protections(health, channels2, relevant)
-                fresh = {(k["slug"], b["slug"], k["fingerprint"], b["fingerprint"]): (k,b)
-                         for k,b in plan(verified2, membership2, protected2)}
-                keys = [(k["slug"],b["slug"],k["fingerprint"],b["fingerprint"]) for k,b in pairs]
-                if not all(key in fresh for key in keys):
-                    raise RuntimeError("Evidence changed; review again. Nothing changed.")
-                done = apply(health, store, [fresh[key] for key in keys])
-                d.ok(TITLE, "{} backups paused. Run Merge when ready; restore any backup from Paused channels.".format(done))
+            group_names = {}
+            membership, protected = protections(health, channels, relevant, group_names)
+            if choice == 2:
+                pairs = plan(verified, membership, protected)
+                if not pairs:
+                    d.ok(TITLE, "No safe exclusions yet. Use Test duplicate playback or Why are duplicates kept? to see what is blocking them.")
+                    return
+                confirm_exclusions(health, store, d, pairs)
+            else:
+                selected = d.select("Matching schedules",
+                                    ["{} ({} copies)".format(g[0]["name"], len(g)) for g in verified])
+                if selected < 0:
+                    return
+                group = sorted(verified[selected], key=rank)
+                if choice == 4:
+                    picked = d.select("Choose the copy to retain", [source_label(r) for r in group])
+                    if picked < 0:
+                        return
+                    keeper = group[picked]
+                    explain_group(d, group, keeper, membership, protected, group_names)
+                    confirm_exclusions(health, store, d, keeper_pairs(group, keeper, membership, protected))
+                else:
+                    explain_group(d, group, best_keeper(group, membership, protected), membership, protected, group_names)
     except Exception as exc:
         d.ok(TITLE, "Scan stopped. Any recorded pauses remain reversible in Paused channels. {}".format(exc))
