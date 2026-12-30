@@ -183,7 +183,8 @@ def simple_client(health):
     addon = health.xbmcaddon.Addon("pvr.iptvsimple")
     if not re.fullmatch(r"21\.\d+\.\d+(?:[-+~].*)?", addon.getAddonInfo("version")):
         raise RuntimeError("Stable identity lookup supports IPTV Simple Omega (21.x) only.")
-    clients = health.rpc("PVR.GetClients", {"properties": ["addonid"]})["clients"]
+    # Kodi Omega returns addonid directly; GetClients accepts only optional limits.
+    clients = health.rpc("PVR.GetClients")["clients"]
     ids = [c["clientid"] for c in clients if c.get("addonid") == "pvr.iptvsimple"]
     if len(ids) != 1:
         raise RuntimeError("Exactly one IPTV Simple client is required for safe identity matching.")
