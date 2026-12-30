@@ -12,6 +12,7 @@ from pathlib import Path
 import xml.etree.ElementTree as ET
 
 from skin import apply_skin
+from artwork import monty_dashboard_media
 from setup_skin import apply_setup
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -96,6 +97,7 @@ def main():
         (setup_dir / "resources").mkdir(exist_ok=True)
         shutil.copyfile(ROOT / "extras" / "keymaps" / "blinkie-live-tv-back.xml",
                         setup_dir / "resources" / "blinkie-live-tv-back.xml")
+        monty_dashboard_media(setup_dir / "resources/skins/default/media")
         package(setup_dir, OUT / SETUP_ID / SETUP_ZIP)
         shutil.copyfile(OUT / SETUP_ID / SETUP_ZIP, OUT / SETUP_ZIP)
         index = ET.Element("addons")

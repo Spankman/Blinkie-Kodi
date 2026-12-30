@@ -41,17 +41,25 @@
       <focusedcolor>FF171717</focusedcolor>
       <align>left</align>
       <aligny>top</aligny>
-      <textoffsetx>30</textoffsetx>
+      <textoffsetx>106</textoffsetx>
       <textoffsety>15</textoffsety>
       <onleft>101</onleft>
       <onright>101</onright>
       <onup>108</onup>
       <ondown>102</ondown>
-      <texturefocus border="26">special://skin/media/blinkie/tile-focus.png</texturefocus>
-      <texturenofocus border="26">special://skin/media/blinkie/tile.png</texturenofocus>
+      <texturefocus border="26">monty-card-focus.png</texturefocus>
+      <texturenofocus border="26">monty-card.png</texturenofocus>
+    </control>
+    <control type="image">
+      <left>124</left>
+      <top>220</top>
+      <width>58</width>
+      <height>58</height>
+      <texture>monty-icon-0.png</texture>
+      <aspectratio>keep</aspectratio>
     </control>
     <control type="label">
-      <left>126</left>
+      <left>202</left>
       <top>270</top>
       <width>780</width>
       <height>50</height>
@@ -71,17 +79,25 @@
       <focusedcolor>FF171717</focusedcolor>
       <align>left</align>
       <aligny>top</aligny>
-      <textoffsetx>30</textoffsetx>
+      <textoffsetx>106</textoffsetx>
       <textoffsety>15</textoffsety>
       <onleft>100</onleft>
       <onright>100</onright>
       <onup>109</onup>
       <ondown>103</ondown>
-      <texturefocus border="26">special://skin/media/blinkie/tile-focus.png</texturefocus>
-      <texturenofocus border="26">special://skin/media/blinkie/tile.png</texturenofocus>
+      <texturefocus border="26">monty-card-focus.png</texturefocus>
+      <texturenofocus border="26">monty-card.png</texturenofocus>
+    </control>
+    <control type="image">
+      <left>1000</left>
+      <top>220</top>
+      <width>58</width>
+      <height>58</height>
+      <texture>monty-icon-1.png</texture>
+      <aspectratio>keep</aspectratio>
     </control>
     <control type="label">
-      <left>1002</left>
+      <left>1078</left>
       <top>270</top>
       <width>780</width>
       <height>50</height>
@@ -101,17 +117,25 @@
       <focusedcolor>FF171717</focusedcolor>
       <align>left</align>
       <aligny>top</aligny>
-      <textoffsetx>30</textoffsetx>
+      <textoffsetx>106</textoffsetx>
       <textoffsety>15</textoffsety>
       <onleft>103</onleft>
       <onright>103</onright>
       <onup>100</onup>
       <ondown>104</ondown>
-      <texturefocus border="26">special://skin/media/blinkie/tile-focus.png</texturefocus>
-      <texturenofocus border="26">special://skin/media/blinkie/tile.png</texturenofocus>
+      <texturefocus border="26">monty-card-focus.png</texturefocus>
+      <texturenofocus border="26">monty-card.png</texturenofocus>
+    </control>
+    <control type="image">
+      <left>124</left>
+      <top>384</top>
+      <width>58</width>
+      <height>58</height>
+      <texture>monty-icon-2.png</texture>
+      <aspectratio>keep</aspectratio>
     </control>
     <control type="label">
-      <left>126</left>
+      <left>202</left>
       <top>434</top>
       <width>780</width>
       <height>50</height>
@@ -131,17 +155,25 @@
       <focusedcolor>FF171717</focusedcolor>
       <align>left</align>
       <aligny>top</aligny>
-      <textoffsetx>30</textoffsetx>
+      <textoffsetx>106</textoffsetx>
       <textoffsety>15</textoffsety>
       <onleft>102</onleft>
       <onright>102</onright>
       <onup>101</onup>
       <ondown>105</ondown>
-      <texturefocus border="26">special://skin/media/blinkie/tile-focus.png</texturefocus>
-      <texturenofocus border="26">special://skin/media/blinkie/tile.png</texturenofocus>
+      <texturefocus border="26">monty-card-focus.png</texturefocus>
+      <texturenofocus border="26">monty-card.png</texturenofocus>
+    </control>
+    <control type="image">
+      <left>1000</left>
+      <top>384</top>
+      <width>58</width>
+      <height>58</height>
+      <texture>monty-icon-3.png</texture>
+      <aspectratio>keep</aspectratio>
     </control>
     <control type="label">
-      <left>1002</left>
+      <left>1078</left>
       <top>434</top>
       <width>780</width>
       <height>50</height>
@@ -161,17 +193,25 @@
       <focusedcolor>FF171717</focusedcolor>
       <align>left</align>
       <aligny>top</aligny>
-      <textoffsetx>30</textoffsetx>
+      <textoffsetx>106</textoffsetx>
       <textoffsety>15</textoffsety>
       <onleft>105</onleft>
       <onright>105</onright>
       <onup>102</onup>
       <ondown>106</ondown>
-      <texturefocus border="26">special://skin/media/blinkie/tile-focus.png</texturefocus>
-      <texturenofocus border="26">special://skin/media/blinkie/tile.png</texturenofocus>
+      <texturefocus border="26">monty-card-focus.png</texturefocus>
+      <texturenofocus border="26">monty-card.png</texturenofocus>
+    </control>
+    <control type="image">
+      <left>124</left>
+      <top>548</top>
+      <width>58</width>
+      <height>58</height>
+      <texture>monty-icon-4.png</texture>
+      <aspectratio>keep</aspectratio>
     </control>
     <control type="label">
-      <left>126</left>
+      <left>202</left>
       <top>598</top>
       <width>780</width>
       <height>50</height>
@@ -191,17 +231,25 @@
       <focusedcolor>FF171717</focusedcolor>
       <align>left</align>
       <aligny>top</aligny>
-      <textoffsetx>30</textoffsetx>
+      <textoffsetx>106</textoffsetx>
       <textoffsety>15</textoffsety>
       <onleft>104</onleft>
       <onright>104</onright>
       <onup>103</onup>
       <ondown>107</ondown>
-      <texturefocus border="26">special://skin/media/blinkie/tile-focus.png</texturefocus>
-      <texturenofocus border="26">special://skin/media/blinkie/tile.png</texturenofocus>
+      <texturefocus border="26">monty-card-focus.png</texturefocus>
+      <texturenofocus border="26">monty-card.png</texturenofocus>
+    </control>
+    <control type="image">
+      <left>1000</left>
+      <top>548</top>
+      <width>58</width>
+      <height>58</height>
+      <texture>monty-icon-5.png</texture>
+      <aspectratio>keep</aspectratio>
     </control>
     <control type="label">
-      <left>1002</left>
+      <left>1078</left>
       <top>598</top>
       <width>780</width>
       <height>50</height>
@@ -221,17 +269,25 @@
       <focusedcolor>FF171717</focusedcolor>
       <align>left</align>
       <aligny>top</aligny>
-      <textoffsetx>30</textoffsetx>
+      <textoffsetx>106</textoffsetx>
       <textoffsety>15</textoffsety>
       <onleft>107</onleft>
       <onright>107</onright>
       <onup>104</onup>
       <ondown>108</ondown>
-      <texturefocus border="26">special://skin/media/blinkie/tile-focus.png</texturefocus>
-      <texturenofocus border="26">special://skin/media/blinkie/tile.png</texturenofocus>
+      <texturefocus border="26">monty-card-focus.png</texturefocus>
+      <texturenofocus border="26">monty-card.png</texturenofocus>
+    </control>
+    <control type="image">
+      <left>124</left>
+      <top>712</top>
+      <width>58</width>
+      <height>58</height>
+      <texture>monty-icon-6.png</texture>
+      <aspectratio>keep</aspectratio>
     </control>
     <control type="label">
-      <left>126</left>
+      <left>202</left>
       <top>762</top>
       <width>780</width>
       <height>50</height>
@@ -251,17 +307,25 @@
       <focusedcolor>FF171717</focusedcolor>
       <align>left</align>
       <aligny>top</aligny>
-      <textoffsetx>30</textoffsetx>
+      <textoffsetx>106</textoffsetx>
       <textoffsety>15</textoffsety>
       <onleft>106</onleft>
       <onright>106</onright>
       <onup>105</onup>
       <ondown>109</ondown>
-      <texturefocus border="26">special://skin/media/blinkie/tile-focus.png</texturefocus>
-      <texturenofocus border="26">special://skin/media/blinkie/tile.png</texturenofocus>
+      <texturefocus border="26">monty-card-focus.png</texturefocus>
+      <texturenofocus border="26">monty-card.png</texturenofocus>
+    </control>
+    <control type="image">
+      <left>1000</left>
+      <top>712</top>
+      <width>58</width>
+      <height>58</height>
+      <texture>monty-icon-7.png</texture>
+      <aspectratio>keep</aspectratio>
     </control>
     <control type="label">
-      <left>1002</left>
+      <left>1078</left>
       <top>762</top>
       <width>780</width>
       <height>50</height>
@@ -281,17 +345,25 @@
       <focusedcolor>FF171717</focusedcolor>
       <align>left</align>
       <aligny>top</aligny>
-      <textoffsetx>30</textoffsetx>
+      <textoffsetx>106</textoffsetx>
       <textoffsety>15</textoffsety>
       <onleft>109</onleft>
       <onright>109</onright>
       <onup>106</onup>
       <ondown>100</ondown>
-      <texturefocus border="26">special://skin/media/blinkie/tile-focus.png</texturefocus>
-      <texturenofocus border="26">special://skin/media/blinkie/tile.png</texturenofocus>
+      <texturefocus border="26">monty-card-focus.png</texturefocus>
+      <texturenofocus border="26">monty-card.png</texturenofocus>
+    </control>
+    <control type="image">
+      <left>124</left>
+      <top>876</top>
+      <width>58</width>
+      <height>58</height>
+      <texture>monty-icon-8.png</texture>
+      <aspectratio>keep</aspectratio>
     </control>
     <control type="label">
-      <left>126</left>
+      <left>202</left>
       <top>926</top>
       <width>780</width>
       <height>50</height>
@@ -311,17 +383,25 @@
       <focusedcolor>FF171717</focusedcolor>
       <align>left</align>
       <aligny>top</aligny>
-      <textoffsetx>30</textoffsetx>
+      <textoffsetx>106</textoffsetx>
       <textoffsety>15</textoffsety>
       <onleft>108</onleft>
       <onright>108</onright>
       <onup>107</onup>
       <ondown>101</ondown>
-      <texturefocus border="26">special://skin/media/blinkie/tile-focus.png</texturefocus>
-      <texturenofocus border="26">special://skin/media/blinkie/tile.png</texturenofocus>
+      <texturefocus border="26">monty-card-focus.png</texturefocus>
+      <texturenofocus border="26">monty-card.png</texturenofocus>
+    </control>
+    <control type="image">
+      <left>1000</left>
+      <top>876</top>
+      <width>58</width>
+      <height>58</height>
+      <texture>monty-icon-9.png</texture>
+      <aspectratio>keep</aspectratio>
     </control>
     <control type="label">
-      <left>1002</left>
+      <left>1078</left>
       <top>926</top>
       <width>780</width>
       <height>50</height>

@@ -230,24 +230,55 @@ def run():
         skin=eventually(lambda:rpc("Settings.GetSettingValue",{"setting":"lookandfeel.skin"})["value"],lambda s:s=="skin.blinkie",seconds=45)
         check("candidate_skin_loaded",skin=="skin.blinkie",skin)
         phase("capture_home_and_monty")
-        rpc("GUI.ActivateWindow",{"window":"home"})
-        time.sleep(2)
-        subprocess.run(["import","-window","root",str(RESULTS/"home.png")],check=True,timeout=15)
-        rpc("Addons.ExecuteAddon",{"addonid":"script.blinkie.setup","params":["monty"],"wait":False})
         def focused():
             return rpc("XBMC.GetInfoLabels",{"labels":["System.CurrentControl"]}).get("System.CurrentControl","")
+        # Kodi can report a changed setting before it actually reloads the skin.
+        # Resolve enable/skin-confirmation prompts in this isolated profile only.
+        until=time.monotonic()+75
+        while time.monotonic()<until:
+            control=focused()
+            if control=="Home":
+                break
+            if control=="No":
+                rpc("Input.Left")
+                if focused()=="Yes":
+                    rpc("Input.Select")
+            elif control=="Yes":
+                rpc("Input.Select")
+            else:
+                rpc("Input.Back")
+                rpc("Settings.SetSettingValue",{"setting":"lookandfeel.skin","value":"skin.blinkie"})
+                rpc("GUI.ActivateWindow",{"window":"home"})
+            time.sleep(2)
+        check("blinkie_actual_home_focus",focused()=="Home",focused())
+        home_shot=RESULTS/"home.png"
+        subprocess.run(["import","-window","root",str(home_shot)],check=True,timeout=15)
+        rpc("Input.Right")
+        current=eventually(focused,lambda value:value=="Monty Racing",seconds=15)
+        check("home_remote_monty_tile",current=="Monty Racing",current)
+        rpc("Input.Select")
         current=eventually(focused,lambda value:value=="RMA",seconds=25)
         check("monty_dashboard_runtime_focus",current=="RMA",current)
-        subprocess.run(["import","-window","root",str(RESULTS/"monty-dashboard.png")],check=True,timeout=15)
+        shot=RESULTS/"monty-dashboard.png"
+        subprocess.run(["import","-window","root",str(shot)],check=True,timeout=15)
+        rgb=subprocess.check_output(["convert",str(shot),"-depth","8","rgb:-"],timeout=15)
+        gold=sum(1 for i in range(0,len(rgb),3) if 150<=rgb[i]<=205 and 105<=rgb[i+1]<=170 and 40<=rgb[i+2]<=105 and rgb[i]>rgb[i+1]+15 and rgb[i+1]>rgb[i+2]+25)
+        check("monty_metallic_gold_visible",gold>1000,gold)
         rpc("Input.Right")
         current=eventually(focused,lambda value:value=="Adelaide Theory",seconds=10)
         check("monty_dashboard_remote_right",current=="Adelaide Theory",current)
         rpc("Input.Back")
-        eventually(focused,lambda value:value!="Adelaide Theory",seconds=15)
+        eventually(focused,lambda value:value=="Monty Racing",seconds=15)
         rpc("GUI.ActivateWindow",{"window":"tvchannels"})
         time.sleep(4)
         phase("capture_tv_channels")
-        subprocess.run(["import","-window","root",str(RESULTS/"tv-channels.png")],check=False,timeout=15)
+        subprocess.run(["import","-window","root",str(RESULTS/"tv-channels.png")],check=True,timeout=15)
+        rpc("GUI.ActivateWindow",{"window":"tvguide"})
+        time.sleep(3)
+        subprocess.run(["import","-window","root",str(RESULTS/"tv-guide.png")],check=True,timeout=15)
+        rpc("GUI.ActivateWindow",{"window":"settings"})
+        time.sleep(3)
+        subprocess.run(["import","-window","root",str(RESULTS/"settings.png")],check=True,timeout=15)
         phase("cleanup_after_checks")
     finally:
         try: rpc("Application.Quit")

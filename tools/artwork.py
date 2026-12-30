@@ -264,6 +264,21 @@ def tile(focused):
     return im.resize((size, size), Image.Resampling.LANCZOS)
 
 
+def monty_dashboard_media(media: Path):
+    """Self-contained dashboard textures, independent of active Kodi skin."""
+    media.mkdir(parents=True, exist_ok=True)
+    tile(False).save(media / "monty-card.png")
+    tile(True).save(media / "monty-card-focus.png")
+    # Distinct, understated icon shapes, using the existing authored glyph library.
+    names = ("edit", "sports", "favourites", "live-tv", "home",
+             "now-playing", "music", "add-ons", "video-library", "settings")
+    for index, name in enumerate(names):
+        mask = glyph(name, 80).getchannel("A")
+        art = Image.new("RGBA", (80, 80), GOLD + (0,))
+        art.putalpha(mask)
+        art.save(media / f"monty-icon-{index}.png")
+
+
 # ------------------------------------------------------------------ build
 def compile_artwork(artwork: Path, media: Path, font_path: Path):
     approved = artwork / "approved"

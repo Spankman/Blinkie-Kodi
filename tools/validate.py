@@ -217,9 +217,15 @@ def validate_setup_package(package):
     expected = {f"{SETUP_ID}/{name}" for name in
                 ("addon.xml", *modules, "resources/blinkie-live-tv-back.xml",
                  "resources/skins/default/1080i/MontyDashboard.xml")}
+    media = ("monty-card.png", "monty-card-focus.png", *(f"monty-icon-{i}.png" for i in range(10)))
+    expected.update(f"{SETUP_ID}/resources/skins/default/media/{name}" for name in media)
     members = package.namelist()
     require(len(members) == len(expected) and set(members) == expected,
             "Unexpected setup package files")
+    for name in media:
+        with Image.open(BytesIO(package.read(f"{SETUP_ID}/resources/skins/default/media/{name}"))) as image:
+            require(image.format == "PNG", "Monty dashboard texture must be PNG")
+            image.verify()
     menu = ET.fromstring(package.read(f"{SETUP_ID}/resources/skins/default/1080i/MontyDashboard.xml"))
     require(len(controls(menu)) == 10, "Monty dashboard must contain ten navigable tiles")
     keymap = ET.fromstring(package.read(f"{SETUP_ID}/resources/blinkie-live-tv-back.xml"))
