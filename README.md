@@ -244,3 +244,12 @@ A strict regression test reproduces the previous Invalid params failure.
 Stable-identity matching, favourite protection, existing pause records,
 regional feeds and reversible exclusions are unchanged. Android validation
 is still required.
+
+### 0.5.2 — Multiple IPTV Simple instances
+
+Identify IPTV Merge's Kodi client by the instance ID reported in Kodi 21.2
+GetClients and its read-only instance settings. Require exactly one match
+to the current IPTV Merge local playlist or its configured loopback HTTP
+playlist. Do not disable or reset any client. If provenance is missing or
+ambiguous, schedules and names remain reviewable but exclusions stay disabled.
+No provider requests, settings writes or channel changes are made by the scan.
