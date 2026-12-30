@@ -62,6 +62,20 @@ def duplicate_key(value):
     return name_quality(value)[0]
 
 
+def sky_racing_number(value):
+    """Conservatively identify Sky Racing 1/2, including regional/quality labels."""
+    if not isinstance(value, str):
+        return None
+    matches = set(re.findall(r"(?<![a-z0-9])sky[\W_]*racing[\W_]*0?([12])(?!\d)", normalized(value)))
+    return int(next(iter(matches))) if len(matches) == 1 else None
+
+
+def protected_racing(value):
+    """Ambiguous Sky Racing labels also fail open: never automatically hide them."""
+    return isinstance(value, str) and bool(re.search(
+        r"(?<![a-z0-9])sky[\W_]*racing[\W_]*0?[12](?!\d)", normalized(value)))
+
+
 def quality(row):
     return name_quality(row["name"])[1]
 
@@ -447,6 +461,8 @@ def provider_group(row, label):
 def backup_reason(keeper, row, memberships, protected, group_names=None):
     if row is keeper:
         return "Keep this copy"
+    if protected_racing(row.get("name")) or protected_racing(keeper.get("name")):
+        return "Sky Racing source protected"
     if row["channel"] is None:
         return "Channel identity is not mapped"
     if row["customized"]:
@@ -923,6 +939,8 @@ def apply(health, store, pairs):
         raise RuntimeError("Stop playback first; nothing changed.")
     done = 0
     for keeper, backup in pairs[:MAX_BATCH]:
+        if protected_racing(keeper.get("name")) or protected_racing(backup.get("name")):
+            raise RuntimeError("Sky Racing sources cannot be automatically excluded.")
         health.merge_idle()
         if health.xbmc.Player().isPlaying():
             raise RuntimeError("Playback started; remaining backups unchanged.")
