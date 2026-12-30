@@ -2,8 +2,10 @@
 import collections
 import datetime as dt
 import gzip
+import hashlib
 import re
 import sqlite3
+from urllib.parse import urlsplit
 import time
 import unicodedata
 import xml.etree.ElementTree as ET
@@ -96,14 +98,14 @@ def read_rows(health, profile):
     rows = {r["slug"]: r for r in health.merge_rows()}
     with closing(sqlite3.connect((profile / "data.db").resolve().as_uri() + "?mode=ro", uri=True, timeout=1)) as conn:
         conn.execute("PRAGMA query_only=ON")
-        data = conn.execute("""SELECT c.slug,c.epg_id,c.groups,c.custom,c.is_live,
+        data = conn.execute("""SELECT c.slug,c.epg_id,c.groups,c.custom,c.is_live,c.url,
             p.path,p.source_type,o.fields,o.attribs,o.properties,o.headers
             FROM channel c JOIN playlist p ON c.playlist_id=p.id
             LEFT JOIN "override" o ON o.slug=c.slug
             WHERE c.radio=0 AND p.enabled=1""")
         import json
         result = []
-        for slug, epg, groups, custom, live, provider, kind, fields, attrs, props, headers in data:
+        for slug, epg, groups, custom, live, url, provider, kind, fields, attrs, props, headers in data:
             row = rows.get(slug)
             if not row or not row["visible"] or kind != 2 or provider not in PROVIDERS or custom or not live:
                 continue
@@ -112,22 +114,100 @@ def read_rows(health, profile):
             if not isinstance(groups, list) or not all(isinstance(g, str) for g in groups):
                 raise ValueError("Unexpected playlist groups")
             row.update(epg=override.get("epg_id", epg), groups=frozenset(groups),
-                       provider=provider, customized=bool(override or any(json.loads(x or "{}") for x in (attrs, props, headers))))
+                       provider=provider, stream_key=stream_key(row["name"], url) if isinstance(url, str) and urlsplit(url).scheme == "plugin" else None, customized=bool(override or any(json.loads(x or "{}") for x in (attrs, props, headers))))
             result.append(row)
     health.merge_idle()
     return result
 
 
-def match_channels(rows, channels, health, records, now):
-    """Map only unique exact names AND explicit channel numbers on both sides."""
+def stream_key(name, url):
+    # Only a digest is retained; never log or display provider URLs.
+    return hashlib.sha256((name.strip() + "\0" + url.strip()).encode("utf-8")).digest()
+
+
+def iplayer_ids(name, url):
+    """IPTV Simple Omega Channels::GenerateChannelId, 32 bit hash * 33.
+    Account for platform char signedness; reject ambiguous matches below.
+    """
+    data = (name.strip() + url.strip()).encode("utf-8")
+    values = set()
+    for signed in (False, True):
+        value = 0
+        for b in data:
+            if signed and b >= 128:
+                b -= 256
+            value = (value * 33 + b) & 0xffffffff
+        if value != 0x80000000:
+            values.add(abs(value - 0x100000000 if value >= 0x80000000 else value))
+    return values
+
+
+def m3u_name(line):
+    # IPTV Simple uses the comma separating the quoted attributes and name.
+    quoted = False
+    for i, c in enumerate(line):
+        if c == '"':
+            quoted = not quoted
+        elif c == "," and not quoted:
+            return line[i+1:].strip()
+    raise ValueError("Invalid merged playlist entry")
+
+
+def playlist_identities(path):
+    """Scan final local M3U, not the database channel number. Fail closed."""
+    if not path.is_file() or path.stat().st_size > 32 * 1024 * 1024:
+        raise RuntimeError("Local playlist unavailable or too large. Run IPTV Merge first.")
+    index = collections.defaultdict(list)
+    collisions = collections.Counter()
+    with path.open("r", encoding="utf-8-sig") as file:
+        if not file.readline().startswith("#EXTM3U"):
+            raise ValueError("Invalid merged playlist")
+        name = None
+        for raw in file:
+            line = raw.strip()
+            if line.startswith("#EXTINF:"):
+                if name is not None:
+                    raise ValueError("Incomplete merged playlist item")
+                name = m3u_name(line)
+            elif line and not line.startswith("#") and name is not None:
+                ids = iplayer_ids(name, line)
+                index[stream_key(name, line)].append(ids)
+                collisions.update(ids)
+                name = None
+        if name is not None:
+            raise ValueError("Incomplete merged playlist item")
+    return index, collisions
+
+
+def simple_client(health):
+    addon = health.xbmcaddon.Addon("pvr.iptvsimple")
+    if not re.fullmatch(r"21\.\d+\.\d+(?:[-+~].*)?", addon.getAddonInfo("version")):
+        raise RuntimeError("Stable identity lookup supports IPTV Simple Omega (21.x) only.")
+    clients = health.rpc("PVR.GetClients", {"properties": ["addonid"]})["clients"]
+    ids = [c["clientid"] for c in clients if c.get("addonid") == "pvr.iptvsimple"]
+    if len(ids) != 1:
+        raise RuntimeError("Exactly one IPTV Simple client is required for safe identity matching.")
+    return ids[0]
+
+
+def match_channels(rows, channels, health, records, now, index, collisions, client):
+    """Require exact playlist row + unique computed PVR identity + exact name."""
     by_pvr = collections.defaultdict(list)
-    by_row = collections.Counter((r["name"], r["number"]) for r in rows)
+    by_row = collections.Counter(r.get("stream_key") for r in rows)
     for c in channels:
-        by_pvr[(c["channel"], c.get("channelnumber"))].append(c)
+        if c.get("clientid") == client:
+            by_pvr[c["uniqueid"]].append(c)
     for r in rows:
-        key = r["name"], r["number"]
-        matches = by_pvr.get(key, [])
-        if type(r["number"]) is int and len(matches) == 1 and by_row[key] == 1:
+        key = r.get("stream_key")
+        entries = index.get(key, [])
+        matches = []
+        if key and len(entries) == 1 and by_row[key] == 1:
+            for uid in entries[0]:
+                if collisions[uid] == 1 and len(by_pvr[uid]) == 1:
+                    c = by_pvr[uid][0]
+                    if c["channel"] == r["name"].strip():
+                        matches.append(c)
+        if len(matches) == 1:
             r["channel"] = matches[0]
             r["health"] = health.status(records.get(health.identity(matches[0])), now)
         else:
@@ -233,7 +313,16 @@ def snapshot(health, store, d):
             raise RuntimeError("Guide changed during scan. Please retry.")
     health.merge_idle()
     channels = health.channels()
-    match_channels(rows, channels, health, store.records(), now)
+    if ids:
+        playlist = profile / "playlist.m3u8"
+        stamp = playlist.stat().st_mtime_ns if playlist.is_file() else None
+        index, collisions = playlist_identities(playlist)
+        if playlist.stat().st_mtime_ns != stamp:
+            raise RuntimeError("Playlist changed during scan. Please retry.")
+        match_channels(rows, channels, health, store.records(), now, index, collisions, simple_client(health))
+    else:
+        for row in rows:
+            row["channel"], row["health"] = None, "unmapped"
     return clusters(rows, guide), channels
 
 
@@ -268,9 +357,10 @@ def menu(health, store, d):
         (names, verified), channels = snapshot(health, store, d)
         count = sum(len(g)-1 for g in names.values())
         evidence = sum(len(g)-1 for g in verified)
+        mapped = sum(r["channel"] is not None for g in verified for r in g)
         options = ["Review matching schedules ({})".format(evidence),
                    "Review name matches ({})".format(count),
-                   "Check safe backup exclusions"]
+                   "Check safe backup exclusions ({} mapped entries)".format(mapped)]
         choice = d.select(TITLE, options)
         if choice == 0 or choice == 1:
             items = verified if choice == 0 else list(names.values())
@@ -282,14 +372,14 @@ def menu(health, store, d):
             if selected >= 0:
                 g = sorted(items[selected], key=rank)
                 d.select("Sources and health (read only)",
-                         ["{} · #{} · {} · {}".format(r["source"], r["number"] or "?", r["health"], ", ".join(sorted(r["groups"]))) for r in g])
+                         ["{} · #{} · {} · {}".format(r["source"], (r["channel"].get("channelnumber") if r["channel"] else r["number"]) or "?", r["health"], ", ".join(sorted(r["groups"]))) for r in g])
         elif choice == 2:
             if health.xbmc.Player().isPlaying():
                 d.ok(TITLE, "Stop playback before checking exclusions.")
                 return
             relevant = {r["channel"]["channelid"] for g in verified for r in g if r["channel"]}
             if not relevant:
-                d.ok(TITLE, "No unambiguous matching Kodi channels. Nothing changed.")
+                d.ok(TITLE, "No unambiguous matching Kodi channels using final playlist identities. Nothing changed. Try running IPTV Merge and waiting for PVR import.")
                 return
             membership, protected = protections(health, channels, relevant)
             pairs = plan(verified, membership, protected)
@@ -297,7 +387,7 @@ def menu(health, store, d):
                 d.ok(TITLE, "No safe exclusions yet. A fresh working copy must cover every group. Different regional feeds remain visible.")
                 return
             pairs = pairs[:MAX_BATCH]
-            lines = "\n".join("{} · #{} → #{}".format(b["name"], b["number"], k["number"]) for k,b in pairs)
+            lines = "\n".join("{} · #{} → #{}".format(b["name"], b["channel"].get("channelnumber"), k["channel"].get("channelnumber")) for k,b in pairs)
             if d.yesno(TITLE, "Hide {} matching-guide backup(s) on the next normal merge?\n{}\nRestore via Paused channels. No immediate merge.".format(len(pairs), lines)):
                 # Re-scan after confirmation, including favourites and memberships.
                 (_, verified2), channels2 = snapshot(health, store, d)
