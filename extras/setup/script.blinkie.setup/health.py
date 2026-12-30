@@ -536,6 +536,7 @@ def menu():
                        ("untested", ("untested",)), ("recheck", ("recheck",)))}
             options = [
                 ("cleanup", "Automatic Channel Cleanup"),
+                ("smart", "Smart Blinkie / channel intelligence"),
                 ("find", "Find a channel"),
                 ("working", "Working channels ({})".format(counts["working"])),
                 ("unavailable", "Unavailable channels ({})".format(counts["unavailable"])),
@@ -554,7 +555,12 @@ def menu():
             previous = choice
             key, title = options[choice]
             try:
-                if key in ("duplicates", "cleanup"):
+                if key == "smart":
+                    import smart
+                    import sys
+                    if smart.menu(sys.modules[__name__], store, d):
+                        return
+                elif key in ("duplicates", "cleanup"):
                     import duplicates
                     import sys
                     action = duplicates.cleanup_menu if key == "cleanup" else duplicates.menu
