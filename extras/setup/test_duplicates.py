@@ -67,6 +67,106 @@ class DuplicateTests(unittest.TestCase):
         a,b = row("a",1,state="untested"),row("b",2,state="recheck")
         self.assertEqual(m.plan([[a,b]],{1:{1},2:{1}},set()),[])
 
+    def test_best_keeper_maximises_safe_coverage_and_explains_blockers(self):
+        preferred=row("a",1,groups=("Australia",))
+        wide=row("b",2,groups=("Australia","Plex"))
+        another=row("c",3,groups=("Plex",))
+        regional=row("d",4,groups=("NZ",))
+        custom=row("e",5,customized=True)
+        favourite=row("f",6)
+        unmapped=row("g",7,channel=None)
+        membership={1:{1},2:{1,2},3:{2},4:{3},5:{1},6:{1}}
+        group=[preferred,wide,another,regional,custom,favourite,unmapped]
+        self.assertIs(m.best_keeper(group,membership,{6}),wide)
+        self.assertEqual(m.plan([group],membership,{6}),[(wide,preferred),(wide,another)])
+        self.assertIn("playlist groups: NZ",m.backup_reason(wide,regional,membership,{6}))
+        self.assertIn("Customised",m.backup_reason(wide,custom,membership,{6}))
+        self.assertIn("Favourite",m.backup_reason(wide,favourite,membership,{6}))
+        self.assertIn("not mapped",m.backup_reason(wide,unmapped,membership,{6}))
+        self.assertIn("Kodi groups: Other",m.backup_reason(wide,another,{2:{1},3:{2}},set(),{2:"Other"}))
+        self.assertEqual(m.keeper_pairs(group,preferred,membership,{6}),[])
+        self.assertIn("fresh working",m.keeper_reason(dict(wide,health="untested"),membership))
+
+    def test_candidate_batch_bounded_and_never_name_only(self):
+        rows=[row(str(i),i,state="untested") for i in range(1,15)]
+        rows.insert(0,row("fresh",99))
+        rows.insert(0,row("opaque",100,channel=None))
+        self.assertEqual(len(m.test_candidates([rows])),m.MAX_PLAYBACK_TESTS)
+        self.assertEqual(len(m.test_candidates([rows],limit=None)),14)
+        self.assertEqual(len(m.test_candidates([rows,rows])),m.MAX_PLAYBACK_TESTS)
+
+    def test_playback_check_observes_exact_advancing_video_and_stops(self):
+        health,store,monitor=MagicMock(),MagicMock(),MagicMock()
+        channel={"channelid":7,"clientid":11,"uniqueid":99,"channel":"Example TV"}
+        key=(11,99,"Example TV")
+        health.xbmc.Player().isPlaying.return_value=False
+        health.rpc.return_value=[]
+        health.checked_channel.return_value=channel
+        health.identity.return_value=key
+        monitor.waitForAbort.return_value=False
+        health.current_sample.side_effect=[(key,float(i)) for i in range(11)]
+        with patch.object(m,"active_test_player",return_value=1):
+            health.rpc.side_effect=[[],"OK"]
+            self.assertEqual(m.check_playback(health,store,channel,lambda tick:None,monitor,lambda:False),"played")
+        store.save.assert_called_once_with(key,"played",observed=True)
+        health.start_channel.assert_called_once_with(channel)
+        health.rpc.assert_called_with("Player.Stop",{"playerid":1})
+
+    def test_playback_timeout_and_cancellation_never_mark_failure(self):
+        for cancel in (False,True):
+            with self.subTest(cancel=cancel):
+                health,store,monitor=MagicMock(),MagicMock(),MagicMock()
+                channel={"channelid":7}
+                health.xbmc.Player().isPlaying.return_value=False
+                health.rpc.side_effect=[[],"OK"]
+                health.identity.return_value=(11,99,"Example TV")
+                monitor.waitForAbort.return_value=False
+                health.current_sample.return_value=((11,99,"Example TV"),0.0)
+                calls=[0]
+                def cancelled():
+                    calls[0]+=1
+                    return cancel and calls[0]>1
+                with patch.object(m,"active_test_player",return_value=1):
+                    self.assertEqual(m.check_playback(health,store,channel,lambda tick:None,monitor,cancelled),
+                                     "cancelled" if cancel else "timeout")
+                store.save.assert_not_called()
+                health.rpc.assert_called_with("Player.Stop",{"playerid":1})
+
+    def test_different_playback_never_stopped(self):
+        health=MagicMock()
+        health.rpc.side_effect=[[{"type":"video","playerid":1}],{"item":{"type":"channel","id":123}}]
+        with self.assertRaisesRegex(RuntimeError,"Different playback"):
+            m.active_test_player(health,{"channelid":7})
+        self.assertEqual(health.rpc.call_count,2)
+
+    def test_manual_keeper_revalidated_without_auto_substitution(self):
+        health,store,d=MagicMock(),MagicMock(),MagicMock()
+        a,b=row("a",1),row("b",2)
+        d.yesno.return_value=True
+        with patch.object(m,"snapshot",return_value=(({},[[a,b]]),[],None)), \
+             patch.object(m,"protections",return_value=({1:{1},2:{1}},set())), \
+             patch.object(m,"apply",return_value=1) as apply:
+            m.confirm_exclusions(health,store,d,[(b,a)])
+            apply.assert_called_once_with(health,store,[(b,a)])
+        changed=dict(b,channel={"channelid":2,"clientid":99})
+        with patch.object(m,"snapshot",return_value=(({},[[a,changed]]),[],None)), \
+             patch.object(m,"protections",return_value=({1:{1},2:{1}},set())), \
+             patch.object(m,"apply") as apply:
+            with self.assertRaisesRegex(RuntimeError,"Evidence changed"):
+                m.confirm_exclusions(health,store,d,[(b,a)])
+            apply.assert_not_called()
+
+    def test_auto_playback_requires_explicit_consent(self):
+        health,store,d=MagicMock(),MagicMock(),MagicMock()
+        health.xbmc.Player().isPlaying.return_value=False
+        d.select.return_value=0
+        d.yesno.return_value=False
+        with patch.object(m,"check_playback") as test:
+            m.auto_test(health,store,d,[[row("a",1,state="untested"),row("b",2)]])
+            test.assert_not_called()
+        store.save.assert_not_called()
+        health.toggle_merge.assert_not_called()
+
     def test_final_playlist_ids_match_without_channel_number(self):
         health = MagicMock()
         health.status.return_value = "played"
