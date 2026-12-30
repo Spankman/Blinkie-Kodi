@@ -97,7 +97,7 @@ def main():
         (setup_dir / "resources").mkdir(exist_ok=True)
         shutil.copyfile(ROOT / "extras" / "keymaps" / "blinkie-live-tv-back.xml",
                         setup_dir / "resources" / "blinkie-live-tv-back.xml")
-        monty_dashboard_media(setup_dir / "resources/skins/default/media")
+        monty_dashboard_media(setup_dir / "resources/skins/default/media", ROOT / "artwork/approved/Monty-Vision-Official-Master.jpeg")
         package(setup_dir, OUT / SETUP_ID / SETUP_ZIP)
         shutil.copyfile(OUT / SETUP_ID / SETUP_ZIP, OUT / SETUP_ZIP)
         index = ET.Element("addons")

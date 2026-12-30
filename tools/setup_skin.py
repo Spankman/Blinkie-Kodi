@@ -40,6 +40,11 @@ def apply_setup(xml):
         ET.SubElement(button, "label").text = label
         ET.SubElement(button, "include").text = "DefaultSettingButton"
         ET.SubElement(button, "onclick").text = f"RunScript({SCRIPT},{arg})"
+    motion = ET.SubElement(settings, "control", type="radiobutton", id="714")
+    ET.SubElement(motion, "label").text = "Reduce cartoon motion"
+    ET.SubElement(motion, "include").text = "DefaultSettingButton"
+    ET.SubElement(motion, "selected").text = "Skin.HasSetting(BlinkieReduceMotion)"
+    ET.SubElement(motion, "onclick").text = "Skin.ToggleSetting(BlinkieReduceMotion)"
     save(root, path)
 
     path = xml / "Includes_MediaMenu.xml"

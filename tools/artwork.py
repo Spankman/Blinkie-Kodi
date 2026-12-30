@@ -315,9 +315,10 @@ def monty_glyph(index):
         for x,y in ((40,155),(124,40),(208,100)):rect((x,y,x+64,282),14)
     return im.resize((80,80),Image.Resampling.LANCZOS)
 
-def monty_dashboard_media(media: Path):
+def monty_dashboard_media(media: Path, official_logo: Path):
     """Self-contained dashboard textures, independent of active Kodi skin."""
     media.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(official_logo, media / "monty-vision-official.jpg")
     tile(False).save(media / "monty-card.png")
     tile(True).save(media / "monty-card-focus.png")
     for index in range(10):

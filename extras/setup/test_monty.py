@@ -73,8 +73,13 @@ class TestMonty(unittest.TestCase):
         root=ET.parse(ROOT/"resources/skins/default/1080i/MontyDashboard.xml")
         buttons=root.findall(".//control[@type='button']")
         ids={b.get("id") for b in buttons}
-        self.assertEqual(len(ids),10)
-        self.assertEqual([b.findtext("label") for b in buttons],[t[0] for t in m.TILES])
+        self.assertEqual(len(ids),15)
+        categories=[b for b in buttons if 100 <= int(b.get("id")) < 110]
+        self.assertEqual([b.findtext("label") for b in categories],[t[0] for t in m.TILES])
+        ids.update(c.get("id") for c in root.findall(".//control") if c.get("id"))
+        self.assertEqual(root.find("./controls/control[@type='image'][texture='monty-vision-official.jpg']").findtext("aspectratio"),"keep")
+        self.assertTrue(any(v.findtext("width")=="960" and v.findtext("height")=="540"
+                            for v in root.findall("./controls/control[@type='videowindow']")))
         for b in buttons:
             for d in ("onleft","onright","onup","ondown"):
                 self.assertIn(b.findtext(d),ids)

@@ -24,7 +24,7 @@ class SetupPackageTests(unittest.TestCase):
         (self.source / "resources").mkdir(exist_ok=True)
         shutil.copyfile(ROOT / "extras" / "keymaps" / "blinkie-live-tv-back.xml",
                         self.source / "resources" / "blinkie-live-tv-back.xml")
-        monty_dashboard_media(self.source / "resources/skins/default/media")
+        monty_dashboard_media(self.source / "resources/skins/default/media", ROOT / "artwork/approved/Monty-Vision-Official-Master.jpeg")
         self.archive = root / "candidate.zip"
 
     def validate(self):

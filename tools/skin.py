@@ -164,7 +164,11 @@ def home(xml):
     element(root, "backgroundcolor").text = "FFFFFFFF"
     controls = element(root, "controls")
     cinematic(controls, "BlinkieHomeArtwork")
-    image(controls, f"blinkie/{LOGO_BADGE}", 72, 36, 300, 169, aspectratio="keep")
+    badge = image(controls, f"blinkie/{LOGO_BADGE}", 72, 36, 300, 169, aspectratio="keep")
+    # Motivate the original cartoon trio with a quiet, slow breathing motion.
+    # The owner master remains byte-for-byte intact.
+    element(badge, "animation", {"effect": "zoom", "start": "98", "end": "102",
+        "center": "222,120", "time": "2500", "pulse": "true", "condition": "!Skin.HasSetting(BlinkieReduceMotion)"}).text = "Conditional"
     label(controls, "Blinkie Media Centre", 400, 52, 570, 90, "font52_title")
     label(controls, "Scooter  •  Blinkie  •  Chilli", 403, 134, 570, 56, "font32",
           color=PALETTE["BlinkieAccent"])

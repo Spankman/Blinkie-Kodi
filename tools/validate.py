@@ -213,12 +213,14 @@ def validate_setup_package(package):
     # Explicit allowlist: the runtime depends on Monty as well as the
     # pre-existing setup modules. Never accept arbitrary new packaged files.
     modules = ("default.py", "channelinfo.py", "health.py", "duplicates.py",
-               "smart.py", "lineup.py", "monty.py")
+               "smart.py", "lineup.py", "monty.py", "racing_sources.py")
     expected = {f"{SETUP_ID}/{name}" for name in
                 ("addon.xml", *modules, "resources/blinkie-live-tv-back.xml",
                  "resources/skins/default/1080i/MontyDashboard.xml")}
     media = ("monty-card.png", "monty-card-focus.png", *(f"monty-icon-{i}.png" for i in range(10)))
     expected.update(f"{SETUP_ID}/resources/skins/default/media/{name}" for name in media)
+    logo_path = f"{SETUP_ID}/resources/skins/default/media/monty-vision-official.jpg"
+    expected.add(logo_path)
     members = package.namelist()
     require(len(members) == len(expected) and set(members) == expected,
             "Unexpected setup package files")
@@ -227,7 +229,18 @@ def validate_setup_package(package):
             require(image.format == "PNG", "Monty dashboard texture must be PNG")
             image.verify()
     menu = ET.fromstring(package.read(f"{SETUP_ID}/resources/skins/default/1080i/MontyDashboard.xml"))
-    require(len(controls(menu)) == 10, "Monty dashboard must contain ten navigable tiles")
+    buttons = controls(menu)
+    require({str(i) for i in range(100,110)} <= set(buttons), "Monty dashboard must contain ten navigable tiles")
+    require({str(i) for i in (110,111,112,113,122)} <= set(buttons), "Monty preview controls missing")
+    require(menu.find("./controls/control[@type='image'][texture='monty-vision-official.jpg']") is not None,
+            "Monty dashboard logo missing")
+    require(package.read(logo_path) == (OUT.parent / "artwork/approved/Monty-Vision-Official-Master.jpeg").read_bytes(),
+            "Monty dashboard logo differs from official master")
+    previews = menu.findall("./controls/control[@type='videowindow']")
+    require(any(v.findtext("width") == "960" and v.findtext("height") == "540" for v in previews),
+            "Quarter-screen Monty live preview missing")
+    require(menu.find("./controls/control[@type='textbox'][@id='121']") is not None,
+            "Monty result pane missing")
     keymap = ET.fromstring(package.read(f"{SETUP_ID}/resources/blinkie-live-tv-back.xml"))
     require(keymap.tag == "keymap" and [child.tag for child in keymap] == ["FullscreenLiveTV"],
             "Back keymap must apply only to full-screen live TV")

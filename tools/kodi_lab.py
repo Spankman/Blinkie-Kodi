@@ -167,7 +167,7 @@ def prepare():
     def fmt(t): return t.strftime("%Y%m%d%H%M%S +0000")
     for i in range(COUNT):
         alias=i if i<BASE else i-BASE
-        name=f"Lab Channel {alias:04d}"
+        name={0:"Sky Racing 1 HD",1:"Sky Racing 2 HD"}.get(i,f"Lab Channel {alias:04d}")
         region=groups[i%len(groups)]
         provider="Samsung TV Plus" if i<BASE else "Plex Live"
         lines.extend([f'#EXTINF:-1 tvg-id="lab-{i}" group-title="{region};{provider};News", {name}',
@@ -288,6 +288,35 @@ def run():
         rpc("Input.Right")
         current=eventually(focused,lambda value:value=="Adelaide Theory",seconds=10)
         check("monty_dashboard_remote_right",current=="Adelaide Theory",current)
+        # Only the isolated synthetic test profile is configured preview-first.
+        rpc("Settings.SetSettingValue", {"setting":"pvrplayback.switchtofullscreenchanneltypes","value":0})
+        rpc("Input.Right")
+        current=eventually(focused,lambda value:value=="Sky Racing 1",seconds=10)
+        check("monty_remote_sky1",current=="Sky Racing 1",current)
+        rpc("Input.Select")
+        eventually(focused,lambda value:"Source 1" in value,seconds=12)
+        rpc("Input.Select")
+        def channel_label():
+            return rpc("XBMC.GetInfoLabels",{"labels":["VideoPlayer.ChannelName"]}).get("VideoPlayer.ChannelName","")
+        current=eventually(channel_label,lambda value:value=="Sky Racing 1 HD",seconds=30)
+        check("monty_sky_fixture_playing",current=="Sky Racing 1 HD",current)
+        time.sleep(3)
+        live_shot=RESULTS/"monty-live-preview.png"
+        subprocess.run(["import","-window","root",str(live_shot)],check=True,timeout=15)
+        frac=light_fraction(live_shot,"900x480+960+200")
+        # The generated test clip is a moving colourful pattern, not white cards.
+        raw=subprocess.check_output(["convert",str(live_shot),"-crop","900x480+960+200","+repage","-depth","8","rgb:-"],timeout=15)
+        colorful=sum(1 for i in range(0,len(raw),3) if max(raw[i:i+3])-min(raw[i:i+3])>80)/(len(raw)//3)
+        check("monty_quarter_preview_contains_video",colorful>.25,round(colorful,3))
+        check("monty_menu_retained_while_playing",focused()=="Sky Racing 1",focused())
+        rpc("Input.Right")
+        eventually(focused,lambda value:value=="Sky Racing 2",seconds=10)
+        rpc("Input.Select")
+        eventually(focused,lambda value:"Source 1" in value,seconds=12)
+        rpc("Input.Select")
+        current=eventually(channel_label,lambda value:value=="Sky Racing 2 HD",seconds=30)
+        check("monty_sky2_fixture_switch",current=="Sky Racing 2 HD",current)
+        for player in rpc("Player.GetActivePlayers"): rpc("Player.Stop",{"playerid":player["playerid"]})
         rpc("Input.Back")
         eventually(focused,lambda value:value=="Monty Racing",seconds=15)
         rpc("GUI.ActivateWindow",{"window":"tvchannels"})

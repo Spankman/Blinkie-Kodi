@@ -204,19 +204,72 @@ def rollup(archive):
     return "\n".join(blocks)
 
 def launch():
+    import xbmc
     import xbmcaddon
     import xbmcgui
     dialog = xbmcgui.Dialog()
     class Dashboard(xbmcgui.WindowXMLDialog):
         archive = None
+        mode = "menu"
+        previous_mode = "menu"
+        last_tile = 100
+
+        def change_view(self, mode, focus):
+            self.mode = mode
+            self.setProperty("MontyView", mode)
+            if focus is not None:
+                self.setFocusId(focus)
+
         def onInit(self):
-            self.setFocusId(100)
+            self.change_view("menu", 100)
+
         def onAction(self, action):
             if action.getId() in (9, 10, 92):
-                self.close()
+                if self.mode == "full":
+                    self.change_view(self.previous_mode, 112)
+                elif self.mode == "result":
+                    self.change_view("menu", self.last_tile)
+                else:
+                    self.close()
+
+        def source(self, number):
+            import health
+            import racing_sources
+            try:
+                candidates = racing_sources.choices(health.channels(), number, health.Store().records(),
+                                                     health.identity, health.status)
+                if not candidates:
+                    dialog.ok("Monty Racing", "No configured Sky Racing {} source. Add an authorised source in Live TV first.".format(number))
+                    return
+                selected = dialog.select("Sky Racing {} — select source".format(number),
+                                         [item["label"] for item in candidates])
+                if selected < 0:
+                    return
+                health.start_channel(candidates[selected]["channel"])
+            except Exception:
+                dialog.ok("Monty Racing", "Could not open the configured racing channel.")
+
         def onClick(self, control):
+            if control in (110, 111):
+                self.source(control - 109)
+                return
+            if control == 112:
+                if xbmc.getCondVisibility("PVR.IsPlayingTV + Player.HasVideo"):
+                    self.previous_mode = self.mode
+                    self.change_view("full", None)
+                else:
+                    dialog.ok("Monty Racing", "Start a live TV channel first.")
+                return
+            if control == 113:
+                if xbmc.getCondVisibility("PVR.IsPlayingTV"):
+                    xbmc.Player().stop()
+                return
+            if control == 122:
+                self.change_view("menu", self.last_tile)
+                return
             if not 100 <= control < 110:
                 return
+            self.last_tile = control
             try:
                 if not self.archive:
                     token = dialog.input("Private Monty archive: read-only token",
@@ -255,8 +308,10 @@ def launch():
                         content = category(self.archive, key)
                 else:
                     content = category(self.archive, key)
-                dialog.textviewer(TILES[key][0] + " — " + ("published report" if key==9 else self.archive.day),
+                self.getControl(120).setLabel(TILES[key][0] + " — " + ("published report" if key==9 else self.archive.day))
+                self.getControl(121).setText(
                     "Published Monty archive | Quotes may have expired. Not a new assessment.\n\n" + (content or "No published selections."))
+                self.change_view("result", 122)
             except Unavailable as exc:
                 dialog.ok("Monty Racing", str(exc))
             except Exception:
