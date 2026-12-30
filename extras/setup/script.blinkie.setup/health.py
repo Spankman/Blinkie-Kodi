@@ -260,8 +260,8 @@ def pause_failed(channel, store, d):
         row = candidates[selected]
         if not d.yesno(TITLE, "Hide {} from {}? Only this source entry is affected.".format(row["name"], row["source"])):
             return
-        toggle_merge(row, False)
         store.remember_pause(row)
+        toggle_merge(row, False)
         return offer_merge(d, "Channel paused. Run IPTV Merge now to apply the change? Restore it from Paused channels.")
     except Exception as exc:
         d.ok(TITLE, "Health result saved; pause not verified. {}".format(exc))
@@ -535,6 +535,7 @@ def menu():
                       (("working", ("played","confirmed")), ("unavailable", ("unavailable",)),
                        ("untested", ("untested",)), ("recheck", ("recheck",)))}
             options = [
+                ("cleanup", "Automatic Channel Cleanup"),
                 ("find", "Find a channel"),
                 ("working", "Working channels ({})".format(counts["working"])),
                 ("unavailable", "Unavailable channels ({})".format(counts["unavailable"])),
@@ -553,10 +554,11 @@ def menu():
             previous = choice
             key, title = options[choice]
             try:
-                if key == "duplicates":
+                if key in ("duplicates", "cleanup"):
                     import duplicates
                     import sys
-                    if duplicates.menu(sys.modules[__name__], store, d):
+                    action = duplicates.cleanup_menu if key == "cleanup" else duplicates.menu
+                    if action(sys.modules[__name__], store, d):
                         return
                 elif key == "restore":
                     if restore_menu(store, d):
