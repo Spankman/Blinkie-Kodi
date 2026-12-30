@@ -56,6 +56,26 @@ class HealthTests(unittest.TestCase):
             self.assertEqual(store.duplicate_attempts()[a],("played",200))
             self.assertEqual(store.records(),{})
 
+    def test_cleanup_failure_history_is_exact_spaced_and_reset_on_video(self):
+        m=load()
+        with tempfile.TemporaryDirectory() as folder:
+            store=m.Store(Path(folder)/"health.db")
+            key=m.identity(channel())
+            store.record_cleanup_result(key,"source-a","timeout",True,1000)
+            store.record_cleanup_result(key,"source-a","failed",False,1000)
+            self.assertEqual(store.cleanup_failures(),{})
+            store.record_cleanup_result(key,"source-a","failed",True,1000)
+            store.record_cleanup_result(key,"source-a","failed",True,1100)
+            self.assertEqual(store.cleanup_failures()[key],("source-a",1000,1000,1))
+            store.record_cleanup_result(key,"source-a","failed",True,1900)
+            self.assertEqual(store.cleanup_failures()[key],("source-a",1000,1900,2))
+            store.record_cleanup_result(key,"source-b","failed",True,2000)
+            self.assertEqual(store.cleanup_failures()[key],("source-b",2000,2000,1))
+            store.save(key,"unavailable",2000)
+            store.save(key,"played",2001,observed=True)
+            self.assertEqual(store.cleanup_failures(),{})
+            self.assertEqual(store.records()[key],("unavailable",2000))
+
     def test_store_preserves_explicit_failure_and_isolates_duplicates(self):
         m = load()
         with tempfile.TemporaryDirectory() as folder:

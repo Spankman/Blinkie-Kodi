@@ -1,0 +1,514 @@
+"""Real Linux Kodi Omega lab. No user profile, provider access or deployment.
+The local Merge-shaped fixture is synthetic, not the actual IPTV Merge service.
+The container is network-isolated and only loopback HTTP/RPC is used.
+"""
+import codecs
+import datetime as dt
+import http.server
+import json
+import os
+from pathlib import Path
+import shutil
+import socket
+import sqlite3
+import subprocess
+import sys
+import threading
+import time
+import xml.etree.ElementTree as ET
+import zipfile
+
+RESULTS=None
+PACKAGES=None
+HOME=Path.home()
+PROFILE=HOME/".kodi"/"userdata"
+ADDONS=HOME/".kodi"/"addons"
+COUNT=2171
+BASE=2084
+PORT=8097
+RPC_PORT=9090
+RPC_TIMEOUT=8
+RPC_MAX_BYTES=8*1024*1024
+groups=["Australia","Canada","New Zealand","United Kingdom","United States"]
+report={"scope":"Real Linux Kodi + native PVR, synthetic Merge-shaped local HTTP fixture; not Android or actual provider integration","checks":{}}
+
+def save_report():
+    # Persist progress before blocking calls, even if CI later terminates the container.
+    tmp=RESULTS/"report.json.tmp"
+    tmp.write_text(json.dumps(report,indent=2))
+    tmp.replace(RESULTS/"report.json")
+
+def phase(name):
+    report["phase"]=name
+    save_report()
+    print("lab phase:",name,flush=True)
+
+def check(name, condition, value=None):
+    report["checks"][name]={"passed":bool(condition),"value":value}
+    save_report()
+    print(name, condition, value, flush=True)
+    if not condition:
+        raise AssertionError(name)
+
+def eventually(call, pred=lambda x: bool(x), seconds=90):
+    until=time.monotonic()+seconds
+    last=None
+    while time.monotonic()<until:
+        try:
+            last=call()
+            if pred(last): return last
+        except Exception as exc:
+            last=repr(exc)
+        time.sleep(2)
+    raise RuntimeError("condition timed out: "+str(last)[:700])
+
+def rpc(method,params=None):
+    # Omega's HTTP server requires a non-loopback network interface. The native
+    # JSON-RPC TCP server supports localhost in the --network none sandbox.
+    payload={"jsonrpc":"2.0","id":1,"method":method}
+    if params is not None: payload["params"]=params
+    deadline=time.monotonic()+RPC_TIMEOUT
+    decoder=json.JSONDecoder()
+    utf8=codecs.getincrementaldecoder("utf-8")()
+    pending=""
+    received=0
+    with socket.create_connection(("127.0.0.1",RPC_PORT),timeout=RPC_TIMEOUT) as conn:
+        conn.sendall(json.dumps(payload).encode("utf-8"))
+        while True:
+            pending=pending.lstrip()
+            if pending:
+                try:
+                    data,end=decoder.raw_decode(pending)
+                except json.JSONDecodeError:
+                    pass  # A TCP chunk need not contain a complete JSON object.
+                else:
+                    pending=pending[end:]
+                    if not isinstance(data,dict) or data.get("jsonrpc")!="2.0":
+                        raise RuntimeError("Invalid native JSON-RPC message")
+                    if "id" not in data and isinstance(data.get("method"),str):
+                        continue  # Unsolicited Kodi announcement.
+                    if data.get("id")!=payload["id"]:
+                        raise RuntimeError("Unexpected native JSON-RPC response ID")
+                    if "error" in data: raise RuntimeError(str(data["error"]))
+                    if "result" not in data: raise RuntimeError("Missing JSON-RPC result")
+                    return data["result"]
+            remaining=deadline-time.monotonic()
+            if remaining<=0: raise TimeoutError("Native JSON-RPC response timed out")
+            conn.settimeout(remaining)
+            chunk=conn.recv(65536)
+            if not chunk: raise ConnectionError("Native JSON-RPC response ended early")
+            received+=len(chunk)
+            if received>RPC_MAX_BYTES: raise RuntimeError("Native JSON-RPC response exceeds limit")
+            pending+=utf8.decode(chunk)
+
+def addon_enabled(addon):
+    return rpc("Addons.GetAddonDetails",{"addonid":addon,"properties":["enabled"]})["addon"]["enabled"]
+
+def enable(addon):
+    if not addon_enabled(addon):
+        rpc("Addons.SetAddonEnabled",{"addonid":addon,"enabled":True})
+        eventually(lambda:addon_enabled(addon),seconds=30)
+
+def channels():
+    return rpc("PVR.GetChannels",{"channelgroupid":"alltv","properties":["channel","clientid","uniqueid"]})["channels"]
+
+def write_settings(path, values, *, gui=False):
+    root=ET.Element("settings",version="2")
+    for k,v in values.items(): ET.SubElement(root,"setting",id=k).text=str(v)
+    if gui:
+        # Omega core settings include required ISubSettings sections. Omitting
+        # either makes CSettings reset the entire file, including the RPC port.
+        ET.SubElement(root,"resolutions")
+        ET.SubElement(root,"viewstates")
+    path.parent.mkdir(parents=True,exist_ok=True)
+    ET.ElementTree(root).write(path,encoding="utf-8",xml_declaration=True)
+
+def prepare():
+    phase("prepare_profile")
+    if PROFILE.exists(): raise RuntimeError("Lab requires a fresh isolated profile")
+    PROFILE.mkdir(parents=True)
+    ADDONS.mkdir(parents=True)
+    phase("extract_candidate_packages")
+    for name in ("skin.blinkie","script.blinkie.setup"):
+        packages=list((PACKAGES/name).glob(name+"-*.zip"))
+        if len(packages)!=1: raise RuntimeError("Expected exactly one candidate "+name)
+        with zipfile.ZipFile(packages[0]) as package:
+            package.extractall(ADDONS)
+        report[name]=ET.parse(ADDONS/name/"addon.xml").getroot().get("version")
+    phase("write_synthetic_settings_and_lineup")
+    write_settings(PROFILE/"guisettings.xml",{
+        "services.webserver":"false","services.esenabled":"true",
+        "services.esallinterfaces":"false","services.zeroconf":"false",
+        "lookandfeel.skin":"skin.estuary",
+        "addons.unknownsources":"false","general.addonupdates":"2",
+        "addons.updatemode":"0"
+    },gui=True)
+    advanced=ET.Element("advancedsettings")
+    ET.SubElement(ET.SubElement(advanced,"jsonrpc"),"tcpport").text=str(RPC_PORT)
+    ET.ElementTree(advanced).write(PROFILE/"advancedsettings.xml",encoding="utf-8",xml_declaration=True)
+    folder=PROFILE/"addon_data/plugin.program.iptv.merge"
+    folder.mkdir(parents=True)
+    guide=folder/"epg.xml"
+    playlist=folder/"playlist.m3u8"
+    settings_dir=PROFILE/"addon_data/pvr.iptvsimple"
+    write_settings(settings_dir/"instance-settings-1.xml",{
+        "kodi_addon_instance_name":"Migrated Add-on Config","kodi_addon_instance_enabled":"false",
+        "m3uPathType":"1","m3uUrl":""
+    })
+    write_settings(settings_dir/"instance-settings-2.xml",{
+        "kodi_addon_instance_name":"IPTV Merge","kodi_addon_instance_enabled":"true",
+        "m3uPathType":"1","m3uUrl":f"http://127.0.0.1:{PORT}/playlist.m3u8",
+        "m3uPath":f"http://127.0.0.1:{PORT}/playlist.m3u8","m3uCache":"false",
+        "m3uRefreshMode":"1","m3uRefreshIntervalMins":"5","epgPathType":"0","epgPath":str(guide),
+        "epgCache":"false","startNum":"1"
+    })
+    lines=['#EXTM3U x-tvg-url="'+str(guide)+'"']
+    tv=ET.Element("tv")
+    now=dt.datetime.now(dt.timezone.utc).replace(minute=0,second=0,microsecond=0)
+    def fmt(t): return t.strftime("%Y%m%d%H%M%S +0000")
+    for i in range(COUNT):
+        alias=i if i<BASE else i-BASE
+        name={0:"Sky Racing 1 HD",1:"Sky Racing 2 HD"}.get(i,f"Lab Channel {alias:04d}")
+        region=groups[i%len(groups)]
+        provider="Samsung TV Plus" if i<BASE else "Plex Live"
+        lines.extend([f'#EXTINF:-1 tvg-id="lab-{i}" group-title="{region};{provider};News", {name}',
+                      f"http://127.0.0.1:{PORT}/stream.ts?channel={i}"])
+        ch=ET.SubElement(tv,"channel",id=f"lab-{i}")
+        ET.SubElement(ch,"display-name").text=name
+        for hour in range(-1,5):
+            p=ET.SubElement(tv,"programme",channel=f"lab-{i}",start=fmt(now+dt.timedelta(hours=hour)),stop=fmt(now+dt.timedelta(hours=hour+1)))
+            ET.SubElement(p,"title").text=f"Synthetic show {alias:04d} / {hour}"
+    playlist.write_text("\n".join(lines)+"\n")
+    ET.ElementTree(tv).write(guide,encoding="utf-8",xml_declaration=True)
+    clip=folder/"stream.ts"
+    phase("generate_synthetic_clip")
+    subprocess.run(["ffmpeg","-nostdin","-hide_banner","-loglevel","error","-f","lavfi","-i","testsrc2=size=320x180:rate=25","-t","60","-c:v","mpeg2video","-f","mpegts",str(clip)],check=True,timeout=90)
+    return folder
+
+def inject_synthetic_monty():
+    # Inject only into the isolated extracted test copy, never the packaged code.
+    # Bypass token entry but exercise Archive.board's production hash and parser.
+    addon=ADDONS/"script.blinkie.setup"/"monty.py"
+    src=addon.read_text()
+    fixture='''        archive = None'''
+    assert src.count(fixture)==1
+    src=src.replace(fixture,'''        archive = _lab_archive()''')
+    helper='''def _lab_archive():
+    import io
+    day = day_now()
+    root = "runs/" + day + "/synthetic/"
+    board = b"SYNTHETIC LAB REPORT - no real selections\\nExample Race | Fixture horse"
+    names = ("day-board.txt", "traditional-best-bets.txt")
+    index = {"date":day, "schema":"monty.private-result-index.v1",
+             "tickets":{n:root+n for n in names},
+             "board_sha256":{n:hashlib.sha256(board).hexdigest() for n in names}}
+    class Fixture:
+        def open(self, request, timeout):
+            path = request.full_url.split("/contents/",1)[1].split("?",1)[0]
+            if path == "daily/"+day+"/latest.json":
+                return io.BytesIO(json.dumps(index).encode())
+            if path in (root+n for n in names):
+                return io.BytesIO(board)
+            raise OSError("Synthetic lab only")
+    return Archive("synthetic-lab-token", day, Fixture())
+
+'''
+    addon.write_text(src.replace("def launch():", helper+"def launch():",1))
+
+def inject_synthetic_cleanup():
+    # Native PVR playback is real; substitute only the provider identity adapter.
+    # Production mutation safety is tested separately with offline fake providers.
+    addon=ADDONS/"script.blinkie.setup"/"duplicates.py"
+    with addon.open("a") as f:
+        f.write("""\n\ndef collect_ready(health, store, d):
+    selected=[]
+    for name in ("Lab Channel 0002", "Lab Channel 0003"):
+        selected.append(min((c for c in health.channels() if c["channel"]==name), key=lambda c:c["channelid"]))
+    return [], selected, [], {}, set(), {}
+""")
+
+def run():
+    folder=prepare()
+    inject_synthetic_monty()
+    inject_synthetic_cleanup()
+    class Handler(http.server.SimpleHTTPRequestHandler):
+        def __init__(self,*a,**k): super().__init__(*a,directory=str(folder),**k)
+        def log_message(self,*a): pass
+    phase("start_loopback_fixture")
+    server=http.server.ThreadingHTTPServer(("127.0.0.1",PORT),Handler)
+    threading.Thread(target=server.serve_forever,daemon=True).start()
+    out=(RESULTS/"kodi-stdout.txt").open("w")
+    phase("start_kodi")
+    process=subprocess.Popen(["kodi","--standalone","--debug"],stdout=out,stderr=subprocess.STDOUT)
+    try:
+        phase("wait_for_kodi_rpc")
+        version=eventually(lambda:rpc("Application.GetProperties",{"properties":["version"]})["version"],seconds=120)
+        check("real_kodi_21_2",version.get("major")==21 and version.get("minor")==2,version)
+        update_mode=rpc("Settings.GetSettingValue",{"setting":"general.addonupdates"})["value"]
+        check("lab_auto_updates_disabled",update_mode==2,update_mode)
+        phase("enable_native_pvr")
+        enable("pvr.iptvsimple")
+        pvr=rpc("Addons.GetAddonDetails",{"addonid":"pvr.iptvsimple","properties":["version","enabled"]})["addon"]
+        check("real_iptv_simple_omega",pvr["version"].startswith("21."),pvr)
+        phase("wait_for_channel_import")
+        live=eventually(channels,lambda c:len(c)==COUNT,seconds=180)
+        check("all_2171_channels_imported",len(live)==COUNT,len(live))
+        clients=rpc("PVR.GetClients")["clients"]
+        check("single_active_merge_instance",len(clients)==1 and clients[0]["addonid"]=="pvr.iptvsimple" and clients[0]["instanceid"]==2,clients)
+        identities={(c["clientid"],c["uniqueid"]) for c in live}
+        check("unique_channel_identities",len(identities)==COUNT,len(identities))
+        group_names={g["label"] for g in rpc("PVR.GetChannelGroups",{"channeltype":"tv"})["channelgroups"]}
+        check("country_and_provider_groups",set(groups+["Samsung TV Plus","Plex Live","News"])<=group_names,sorted(group_names))
+        first=live[0]["channelid"]
+        phase("wait_for_guide")
+        guide=eventually(lambda:rpc("PVR.GetBroadcasts",{"channelid":first})["broadcasts"],seconds=120)
+        check("guide_loaded",len(guide)>0,len(guide))
+        phase("play_synthetic_channel")
+        rpc("Player.Open",{"item":{"channelid":first}})
+        playing=eventually(lambda:rpc("Player.GetActivePlayers"),lambda p:any(v["type"]=="video" for v in p),seconds=60)
+        check("synthetic_live_playback",bool(playing),playing)
+        for player in playing: rpc("Player.Stop",{"playerid":player["playerid"]})
+        phase("activate_candidate_skin")
+        enable("script.blinkie.setup")
+        enable("skin.blinkie")
+        # Start a second Kodi process using the real persisted synthetic profile.
+        # A queued add-on confirmation can make a settings RPC appear successful
+        # while Estuary remains on screen. A restart removes that false positive.
+        rpc("Application.Quit")
+        process.wait(timeout=30)
+        settings=PROFILE/"guisettings.xml"
+        root=ET.parse(settings)
+        node=root.find(".//setting[@id='lookandfeel.skin']")
+        if node is None:
+            node=ET.SubElement(root.getroot(),"setting",id="lookandfeel.skin")
+        node.text="skin.blinkie"
+        node.attrib.pop("default",None)
+        root.write(settings,encoding="utf-8",xml_declaration=True)
+        process=subprocess.Popen(["kodi","--standalone","--debug"],stdout=out,stderr=subprocess.STDOUT)
+        eventually(lambda:rpc("Application.GetProperties",{"properties":["version"]}),seconds=120)
+        skin=eventually(lambda:rpc("Settings.GetSettingValue",{"setting":"lookandfeel.skin"})["value"],lambda v:v=="skin.blinkie",seconds=30)
+        check("candidate_skin_setting",skin=="skin.blinkie",skin)
+        phase("capture_home_and_monty")
+        def focused():
+            return rpc("XBMC.GetInfoLabels",{"labels":["System.CurrentControl"]}).get("System.CurrentControl","")
+        # Kodi can report a changed setting before it actually reloads the skin.
+        # Resolve enable/skin-confirmation prompts in this isolated profile only.
+        until=time.monotonic()+75
+        while time.monotonic()<until:
+            control=focused()
+            if control=="Home":
+                break
+            if control=="No":
+                rpc("Input.Left")
+                if focused()=="Yes":
+                    rpc("Input.Select")
+            elif control=="Yes":
+                rpc("Input.Select")
+            else:
+                rpc("Input.Back")
+                rpc("GUI.ActivateWindow",{"window":"home"})
+            time.sleep(2)
+        check("blinkie_actual_home_focus",focused()=="Home",focused())
+        def light_fraction(path, crop=None):
+            args=["convert",str(path)]
+            if crop:
+                args.extend(["-crop",crop,"+repage"])
+            raw=subprocess.check_output([*args,"-depth","8","rgb:-"],timeout=15)
+            return sum(1 for i in range(0,len(raw),3) if min(raw[i:i+3])>=210)/(len(raw)//3)
+        home_shot=RESULTS/"home.png"
+        subprocess.run(["import","-window","root",str(home_shot)],check=True,timeout=15)
+        frac=light_fraction(home_shot)
+        check("home_paper_background_visible",frac>.40,round(frac,3))
+        # Capture short sequence of the real Home window, independently compare
+        # each portrait region rather than the clock or other changing controls.
+        hw,hh=map(int,subprocess.check_output(["identify","-format","%w %h",str(home_shot)],text=True).split())
+        frames=[home_shot]
+        for n in range(3):
+            time.sleep(.7)
+            frame=RESULTS/("home-motion-%d.png"%n)
+            subprocess.run(["import","-window","root",str(frame)],check=True,timeout=15)
+            frames.append(frame)
+        for i,name in enumerate(("scooter","blinkie","chilli")):
+            x=1360+158*i
+            crop_dog=f"{150*hw//1920}x{160*hh//1080}+{x*hw//1920}+{28*hh//1080}"
+            raw_frames=[subprocess.check_output(["convert",str(frame),"-crop",crop_dog,"+repage","-depth","8","rgb:-"],timeout=15) for frame in frames]
+            delta=max(sum(1 for a,b in zip(raw_frames[0],r) if abs(a-b)>20) for r in raw_frames[1:])
+            check("home_"+name+"_portrait_motion",delta>50,delta)
+        rpc("Input.Right")
+        current=eventually(focused,lambda value:value=="Monty Racing",seconds=15)
+        check("home_remote_monty_tile",current=="Monty Racing",current)
+        rpc("Input.Select")
+        current=eventually(focused,lambda value:value=="RMA",seconds=25)
+        check("monty_dashboard_runtime_focus",current=="RMA",current)
+        shot=RESULTS/"monty-dashboard.png"
+        subprocess.run(["import","-window","root",str(shot)],check=True,timeout=15)
+        rgb=subprocess.check_output(["convert",str(shot),"-depth","8","rgb:-"],timeout=15)
+        gold=sum(1 for i in range(0,len(rgb),3) if 150<=rgb[i]<=205 and 105<=rgb[i+1]<=170 and 40<=rgb[i+2]<=105 and rgb[i]>rgb[i+1]+15 and rgb[i+1]>rgb[i+2]+25)
+        check("monty_metallic_gold_visible",gold>1000,gold)
+        rpc("Input.Right")
+        current=eventually(focused,lambda value:value=="Adelaide Theory",seconds=10)
+        check("monty_dashboard_remote_right",current=="Adelaide Theory",current)
+        # Only the isolated synthetic test profile is configured preview-first.
+        rpc("Settings.SetSettingValue", {"setting":"pvrplayback.switchtofullscreenchanneltypes","value":0})
+        rpc("Input.Right")
+        current=eventually(focused,lambda value:value=="Sky Racing 1",seconds=10)
+        check("monty_remote_sky1",current=="Sky Racing 1",current)
+        rpc("Input.Select")
+        eventually(focused,lambda value:"Source 1" in value,seconds=12)
+        rpc("Input.Select")
+        def channel_label():
+            return rpc("XBMC.GetInfoLabels",{"labels":["VideoPlayer.ChannelName"]}).get("VideoPlayer.ChannelName","")
+        current=eventually(channel_label,lambda value:value=="Sky Racing 1 HD",seconds=30)
+        check("monty_sky_fixture_playing",current=="Sky Racing 1 HD",current)
+        time.sleep(3)
+        live_shot=RESULTS/"monty-live-preview.png"
+        subprocess.run(["import","-window","root",str(live_shot)],check=True,timeout=15)
+        width,height=map(int,subprocess.check_output(["identify","-format","%w %h",str(live_shot)],text=True).split())
+        crop=f"{900*width//1920}x{480*height//1080}+{960*width//1920}+{200*height//1080}"
+        # The generated test clip is a moving colourful pattern, not white cards.
+        raw=subprocess.check_output(["convert",str(live_shot),"-crop",crop,"+repage","-depth","8","rgb:-"],timeout=15)
+        colorful=sum(1 for i in range(0,len(raw),3) if max(raw[i:i+3])-min(raw[i:i+3])>80)/(len(raw)//3)
+        check("monty_quarter_preview_contains_video",colorful>.25,round(colorful,3))
+        check("monty_menu_retained_while_playing",focused()=="Sky Racing 1",focused())
+        rpc("Input.Right")
+        eventually(focused,lambda value:value=="Sky Racing 2",seconds=10)
+        rpc("Input.Select")
+        eventually(focused,lambda value:"Source 1" in value,seconds=12)
+        rpc("Input.Select")
+        current=eventually(channel_label,lambda value:value=="Sky Racing 2 HD",seconds=30)
+        check("monty_sky2_fixture_switch",current=="Sky Racing 2 HD",current)
+        rpc("Input.Left")
+        eventually(focused,lambda value:value=="Sky Racing 1",seconds=10)
+        rpc("Input.Left")
+        eventually(focused,lambda value:value=="Adelaide Theory",seconds=10)
+        rpc("Input.Left")
+        eventually(focused,lambda value:value=="RMA",seconds=10)
+        rpc("Input.Select")
+        time.sleep(2)
+        subprocess.run(["import","-window","root",str(RESULTS/"monty-report-transition.png")],check=True,timeout=15)
+        current=eventually(focused,lambda value:value=="Back to Monty categories",seconds=15)
+        check("monty_report_runtime_focus",current=="Back to Monty categories",current)
+        time.sleep(1)
+        report_shot=RESULTS/"monty-report-preview.png"
+        subprocess.run(["import","-window","root",str(report_shot)],check=True,timeout=15)
+        crop_left=f"{860*width//1920}x{680*height//1080}+{42*width//1920}+{251*height//1080}"
+        raw=subprocess.check_output(["convert",str(report_shot),"-crop",crop_left,"+repage","-depth","8","rgb:-"],timeout=15)
+        ink=sum(1 for i in range(0,len(raw),3) if max(raw[i:i+3])<90)
+        check("monty_report_text_visible",ink>100,ink)
+        raw=subprocess.check_output(["convert",str(report_shot),"-crop",crop,"+repage","-depth","8","rgb:-"],timeout=15)
+        colorful=sum(1 for i in range(0,len(raw),3) if max(raw[i:i+3])-min(raw[i:i+3])>80)/(len(raw)//3)
+        check("monty_report_retains_video",colorful>.25,round(colorful,3))
+        rpc("Input.Right")
+        eventually(focused,lambda value:value=="Sky Racing 1",seconds=10)
+        rpc("Input.Down")
+        eventually(focused,lambda value:value=="Enlarge video",seconds=10)
+        rpc("Input.Select")
+        time.sleep(2)
+        full_shot=RESULTS/"monty-enlarged-video.png"
+        subprocess.run(["import","-window","root",str(full_shot)],check=True,timeout=15)
+        raw=subprocess.check_output(["convert",str(full_shot),"-depth","8","rgb:-"],timeout=15)
+        colorful=sum(1 for i in range(0,len(raw),3) if max(raw[i:i+3])-min(raw[i:i+3])>80)/(len(raw)//3)
+        check("monty_enlarged_video",colorful>.5,round(colorful,3))
+        rpc("Input.Back")
+        current=eventually(focused,lambda value:value=="Enlarge video",seconds=15)
+        check("monty_return_from_enlarged",current=="Enlarge video",current)
+        rpc("Input.Back")
+        eventually(focused,lambda value:value=="RMA",seconds=10)
+        for player in rpc("Player.GetActivePlayers"): rpc("Player.Stop",{"playerid":player["playerid"]})
+        rpc("Input.Back")
+        eventually(focused,lambda value:value=="Monty Racing",seconds=15)
+        rpc("GUI.ActivateWindow",{"window":"tvchannels"})
+        time.sleep(4)
+        phase("capture_tv_channels")
+        subprocess.run(["import","-window","root",str(RESULTS/"tv-channels.png")],check=True,timeout=15)
+        frac=light_fraction(RESULTS/"tv-channels.png","600x540+670+85")
+        check("channels_detail_panel_paper",frac>.45,round(frac,3))
+        # Preview is enabled on the first Home load, even for an upgraded profile.
+        # Assert real moving pixels in the enlarged window, not just layout XML.
+        rpc("Player.Open",{"item":{"channelid":first}})
+        eventually(channel_label,lambda value:bool(value),seconds=30)
+        def video_fraction(shot, x,y,w,h):
+            crop=f"{w*width//1920}x{h*height//1080}+{x*width//1920}+{y*height//1080}"
+            rgb=subprocess.check_output(["convert",str(shot),"-crop",crop,"+repage","-depth","8","rgb:-"],timeout=15)
+            return sum(1 for i in range(0,len(rgb),3) if max(rgb[i:i+3])-min(rgb[i:i+3])>80)/(len(rgb)//3),rgb
+        def preview_motion(view, box):
+            shots=[]
+            for n in range(2):
+                time.sleep(2)
+                shot=RESULTS/(view+"-live-preview-"+str(n)+".png")
+                subprocess.run(["import","-window","root",str(shot)],check=True,timeout=15)
+                shots.append(video_fraction(shot,*box))
+            check(view+"_live_preview_video",min(x[0] for x in shots)>.25,[round(x[0],3) for x in shots])
+            delta=sum(1 for a,b in zip(shots[0][1],shots[1][1]) if abs(a-b)>20)
+            check(view+"_live_preview_moving",delta>1000,delta)
+        phase("channels_large_native_preview")
+        preview_motion("channels",(1255,145,610,340))
+        rpc("GUI.ActivateWindow",{"window":"tvguide"})
+        time.sleep(3)
+        phase("guide_native_preview")
+        preview_motion("guide",(1425,655,440,250))
+        for player in rpc("Player.GetActivePlayers"): rpc("Player.Stop",{"playerid":player["playerid"]})
+        time.sleep(3)
+        subprocess.run(["import","-window","root",str(RESULTS/"tv-guide.png")],check=True,timeout=15)
+        frac=light_fraction(RESULTS/"tv-guide.png")
+        check("guide_paper_cells_visible",frac>.45,round(frac,3))
+        rpc("GUI.ActivateWindow",{"window":"settings"})
+        time.sleep(3)
+        subprocess.run(["import","-window","root",str(RESULTS/"settings.png")],check=True,timeout=15)
+        frac=light_fraction(RESULTS/"settings.png")
+        check("settings_paper_cards_visible",frac>.55,round(frac,3))
+        phase("one_step_cleanup_runtime")
+        rpc("Addons.ExecuteAddon",{"addonid":"script.blinkie.setup","params":["ready-lineup"],"wait":False})
+        current=eventually(focused,lambda v:v in ("Yes","No"),seconds=25)
+        if current=="No":
+            rpc("Input.Left")
+            if focused()!="Yes": rpc("Input.Right")
+        check("ready_lineup_single_confirmation",focused()=="Yes",focused())
+        rpc("Input.Select")
+        def cleanup_evidence():
+            db=PROFILE/"addon_data/script.blinkie.setup/channel-health.db"
+            if not db.exists(): return []
+            with sqlite3.connect(str(db)) as c:
+                return c.execute("SELECT name,state FROM health WHERE name IN ('Lab Channel 0002','Lab Channel 0003') AND state='played' ORDER BY name").fetchall()
+        evidence=eventually(cleanup_evidence,lambda rows:len(rows)==2,seconds=100)
+        check("ready_lineup_sequential_native_playback",len(evidence)==2,evidence)
+        eventually(lambda:rpc("Player.GetActivePlayers"),lambda p:not p,seconds=30)
+        check("ready_lineup_no_residual_player",not rpc("Player.GetActivePlayers"))
+        eventually(focused,lambda v:v=="OK",seconds=30)
+        rpc("Input.Select")
+        phase("cleanup_after_checks")
+    finally:
+        try: rpc("Application.Quit")
+        except Exception: pass
+        try: process.wait(timeout=20)
+        except subprocess.TimeoutExpired:
+            process.terminate()
+            try: process.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait(timeout=5)
+        server.shutdown()
+        out.close()
+        log=HOME/".kodi/temp/kodi.log"
+        if log.exists(): shutil.copyfile(log,RESULTS/"kodi.log")
+    report["passed"]=True
+    phase("completed")
+
+def main(results, packages):
+    global RESULTS, PACKAGES
+    RESULTS, PACKAGES=Path(results),Path(packages)
+    report.update(checks={},passed=False)
+    report.pop("error",None)
+    phase("python_entry")
+    try:
+        run()
+    except Exception as exc:
+        report["passed"]=False
+        report["error"]=f"{type(exc).__name__}: {exc}"
+        raise
+    finally:
+        save_report()
+
+if __name__=="__main__":
+    main(*sys.argv[1:])
+

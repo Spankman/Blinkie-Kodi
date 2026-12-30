@@ -62,6 +62,20 @@ def duplicate_key(value):
     return name_quality(value)[0]
 
 
+def sky_racing_number(value):
+    """Conservatively identify Sky Racing 1/2, including regional/quality labels."""
+    if not isinstance(value, str):
+        return None
+    matches = set(re.findall(r"(?<![a-z0-9])sky[\W_]*(?:racing|channel)[\W_]*0?([12])(?!\d)", normalized(value)))
+    return int(next(iter(matches))) if len(matches) == 1 else None
+
+
+def protected_racing(value):
+    """Ambiguous Sky Racing labels also fail open: never automatically hide them."""
+    return isinstance(value, str) and bool(re.search(
+        r"(?<![a-z0-9])sky[\W_]*racing[\W_]*0?[12](?!\d)", normalized(value)))
+
+
 def quality(row):
     return name_quality(row["name"])[1]
 
@@ -447,6 +461,8 @@ def provider_group(row, label):
 def backup_reason(keeper, row, memberships, protected, group_names=None):
     if row is keeper:
         return "Keep this copy"
+    if protected_racing(row.get("name")) or protected_racing(keeper.get("name")):
+        return "Sky Racing source protected"
     if row["channel"] is None:
         return "Channel identity is not mapped"
     if row["customized"]:
@@ -724,7 +740,7 @@ def auto_test(health, store, d, verified):
     return run_queue(health, store, d, queue, skipped, cap, seconds)
 
 
-def run_queue(health, store, d, queue, skipped, cap, seconds):
+def run_queue(health, store, d, queue, skipped, cap, seconds, observer=None, summary=True):
     """Sequential bounded batch. Persist each result before moving to the next."""
     progress = health.xbmcgui.DialogProgress()
     monitor = health.xbmc.Monitor()
@@ -771,6 +787,12 @@ def run_queue(health, store, d, queue, skipped, cap, seconds):
                 results["interrupted"] += 1
                 halt = "Stopped: " + str(exc)
                 break
+            if observer is not None:
+                try:
+                    observer(row, outcome, safe)
+                except Exception:
+                    halt = "Could not persist cleanup evidence. No further tuning."
+                    break
             results[outcome] += 1
             if outcome == "played" and health.status(store.records().get(
                     health.identity(row["channel"]))) in ("played", "confirmed"):
@@ -781,11 +803,12 @@ def run_queue(health, store, d, queue, skipped, cap, seconds):
                 break
     finally:
         progress.close()
-    d.ok(TITLE, "Video: {} | Audio/AV: {}\nErrors: {} | Timed out: {}\n"
-         "Interrupted: {} | Not tested: {}\nSkipped: {} | No channels hidden.".format(
-             results["played"], results["audio"] + results["signal"], results["failed"],
-             results["timeout"] + results["pending"], results["cancelled"] + results["interrupted"],
-             remaining, skipped))
+    if summary:
+        d.ok(TITLE, "Video: {} | Audio/AV: {}\nErrors: {} | Timed out: {}\n"
+             "Interrupted: {} | Not tested: {}\nSkipped: {} | No channels hidden.".format(
+                 results["played"], results["audio"] + results["signal"], results["failed"],
+                 results["timeout"] + results["pending"], results["cancelled"] + results["interrupted"],
+                 remaining, skipped))
     if retries:
         health.xbmc.log("Blinkie playback: {} interrupted tunes retried".format(retries), health.xbmc.LOGINFO)
     if halt:
@@ -871,7 +894,7 @@ def protections(health, channels, relevant, group_names=None):
     return {cid: g for cid, g in memberships.items() if g}, protected
 
 
-def snapshot(health, store, d):
+def snapshot(health, store, d, all_rows=None):
     addon = health.merge_addon()
     profile = Path(health.xbmcvfs.translatePath(addon.getAddonInfo("profile")))
     rows = read_rows(health, profile)
@@ -898,7 +921,7 @@ def snapshot(health, store, d):
             raise RuntimeError("Guide changed during scan. Please retry.")
     health.merge_idle()
     channels = health.channels()
-    if ids:
+    if ids or all_rows is not None:
         playlist = profile / "playlist.m3u8"
         stamp = playlist.stat().st_mtime_ns if playlist.is_file() else None
         index, collisions = playlist_identities(playlist)
@@ -910,6 +933,8 @@ def snapshot(health, store, d):
             warning = str(exc)
         else:
             match_channels(rows, channels, health, store.records(), now, index, collisions, client)
+            if all_rows is not None:
+                all_rows.extend(rows)
             return clusters(rows, guide), channels, None
     else:
         warning = None
@@ -923,6 +948,8 @@ def apply(health, store, pairs):
         raise RuntimeError("Stop playback first; nothing changed.")
     done = 0
     for keeper, backup in pairs[:MAX_BATCH]:
+        if protected_racing(keeper.get("name")) or protected_racing(backup.get("name")):
+            raise RuntimeError("Sky Racing sources cannot be automatically excluded.")
         health.merge_idle()
         if health.xbmc.Player().isPlaying():
             raise RuntimeError("Playback started; remaining backups unchanged.")
@@ -1084,6 +1111,175 @@ def cleanup_review(health, store, d):
             return False
         if health.action_menu(items[choice][0], store, d):
             return True
+
+
+def cleanup_source(row):
+    stream = row.get("stream_key")
+    fingerprint = row.get("fingerprint")
+    if isinstance(stream, bytes) and len(stream)==32 and isinstance(fingerprint,str) and fingerprint:
+        return fingerprint + ":" + stream.hex()
+    return None
+
+
+def ready_queue(health, store, rows, channels, pairs, now):
+    """One queue for all due visible channels; omit only proven redundant copies."""
+    mapped={r["channel"]["channelid"]:r for r in rows if r.get("channel")}
+    backups={b["channel"]["channelid"] for _,b in pairs}
+    records, attempts = store.records(), store.duplicate_attempts()
+    queue, skipped = [], 0
+    for c in channels:
+        cid=c["channelid"]
+        key=health.identity(c)
+        old=attempts.get(key)
+        cooldown=RETEST_COOLDOWN if old and old[0]=="failed" else CLEANUP_COOLDOWN
+        if (cid in backups or health.status(records.get(key),now) in ("played","confirmed")
+                or (old and 0<=now-old[1]<cooldown)):
+            skipped+=1
+            continue
+        row=mapped.get(cid,{"name":c["channel"],"channel":c})
+        # Do not stop testing distinct group coverage when another copy plays.
+        queue.append((cid,row))
+    queue.sort(key=lambda item:(item[1].get("provider") is None, quality(item[1]), item[0]))
+    return queue,skipped
+
+
+def failed_rows(health, store, rows, memberships, protected, names, now):
+    import lineup
+    allowed={normalized(g) for g in lineup.GROUPS|{"All channels"}}
+    failures=store.cleanup_failures()
+    records=store.records()
+    result=[]
+    for row in rows:
+        c=row.get("channel")
+        if not c or row.get("customized") or row.get("provider") not in PROVIDERS:
+            continue
+        cid=c["channelid"]
+        if (cid in protected or cid not in memberships or protected_racing(row["name"])
+                or health.RACING.search(row["name"]) or
+                any(normalized(g) not in allowed or normalized(g)=="horse racing" for g in row["groups"])
+                or any(normalized(names.get(g,"")) not in allowed or normalized(names.get(g,""))=="horse racing"
+                       for g in memberships[cid])):
+            continue
+        source=cleanup_source(row)
+        key=health.identity(c)
+        f=failures.get(key)
+        if (not source or not f or f[0]!=source or f[3]<2 or f[2]-f[1]<RETEST_COOLDOWN
+                or not 0<=now-f[2]<CLEANUP_COOLDOWN
+                or health.status(records.get(key),now) in ("played","confirmed")):
+            continue
+        result.append(row)
+    return result
+
+
+def apply_failed(health, store, rows):
+    """Quarantine only revalidated exact mapped failures; no permanent deletion."""
+    done=0
+    for row in rows[:MAX_BATCH]:
+        health.merge_idle()
+        if health.xbmc.Player().isPlaying() or health.rpc("Player.GetActivePlayers"):
+            raise RuntimeError("Playback started; remaining channels unchanged.")
+        health.checked_channel(row["channel"])
+        profile=Path(health.xbmcvfs.translatePath(health.merge_addon().getAddonInfo("profile")))
+        live={r["slug"]:r for r in read_rows(health,profile)}.get(row["slug"])
+        if (not live or cleanup_source(live)!=cleanup_source(row) or live["customized"]
+                or live["groups"]!=row["groups"]):
+            raise RuntimeError("Exact source changed; rerun Prepare TV lineup.")
+        if health.status(store.records().get(health.identity(row["channel"]))) in ("played","confirmed"):
+            raise RuntimeError("Source now has working playback evidence; left visible.")
+        current={r["slug"]:r for r in health.merge_rows()}.get(row["slug"])
+        if not current or not current["visible"] or current["fingerprint"]!=row["fingerprint"]:
+            raise RuntimeError("Source changed; rerun Prepare TV lineup.")
+        if any(x[0]==row["slug"] for x in store.paused()):
+            raise RuntimeError("Source already paused; rerun Prepare TV lineup.")
+        store.remember_pause(dict(row,source=row["source"]+" (repeated playback failure)"))
+        health.toggle_merge(row,False)
+        done+=1
+    return done
+
+
+def collect_ready(health,store,d):
+    rows=[]
+    (_,verified),channels,warning=snapshot(health,store,d,all_rows=rows)
+    if warning:
+        raise RuntimeError(warning)
+    names={}
+    relevant={r["channel"]["channelid"] for r in rows if r.get("channel")}
+    memberships,protected=protections(health,channels,relevant,names)
+    return rows,channels,plan(verified,memberships,protected,names),memberships,protected,names
+
+
+def ready_lineup(health, store, d):
+    """One opt-in workflow; resumable evidence and bounded safe mutations."""
+    health.merge_idle()
+    if health.xbmc.Player().isPlaying() or health.rpc("Player.GetActivePlayers"):
+        d.ok(TITLE,"Stop playback first, then select Prepare TV lineup.")
+        return False
+    if not d.yesno("Prepare TV lineup",
+        "Automatically test due visible TV channels, keep safe working copies, and pause exact, repeatedly failed supported sources. A large list may take hours. Existing favourites, custom groups and protected racing feeds stay visible. Uncertain channels remain visible; tests never run simultaneously. Cancel anytime; progress is saved. One normal IPTV Merge will be requested after safe changes. Start now?"):
+        return False
+    now=time.time()
+    if any(state=="pending" and 0<=now-checked<RETRY_SECONDS for state,checked in store.duplicate_attempts().values()):
+        d.ok(TITLE,"A tune may still be pending. Wait 15 seconds before resuming.")
+        return False
+    rows,channels,pairs,_,_,_=collect_ready(health,store,d)
+    queue,skipped=ready_queue(health,store,rows,channels,pairs,now)
+    if queue:
+        def remember(row,outcome,safe):
+            source=cleanup_source(row)
+            if source:
+                store.record_cleanup_result(health.identity(row["channel"]),source,outcome,safe)
+        if not run_queue(health,store,d,queue,skipped,len(queue),PLAYBACK_SECONDS,observer=remember,summary=False):
+            # Never mutate the lineup during pending, cancelled or unrelated playback.
+            d.ok(TITLE,"Scan safely stopped. Progress saved; select Prepare TV lineup to resume. No new exclusions.")
+            return False
+    duplicates=dead=0
+    applied_ids=set()
+    max_changes=len(channels)
+    # Re-derive rules and all protection data before every bounded mutation.
+    # Never schedule another native merge until all safe batches are journalled.
+    while True:
+        rows,channels,pairs,memberships,protected,names=collect_ready(health,store,d)
+        if pairs:
+            batch=pairs[:MAX_BATCH]
+            ids={b["channel"]["channelid"] for _,b in batch}
+            if ids & applied_ids or len(applied_ids|ids)>max_changes:
+                raise RuntimeError("Source state changed during cleanup; stopped.")
+            n=apply(health,store,batch)
+            if not n:
+                raise RuntimeError("No duplicate cleanup progress; stopped.")
+            duplicates+=n
+            applied_ids.update(ids)
+            continue
+        failures=failed_rows(health,store,rows,memberships,protected,names,time.time())
+        if failures:
+            batch=failures[:MAX_BATCH]
+            ids={r["channel"]["channelid"] for r in batch}
+            if ids & applied_ids or len(applied_ids|ids)>max_changes:
+                raise RuntimeError("Source state changed during cleanup; stopped.")
+            n=apply_failed(health,store,batch)
+            if not n:
+                raise RuntimeError("No failure cleanup progress; stopped.")
+            dead+=n
+            applied_ids.update(ids)
+            continue
+        break
+    # PVR still has the pre-merge list. Exclude planned pauses from these
+    # counts, clearly reporting evidence rather than confirmed post-merge totals.
+    remaining=[c for c in channels if c["channelid"] not in applied_ids]
+    due=len(ready_queue(health,store,rows,remaining,[],time.time())[0])
+    records=store.records()
+    working=sum(health.status(records.get(health.identity(c))) in ("played","confirmed") for c in remaining)
+    unknown=len(remaining)-working
+    d.ok("Prepare TV lineup",
+         "Working evidence: {} | Safe duplicate pauses: {} | Repeated failure pauses: {}. "
+         "Remaining without fresh working evidence: {} ({} due now). Uncertain and unsupported sources remain visible. "
+         "A second run may be needed for failures after the 15-minute recheck interval. "
+         "All pauses are reversible. {}".format(working,duplicates,dead,unknown,due,
+         "Starting normal IPTV Merge; verify the refreshed guide afterwards." if duplicates+dead else "No new exclusions."))
+    if duplicates+dead:
+        health.launch_merge()
+        return True
+    return False
 
 
 def cleanup_menu(health, store, d):

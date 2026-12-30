@@ -88,7 +88,7 @@ def validate_live_preview(read_xml):
             "Native guide grid layouts changed")
 
     for root, condition, width, left, top, bid in (
-            (read_xml("Includes_PVR"), CHANNELS, 440, 390, 85, CHANNEL_PREVIEW_ID),
+            (read_xml("Includes_PVR"), CHANNELS, 640, 190, 135, CHANNEL_PREVIEW_ID),
             (guide, GUIDE, 480, 1410, 0, GUIDE_PREVIEW_ID)):
         previews = root.findall(".//control[@type='group'][description='Blinkie live TV preview']")
         require(len(previews) == 1, "Expected exactly one preview per TV layout")
@@ -149,6 +149,14 @@ def validate_skin(archive, addon_id, release, publish):
     for name in (SHARED_LOGO, LOGO_BADGE):
         require(f"blinkie/{name}" in home_textures and media(f"blinkie/{name}") in entries,
                 f"Missing Home branding: {name}")
+    for dog in ("scooter", "blinkie", "chilli"):
+        name=f"blinkie/cartoon-{dog}.png"
+        node=next((c for c in home.findall("./controls/control[@type='image']") if c.findtext("texture")==name),None)
+        require(node is not None and media(name) in entries, f"Missing animated portrait: {dog}")
+        animation=node.find("animation")
+        require(animation is not None and animation.get("pulse")=="true" and
+                animation.get("condition")=="!Skin.HasSetting(BlinkieReduceMotion)" and animation.get("effect")=="slide",
+                f"Independent motion or opt-out missing: {dog}")
     shared = next(n for n in home.findall("./controls/control[@type='image']")
                   if n.findtext("texture") == f"blinkie/{SHARED_LOGO}")
     require(shared.find("visible") is None and shared.findtext("aspectratio") == "keep",
@@ -160,6 +168,7 @@ def validate_skin(archive, addon_id, release, publish):
         button = buttons[str(HOME_BASE + index)]
         for texture in (f"{icon}.png", button.findtext("texturefocus"), button.findtext("texturenofocus")):
             require(media(texture) in entries, f"Missing Home texture {texture}")
+    require("RunScript(script.blinkie.setup,monty)" in actions, "Monty dashboard unreachable")
     require("ActivateWindow(1170)" in actions, "Viewing hub unreachable")
     hub = read_xml("Custom_1170_Blinkie")
     controls(hub)
@@ -208,6 +217,48 @@ def validate_skin(archive, addon_id, release, publish):
     require(not stray, f"Retired theme files still packaged: {stray}")
 
 
+def validate_setup_package(package):
+    # Explicit allowlist: the runtime depends on Monty as well as the
+    # pre-existing setup modules. Never accept arbitrary new packaged files.
+    modules = ("default.py", "channelinfo.py", "health.py", "duplicates.py",
+               "smart.py", "lineup.py", "monty.py", "racing_sources.py")
+    expected = {f"{SETUP_ID}/{name}" for name in
+                ("addon.xml", *modules, "resources/blinkie-live-tv-back.xml",
+                 "resources/skins/default/1080i/MontyDashboard.xml")}
+    media = ("monty-card.png", "monty-card-focus.png", *(f"monty-icon-{i}.png" for i in range(10)))
+    expected.update(f"{SETUP_ID}/resources/skins/default/media/{name}" for name in media)
+    logo_path = f"{SETUP_ID}/resources/skins/default/media/monty-vision-official.jpg"
+    expected.add(logo_path)
+    members = package.namelist()
+    require(len(members) == len(expected) and set(members) == expected,
+            "Unexpected setup package files")
+    for name in media:
+        with Image.open(BytesIO(package.read(f"{SETUP_ID}/resources/skins/default/media/{name}"))) as image:
+            require(image.format == "PNG", "Monty dashboard texture must be PNG")
+            image.verify()
+    menu = ET.fromstring(package.read(f"{SETUP_ID}/resources/skins/default/1080i/MontyDashboard.xml"))
+    buttons = controls(menu)
+    require({str(i) for i in range(100,110)} <= set(buttons), "Monty dashboard must contain ten navigable tiles")
+    require({str(i) for i in (110,111,112,113,122,124)} <= set(buttons), "Monty preview controls missing")
+    require(menu.find("./controls/control[@type='image'][texture='monty-vision-official.jpg']") is not None,
+            "Monty dashboard logo missing")
+    require(package.read(logo_path) == (OUT.parent / "artwork/approved/Monty-Vision-Official-Master.jpeg").read_bytes(),
+            "Monty dashboard logo differs from official master")
+    previews = menu.findall("./controls/control[@type='videowindow']")
+    require(any(v.findtext("width") == "960" and v.findtext("height") == "540" for v in previews),
+            "Quarter-screen Monty live preview missing")
+    require(menu.find("./controls/control[@type='textbox'][@id='121']") is not None,
+            "Monty result pane missing")
+    keymap = ET.fromstring(package.read(f"{SETUP_ID}/resources/blinkie-live-tv-back.xml"))
+    require(keymap.tag == "keymap" and [child.tag for child in keymap] == ["FullscreenLiveTV"],
+            "Back keymap must apply only to full-screen live TV")
+    for name in modules:
+        compile(package.read(f"{SETUP_ID}/{name}"), name, "exec")
+    require(ET.fromstring(package.read(f"{SETUP_ID}/addon.xml")).find(
+        "./extension[@point='xbmc.service']").get("library") == "channelinfo.py",
+        "Missing origin info service")
+
+
 def main(output, release=False, publish=False):
     index = output / "addons.xml"
     require(hashlib.md5(index.read_bytes()).hexdigest() ==
@@ -238,14 +289,20 @@ def main(output, release=False, publish=False):
                 validate_skin(archive, addon_id, release or publish, publish)
                 require(manifest.find("./requires/import[@addon='script.blinkie.setup']") is not None, "Setup dependency missing")
                 home = ET.fromstring(archive.read("skin.blinkie/xml/Home.xml"))
-                from setup_skin import FIRST_RUN
+                from setup_skin import FIRST_RUN, READY_LINEUP, PREVIEW_UPGRADE
                 require(any(a.text == "RunScript(script.blinkie.setup,first-run)" and a.get("condition") == FIRST_RUN for a in home.findall("onload")), "First run setup guard missing")
+                for action, guard in (("RunScript(script.blinkie.setup,ready-lineup)", READY_LINEUP),
+                                      ("Skin.SetBool(BlinkieLineupReadyOffered)", READY_LINEUP),
+                                      ("Skin.SetBool(BlinkieLiveTVPreview)", PREVIEW_UPGRADE),
+                                      ("Skin.SetBool(BlinkieLargePreviewOffered)", PREVIEW_UPGRADE)):
+                    require(any(a.text == action and a.get("condition") == guard for a in home.findall("onload")), "Missing guarded upgrade action: " + action)
                 settings = ET.fromstring(archive.read("skin.blinkie/xml/SkinSettings.xml"))
                 require(settings.findtext(".//control[@id='709']/onclick") == "RunScript(script.blinkie.setup)", "Setup shortcut missing")
                 require(settings.findtext(".//control[@id='710']/onclick") == "RunScript(script.blinkie.setup,preview-first)", "Preview-first settings shortcut missing")
                 require(settings.findtext(".//control[@id='711']/onclick") == "RunScript(script.blinkie.setup,live-tv-back)", "Back shortcut setup missing")
                 require(settings.findtext(".//control[@id='712']/onclick") == "RunScript(script.blinkie.setup,add-source)", "Add-provider shortcut missing")
                 require(settings.findtext(".//control[@id='713']/onclick") == "RunScript(script.blinkie.setup,channel-health)", "Channel Health shortcut missing")
+                require(settings.findtext(".//control[@id='715']/onclick") == "RunScript(script.blinkie.setup,ready-lineup)", "One-step lineup shortcut missing")
                 sidebar = ET.fromstring(archive.read("skin.blinkie/xml/Includes_MediaMenu.xml"))
                 require(sidebar.findtext(".//control[@id='6061']/onclick") == "RunScript(script.blinkie.setup,channel-health)", "PVR Channel Health shortcut missing")
             elif addon_id == "repository.blinkie":
@@ -304,15 +361,7 @@ def main(output, release=False, publish=False):
         require(any(href == label == filename for href, label, _ in entries),
                 "Root listing is missing groups installer")
     with zipfile.ZipFile(output / SETUP_ID / SETUP_ZIP) as package:
-        require(set(package.namelist()) == {f"{SETUP_ID}/addon.xml", f"{SETUP_ID}/default.py", f"{SETUP_ID}/channelinfo.py", f"{SETUP_ID}/health.py", f"{SETUP_ID}/duplicates.py", f"{SETUP_ID}/smart.py", f"{SETUP_ID}/lineup.py", f"{SETUP_ID}/resources/blinkie-live-tv-back.xml"}, "Unexpected setup package files")
-        keymap = ET.fromstring(package.read(f"{SETUP_ID}/resources/blinkie-live-tv-back.xml"))
-        require(keymap.tag == "keymap" and [child.tag for child in keymap] == ["FullscreenLiveTV"], "Back keymap must apply only to full-screen live TV")
-        compile(package.read(f"{SETUP_ID}/default.py"), "default.py", "exec")
-        compile(package.read(f"{SETUP_ID}/channelinfo.py"), "channelinfo.py", "exec")
-        compile(package.read(f"{SETUP_ID}/duplicates.py"), "duplicates.py", "exec")
-        compile(package.read(f"{SETUP_ID}/smart.py"), "smart.py", "exec")
-        compile(package.read(f"{SETUP_ID}/lineup.py"), "lineup.py", "exec")
-        require(ET.fromstring(package.read(f"{SETUP_ID}/addon.xml")).find("./extension[@point='xbmc.service']").get("library") == "channelinfo.py", "Missing origin info service")
+        validate_setup_package(package)
     print("Validated ZIPs, repository indexes and checksums, Blinkie Home, artwork, country groups and destination settings.")
 
 
@@ -323,3 +372,4 @@ if __name__ == "__main__":
     parser.add_argument("--publish", action="store_true")
     args = parser.parse_args()
     main(args.output, args.release, args.publish)
+

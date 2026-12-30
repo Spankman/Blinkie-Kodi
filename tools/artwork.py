@@ -7,12 +7,13 @@ category emblem below. The left of the screen is kept dark for the menu tiles.
 from pathlib import Path
 import hashlib
 import shutil
+import math
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont, ImageOps
 
 SCREEN = (1920, 1080)
-GOLD = (232, 182, 72)
-GOLD_LIGHT = (255, 222, 140)
+GOLD = (168, 134, 44)
+GOLD_LIGHT = (212, 190, 133)
 DARK = (14, 10, 6)
 
 # Face centre and spotlight radii of each dog in Blinkie-Kodi-Approved-Master.png.
@@ -164,7 +165,7 @@ def gold_emblem(name, size):
     emblem.paste(fill, (0, 0), mask)
     glow = Image.new("RGBA", (size, size), GOLD + (0,))
     glow.putalpha(mask.filter(ImageFilter.GaussianBlur(size / 18)).point(lambda v: v * 0.8))
-    return Image.alpha_composite(glow, emblem)
+    return emblem
 
 
 # --------------------------------------------------------------- backdrops
@@ -177,19 +178,24 @@ def radial(size, centre, radii, blur):
 
 
 def base_canvas(photo):
-    """Dark warm field with a faint, blurred echo of the master artwork."""
-    field = ImageOps.fit(photo, SCREEN, Image.Resampling.LANCZOS)
-    field = field.filter(ImageFilter.GaussianBlur(40))
-    field = Image.blend(Image.new("RGB", SCREEN, DARK), field, 0.16)
-    # Keep the menu side (left) darker than the showcase side (right).
-    shade = Image.linear_gradient("L").rotate(90, expand=True).resize(SCREEN)
-    shade = shade.point(lambda v: int(150 * (1 - v / 255) ** 1.4))
-    return Image.composite(Image.new("RGB", SCREEN, (6, 4, 2)), field, shade)
+    """Clean paper canvas with the photograph reserved for the right showcase."""
+    return Image.new("RGB", SCREEN, (255, 255, 255))
+
+def home_backdrop(photo):
+    canvas = base_canvas(photo)
+    # Keep the approved image intact, including all three dogs; no new art.
+    art = ImageOps.contain(photo, (940, 680), Image.Resampling.LANCZOS)
+    x, y = 980 + (940 - art.width) // 2, 220 + (680 - art.height) // 2
+    mask = Image.new("L", art.size, 0)
+    ImageDraw.Draw(mask).rounded_rectangle((0,0,art.width-1,art.height-1), radius=30, fill=255)
+    canvas.paste(art, (x,y), mask)
+    ImageDraw.Draw(canvas).rounded_rectangle((x,y,x+art.width-1,y+art.height-1),radius=30,outline=(217,217,217),width=3)
+    return canvas
 
 
 def spotlight(canvas, centre, radii):
-    glow = Image.new("RGB", SCREEN, (255, 170, 60))
-    mask = radial(SCREEN, centre, radii, 120).point(lambda v: int(v * 0.55))
+    glow = Image.new("RGB", SCREEN, (194, 179, 149))
+    mask = radial(SCREEN, centre, radii, 120).point(lambda v: int(v * 0.12))
     return Image.composite(glow, canvas, mask)
 
 
@@ -237,7 +243,7 @@ def backdrop(category, photo, cartoon, font_path):
     # Emblem and title on a soft dark plate, bottom of the showcase.
     plate = Image.new("RGBA", SCREEN, (0, 0, 0, 0))
     ImageDraw.Draw(plate).rounded_rectangle((1280, 742, 1790, 892), radius=36,
-                                            fill=(10, 7, 4, 205), outline=GOLD + (255,), width=3)
+                                            fill=(250, 248, 243, 245), outline=GOLD + (255,), width=3)
     canvas = Image.alpha_composite(canvas, plate)
     icon = gold_emblem(emblem, 116)
     canvas.alpha_composite(icon, (1318, 759))
@@ -247,22 +253,86 @@ def backdrop(category, photo, cartoon, font_path):
         size -= 2
         font = ImageFont.truetype(str(font_path), size)
     label = category.replace("-", " ").upper()
-    ImageDraw.Draw(canvas).text((1458, 819), label, font=font, fill=GOLD_LIGHT + (255,), anchor="lm")
+    ImageDraw.Draw(canvas).text((1458, 819), label, font=font, fill=(36, 33, 28, 255), anchor="lm")
     return canvas.convert("RGB")
 
 
 # ---------------------------------------------------------------- UI tiles
 def tile(focused):
-    """9-slice tile texture: warm dark glass with a gold edge when focused."""
+    """9-slice tile texture: off-white paper with fine gold focus border."""
     size, r = 104, 22
     im = Image.new("RGBA", (size * 4, size * 4), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    fill = (34, 24, 12, 225) if focused else (16, 11, 6, 190)
-    edge = (255, 255, 255, 245) if focused else (232, 182, 72, 70)
+    fill = (255, 253, 247, 255) if focused else (255, 255, 255, 255)
+    edge = (168, 134, 44, 255) if focused else (217, 217, 217, 255)
     d.rounded_rectangle((4, 4, size * 4 - 5, size * 4 - 5), radius=r * 4, fill=fill,
                         outline=edge, width=12 if focused else 5)
     return im.resize((size, size), Image.Resampling.LANCZOS)
 
+
+def monty_glyph(index):
+    """Ten functional line icons matching the agreed dashboard labels."""
+    im=Image.new("RGBA",(320,320))
+    d=ImageDraw.Draw(im)
+    color=GOLD + (255,)
+    def line(points, width=15):
+        d.line(points, fill=color, width=width, joint="curve")
+    def rect(box, radius=22):
+        d.rounded_rectangle(box,radius=radius,outline=color,width=14)
+    def circle(box):
+        d.ellipse(box,outline=color,width=14)
+    if index==0: # checklist
+        for y in (73,160,247):
+            line([(35,y),(56,y+21),(94,y-19)]);line([(122,y),(282,y)])
+    elif index==1: # rising analysis chart
+        for x,y in ((55,206),(125,168),(195,122),(265,75)): line([(x,278),(x,y)])
+        line([(36,174),(120,91),(185,125),(282,35)])
+    elif index==2: # target
+        for r in (130,88,42): circle((160-r,160-r,160+r,160+r))
+    elif index==3: # calendar
+        rect((40,65,280,285));line([(40,125),(280,125)])
+        for x in (100,220): line([(x,32),(x,98)])
+        for y in (170,220):
+            for x in (105,160,215): d.ellipse((x-7,y-7,x+7,y+7),fill=color)
+    elif index==4: # star
+        points=[]
+        for n in range(10):
+            t=-math.pi/2+n*math.pi/5;r=138 if n%2==0 else 62
+            points.append((160+r*math.cos(t),160+r*math.sin(t)))
+        line(points+[points[0]])
+    elif index==5: # sweet spot crosshair
+        circle((35,35,285,285))
+        for x1,y1,x2,y2 in ((160,16,160,90),(160,230,160,304),(16,160,90,160),(230,160,304,160)):line([(x1,y1),(x2,y2)])
+    elif index==6: # upward value trend
+        line([(32,255),(113,160),(175,200),(282,67)])
+        line([(215,67),(282,67),(282,136)])
+    elif index==7: # stacked tickets
+        rect((40,63,280,143));line([(55,188),(265,188)]);line([(55,234),(265,234)])
+    elif index==8: # open book
+        line([(160,90),(98,50),(30,60),(30,248),(98,239),(160,280),(222,239),(290,248),(290,60),(222,50),(160,90)])
+        line([(160,90),(160,280)])
+    else: # scorecard
+        for x,y in ((40,155),(124,40),(208,100)):rect((x,y,x+64,282),14)
+    return im.resize((80,80),Image.Resampling.LANCZOS)
+
+def monty_dashboard_media(media: Path, official_logo: Path):
+    """Self-contained dashboard textures, independent of active Kodi skin."""
+    media.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(official_logo, media / "monty-vision-official.jpg")
+    tile(False).save(media / "monty-card.png")
+    tile(True).save(media / "monty-card-focus.png")
+    for index in range(10):
+        monty_glyph(index).save(media / f"monty-icon-{index}.png")
+
+def paper_media(media):
+    # Neutral opaque panels replace Estuary's dark shaded containers when
+    # browsing; original textures are still used for video and modal dialogs.
+    bar=Image.new("RGBA",(64,64),(255,255,255,255))
+    ImageDraw.Draw(bar).line((0,63,63,63),fill=(217,217,217,255),width=2)
+    bar.save(media/"paper-bar.png")
+    panel=Image.new("RGBA",(64,64),(255,255,255,255))
+    ImageDraw.Draw(panel).rectangle((0,0,63,63),outline=(217,217,217,255),width=1)
+    panel.save(media/"paper-panel.png")
 
 # ------------------------------------------------------------------ build
 def compile_artwork(artwork: Path, media: Path, font_path: Path):
@@ -284,8 +354,8 @@ def compile_artwork(artwork: Path, media: Path, font_path: Path):
     (media / "icons").mkdir(exist_ok=True)
     for category in CATEGORIES:
         if category == "home":
-            # Home keeps the approved master, untouched apart from scaling.
-            art = ImageOps.fit(photo, SCREEN, Image.Resampling.LANCZOS)
+            # Showcase all three approved dogs without hiding faces behind controls.
+            art = home_backdrop(photo)
         else:
             art = backdrop(category, photo, cartoon, font_path)
         art.save(media / "categories" / f"{category}.jpg", quality=90, optimize=True)
@@ -293,3 +363,6 @@ def compile_artwork(artwork: Path, media: Path, font_path: Path):
         glyph(name, 128).save(media / "icons" / f"{name}.png", optimize=True)
     tile(False).save(media / "tile.png")
     tile(True).save(media / "tile-focus.png")
+    paper_media(media)
+    monty_glyph(1).save(media / "icons" / "monty.png")
+

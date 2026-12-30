@@ -90,6 +90,8 @@ def render(raw, rules):
         used.update(keys)
         if any(k not in entries for k in keys):
             continue
+        if any(dup.protected_racing(entries[x]["name"]) for x in keys):
+            continue
         k=entries[keeper]
         groups=set().union(*(entries[x]["groups"] for x in keys))
         if any(not g.strip() or any(c in g for c in ';"\r\n') for g in groups):
@@ -367,7 +369,9 @@ def member(m):
 
 
 def valid_pair(k,b):
-    return (k["working"] and not b["blocked"] and not b["reserved"]
+    return (not dup.protected_racing(k["row"].get("name"))
+            and not dup.protected_racing(b["row"].get("name"))
+            and k["working"] and not b["blocked"] and not b["reserved"]
             and k["source"] and b["source"] and k["source"]!=b["source"]
             and "slyguy.plex.live" in (k["row"]["provider"],b["row"]["provider"])
             and dup.duplicate_key(k["row"]["name"])==dup.duplicate_key(b["row"]["name"])

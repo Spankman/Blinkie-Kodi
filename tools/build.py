@@ -12,11 +12,12 @@ from pathlib import Path
 import xml.etree.ElementTree as ET
 
 from skin import apply_skin
+from artwork import monty_dashboard_media
 from setup_skin import apply_setup
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "docs"
-VERSION = "0.7.4"
+VERSION = "0.8.0"
 REPOSITORY_VERSION = "0.2.1"
 REPOSITORY_URL = "https://spankman.github.io/Blinkie-Kodi/"
 REPOSITORY_INDEX = f"catalogue-{REPOSITORY_VERSION}/addons.xml"
@@ -26,7 +27,7 @@ GROUP_INSTALLERS = tuple(
 )
 
 SETUP_ID = "script.blinkie.setup"
-SETUP_ZIP = SETUP_ID + "-0.1.22.zip"
+SETUP_ZIP = SETUP_ID + "-0.1.23.zip"
 
 def package(folder, dest):
     dest.parent.mkdir(parents=True, exist_ok=True)
@@ -61,7 +62,7 @@ def main():
         assets = metadata.find("assets")
         for screenshot in assets.findall("screenshot"):
             assets.remove(screenshot)
-        ET.SubElement(original.find("requires"), "import", addon=SETUP_ID, version="0.1.22")
+        ET.SubElement(original.find("requires"), "import", addon=SETUP_ID, version="0.1.23")
         ET.ElementTree(original).write(skin / "addon.xml", encoding="utf-8", xml_declaration=True)
         apply_skin(skin, ROOT / "artwork")
         apply_setup(skin / "xml")
@@ -93,9 +94,10 @@ def main():
         subprocess.run([sys.executable, str(companion / "package.py")], check=True)
         setup_dir = Path(tmp) / SETUP_ID
         shutil.copytree(setup / SETUP_ID, setup_dir, ignore=shutil.ignore_patterns("__pycache__"))
-        (setup_dir / "resources").mkdir()
+        (setup_dir / "resources").mkdir(exist_ok=True)
         shutil.copyfile(ROOT / "extras" / "keymaps" / "blinkie-live-tv-back.xml",
                         setup_dir / "resources" / "blinkie-live-tv-back.xml")
+        monty_dashboard_media(setup_dir / "resources/skins/default/media", ROOT / "artwork/approved/Monty-Vision-Official-Master.jpeg")
         package(setup_dir, OUT / SETUP_ID / SETUP_ZIP)
         shutil.copyfile(OUT / SETUP_ID / SETUP_ZIP, OUT / SETUP_ZIP)
         index = ET.Element("addons")
@@ -137,3 +139,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

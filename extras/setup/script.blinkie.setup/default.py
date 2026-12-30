@@ -495,7 +495,17 @@ def run(first_run=False):
 
 
 if __name__ == "__main__":
-    if "channel-health" in sys.argv[1:]:
+    if "monty" in sys.argv[1:]:
+        from monty import launch
+        launch()
+    elif "ready-lineup" in sys.argv[1:]:
+        import health
+        import duplicates
+        try:
+            duplicates.ready_lineup(health, health.Store(), xbmcgui.Dialog())
+        except Exception as exc:
+            xbmcgui.Dialog().ok("Prepare TV lineup", "Stopped safely; saved pauses remain reversible. " + str(exc))
+    elif "channel-health" in sys.argv[1:]:
         from health import menu
         menu()
     elif "add-source" in sys.argv[1:]:
@@ -506,3 +516,4 @@ if __name__ == "__main__":
         back_settings()
     else:
         run("first-run" in sys.argv[1:])
+

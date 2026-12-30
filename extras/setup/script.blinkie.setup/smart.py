@@ -51,6 +51,9 @@ def propose(groups, preferences, memberships, protected, group_names, dup):
     """Current verified EPG groups only. No name-only suppression, no mutation."""
     results, updates = [], []
     for group in groups:
+        if any(dup.protected_racing(row.get("name")) for row in group):
+            results.append((None, group, [], "Sky Racing sources are protected"))
+            continue
         mapped = [row for row in group if row.get("channel") and source_id(row)]
         by_id = {source_id(row):row for row in mapped}
         if len(by_id) < 2 or len(by_id) != len(mapped):

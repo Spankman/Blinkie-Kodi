@@ -6,6 +6,7 @@ viewing hub as the umbrella brand.
 
 from pathlib import Path
 import shutil
+from copy import deepcopy
 import xml.etree.ElementTree as ET
 
 from PIL import Image, ImageDraw, ImageOps
@@ -18,10 +19,10 @@ LOGO = "blinkie-logo.png"
 LOGO_BADGE = "blinkie-logo-badge.png"
 SHARED_LOGO = "monty-vision-official.jpg"
 PALETTE = {
-    "BlinkieAccent": "FFE8B648",       # Blinkie gold
-    "BlinkieAltFocus": "80E8B648",
-    "BlinkieBackground": "FF0E0A06",   # warm near-black
-    "BlinkieSecondary": "33E8B648",
+    "BlinkieAccent": "FFA8862C",       # Blinkie gold
+    "BlinkieAltFocus": "80A8862C",
+    "BlinkieBackground": "FF25231F",   # warm near-black
+    "BlinkieSecondary": "33A8862C",
 }
 THE_CREW = "plugin.video.thecrew"
 SHORTCUT_DIALOG = "1161"
@@ -64,10 +65,16 @@ HOME_ENTRIES = [
 ]
 HOME_BASE = 9100
 HOME_TILE = HOME_BASE + len(HOME_ENTRIES) - 1
-COLUMNS = 3
-TILE_W, TILE_H, STEP_X, STEP_Y = 390, 100, 410, 118
-GRID_LEFT, GRID_TOP = 72, 324
+MONTY_TILE = HOME_TILE + 1
+COLUMNS = 2
+TILE_W, TILE_H, STEP_X, STEP_Y = 430, 75, 450, 84
+GRID_LEFT, GRID_TOP = 72, 306
 NATIVE_ART_SETTING = "BlinkieUseKodiFanart"
+PAPER_PLAYBACK = ("[!Player.HasMedia | [Skin.HasSetting(BlinkieLiveTVPreview) + PVR.IsPlayingTV + Player.HasVideo + "
+                  "[Window.IsActive(TVChannels) | Window.IsActive(TVGuide)]]]")
+PAPER = ("!Skin.HasSetting(BlinkieUseKodiFanart) + " + PAPER_PLAYBACK + " + !Slideshow.IsActive + "
+         "!Window.IsActive(Home) + !Window.IsActive(1170) + !System.HasActiveModalDialog")
+
 
 
 def element(parent, tag, attributes=None, **properties):
@@ -91,7 +98,7 @@ def image(parent, texture, left, top, width, height, **properties):
                    width=width, height=height, texture=texture, **properties)
 
 
-def label(parent, text, left, top, width, height, font, align="left", color="white"):
+def label(parent, text, left, top, width, height, font, align="left", color="FF101010"):
     return element(parent, "control", {"type": "label"}, left=left, top=top,
                    width=width, height=height, label=text, font=font,
                    textcolor=color, aligny="center", align=align)
@@ -100,9 +107,9 @@ def label(parent, text, left, top, width, height, font, align="left", color="whi
 def button(parent, cid, text, actions, left, top, width, height, navigation, icon=None):
     node = element(parent, "control", {"type": "button", "id": str(cid)},
                    left=left, top=top, width=width, height=height, label=text,
-                   font="font32", align="left", aligny="center", textoffsetx=82 if icon else 25,
-                   textcolor="white", focusedcolor="white", scroll="true", **navigation)
-    element(node, "texturefocus", {"border": "26", "colordiffuse": "$VAR[BlinkieAccent]"}).text = "blinkie/tile-focus.png"
+                   font="font32_title", align="left", aligny="center", textoffsetx=82 if icon else 25,
+                   textcolor="FF101010", focusedcolor="FF101010", scroll="true", **navigation)
+    element(node, "texturefocus", {"border": "26"}).text = "blinkie/tile-focus.png"
     element(node, "texturenofocus", {"border": "26"}).text = "blinkie/tile.png"
     for action, predicate in actions:
         attrs = {"condition": predicate} if predicate else {}
@@ -140,7 +147,7 @@ def cinematic(parent, variable_name, native=False):
     if native:
         element(group, "depth").text = "DepthBackground"
         element(group, "visible").text = (
-            f"!Skin.HasSetting({NATIVE_ART_SETTING}) + !Player.HasMedia + !Slideshow.IsActive"
+            f"!Skin.HasSetting({NATIVE_ART_SETTING}) + {PAPER_PLAYBACK} + !Slideshow.IsActive"
         )
     backdrop = element(group, "control", {"type": "image"}, aspectratio="scale", fadetime=240)
     element(backdrop, "include").text = "FullScreenDimensions"
@@ -148,39 +155,52 @@ def cinematic(parent, variable_name, native=False):
     overlay = element(group, "control", {"type": "image"})
     element(overlay, "include").text = "FullScreenDimensions"
     # Backdrops are already dark on the menu side; keep the dogs visible.
-    element(overlay, "texture", {"colordiffuse": "99070402" if native else "38000000"}).text = "colors/white.png"
+    element(overlay, "texture", {"colordiffuse": "DBFFFFFF" if native else "00FFFFFF"}).text = "colors/white.png"
 
 
 def home(xml):
     root = ET.Element("window")
     element(root, "defaultcontrol").text = str(HOME_TILE)
-    element(root, "backgroundcolor").text = "FF08080C"
+    element(root, "backgroundcolor").text = "FFFFFFFF"
     controls = element(root, "controls")
     cinematic(controls, "BlinkieHomeArtwork")
     image(controls, f"blinkie/{LOGO_BADGE}", 72, 36, 300, 169, aspectratio="keep")
-    label(controls, "Blinkie Media Centre", 400, 52, 900, 90, "font60")
-    label(controls, "Scooter  •  Blinkie  •  Chilli", 403, 134, 700, 56, "font32",
+    # Three independently moving portraits from the exact approved illustration,
+    # with low-amplitude, staggered movement and a single reduce-motion setting.
+    for i, (name, duration, delay) in enumerate((("scooter", 1800, 0), ("blinkie", 2400, 350), ("chilli", 2100, 700))):
+        dog = image(controls, f"blinkie/cartoon-{name}.png", 1370 + i*158, 48, 130, 130, aspectratio="keep")
+        element(dog, "animation", {"effect": "slide", "start": "0,0", "end": "0,-10",
+            "time": str(duration), "delay": str(delay), "pulse": "true", "tween": "sine", "easing": "inout",
+            "condition": "!Skin.HasSetting(BlinkieReduceMotion)"}).text = "Conditional"
+    label(controls, "Blinkie Media Centre", 400, 52, 570, 90, "font52_title")
+    label(controls, "Scooter  •  Blinkie  •  Chilli", 403, 134, 570, 56, "font32",
           color=PALETTE["BlinkieAccent"])
     image(controls, f"blinkie/{SHARED_LOGO}", 1672, 910, 174, 108, aspectratio="keep")
     label(controls, "$INFO[System.Time]", 1450, 934, 185, 56, "font32", align="right")
-    rows = (len(HOME_ENTRIES) - 1) // COLUMNS
+    count = len(HOME_ENTRIES) - 1
+    rows = (count + COLUMNS - 1) // COLUMNS
     title, _, icon, action = HOME_ENTRIES[-1]
-    button(controls, HOME_TILE, title, [(action, None)], GRID_LEFT, 224, TILE_W, 84,
-           {"onup": HOME_BASE + (rows - 1) * COLUMNS, "ondown": HOME_BASE}, icon)
+    button(controls, HOME_TILE, title, [(action, None)], GRID_LEFT, 218, TILE_W, 76,
+           {"onup": HOME_BASE + (rows - 1) * COLUMNS, "ondown": HOME_BASE, "onright": MONTY_TILE}, icon)
+    button(controls, MONTY_TILE, "Monty Racing", [("RunScript(script.blinkie.setup,monty)", None)],
+           GRID_LEFT + STEP_X, 218, TILE_W, 76,
+           {"onleft": HOME_TILE, "onup": HOME_BASE + count - 1, "ondown": HOME_BASE + 1},
+           "blinkie/icons/monty")
     for index, (title, _, icon, action) in enumerate(HOME_ENTRIES[:-1]):
         row, col = divmod(index, COLUMNS)
-        text = f"$VAR[BlinkieShortcutLabel{title[-1]}]" if title.startswith("Shortcut ") else title
+        text = f"$VAR[BlinkieShortcutLabel{title[-1]}]" if title.startswith("Shortcut ") else ("Shortcuts" if title == "Edit Shortcuts" else title)
         if title in DESTINATIONS:
             actions = destination_actions(*DESTINATIONS[title], DEFAULT_ADDONS.get(title))
         else:
             actions = [(action, None)]
         if title == "Now Playing":
             actions = [("Fullscreen", "Player.HasMedia"), ("ActivateWindow(playercontrols)", "!Player.HasMedia")]
+        row_count = min(COLUMNS, count - row * COLUMNS)
         navigation = {
-            "onleft": HOME_BASE + row * COLUMNS + (col - 1) % COLUMNS,
-            "onright": HOME_BASE + row * COLUMNS + (col + 1) % COLUMNS,
+            "onleft": HOME_BASE + row * COLUMNS + (col - 1) % row_count,
+            "onright": HOME_BASE + row * COLUMNS + (col + 1) % row_count,
             "onup": HOME_BASE + (row - 1) * COLUMNS + col if row else HOME_TILE,
-            "ondown": HOME_BASE + (row + 1) * COLUMNS + col if row + 1 < rows else HOME_TILE,
+            "ondown": HOME_BASE + index + COLUMNS if index + COLUMNS < count else HOME_TILE,
         }
         button(controls, HOME_BASE + index, text, actions, GRID_LEFT + col * STEP_X,
                GRID_TOP + row * STEP_Y, TILE_W, TILE_H, navigation, icon)
@@ -194,8 +214,8 @@ def dialog(xml, dialog_id, title, entries):
     backdrop = image(controls, "colors/white.png", 0, 0, 1920, 1080)
     backdrop.find("texture").set("colordiffuse", "B0000000")
     panel = image(controls, "colors/white.png", 478, 112, 964, 856)
-    panel.find("texture").set("colordiffuse", "$VAR[BlinkieBackground]")
-    label(controls, title, 528, 134, 864, 92, "font45", color=PALETTE["BlinkieAccent"])
+    panel.find("texture").set("colordiffuse", "FFFFFFFF")
+    label(controls, title, 528, 134, 864, 92, "font45", color="FF26221B")
     for index, (text, actions) in enumerate(entries):
         navigation = {
             "onup": 9200 + (index - 1) % len(entries),
@@ -292,6 +312,7 @@ def category_variables(includes):
                 f"blinkie/categories/{category}.jpg")
     for category, window in windows.items():
         element(native_var, "value", {"condition": window}).text = f"blinkie/categories/{category}.jpg"
+    element(home_var, "value", {"condition": f"Control.HasFocus({MONTY_TILE})"}).text = "blinkie/categories/sports.jpg"
     element(home_var, "value").text = "blinkie/categories/home.jpg"
     element(native_var, "value").text = "$VAR[BlinkieWallpaper]"
     for suffix in (1, 2):
@@ -319,6 +340,21 @@ def rounded(source, dest, size, radius):
 def branding(skin, media):
     """Skin badge for Home, plus Blinkie add-on icon and fanart in Kodi's skin list."""
     rounded(media / LOGO, media / LOGO_BADGE, (600, 338), 36)
+    # Native UI textures: crop the existing owner-approved master, not new
+    # illustrations. Coordinate boxes are fractions of its 1670x941 canvas.
+    with Image.open(media / LOGO) as source:
+        w,h=source.size
+        for name, bounds in (("scooter",(165,245,605,650)), ("blinkie",(588,10,1042,575)),
+                             ("chilli",(1030,173,1536,659))):
+            box=tuple(round(v*(w/1670 if i%2==0 else h/941)) for i,v in enumerate(bounds))
+            head=ImageOps.fit(source.convert("RGB").crop(box),(256,256),Image.Resampling.LANCZOS)
+            mask=Image.new("L",(256,256),0)
+            ImageDraw.Draw(mask).ellipse((5,5,250,250),fill=255)
+            head.putalpha(mask)
+            portrait=Image.new("RGBA",(256,256))
+            portrait.alpha_composite(head)
+            ImageDraw.Draw(portrait).ellipse((4,4,251,251),outline=(168,134,44,255),width=3)
+            portrait.save(media / f"cartoon-{name}.png",optimize=True)
     resources = skin / "resources"
     with Image.open(media / LOGO) as art:
         square = ImageOps.fit(art.convert("RGB"), (512, 512), Image.Resampling.LANCZOS,
@@ -341,6 +377,31 @@ def apply_skin(skin: Path, artwork: Path):
     variable(includes, "BlinkieWallpaper", f"blinkie/{WALLPAPER}")
     for name, value in PALETTE.items():
         variable(includes, name, value)
+    # Light browsing canvas and dark ink; retain the original dark playback
+    # and modal-dialog treatment to avoid washing out the video preview/OSD.
+    for name, light, dark in (
+        ("BlinkieInk", "FF101010", "FFF0F0F0"),
+        ("BlinkieMutedInk", "FF6B6B6B", "FFA0A0A0"),
+        ("BlinkieDisabledInk", "FF949494", "40FFFFFF"),
+        ("BlinkiePaperBackground", "FFF5F5F5", PALETTE["BlinkieBackground"]),
+        ("BlinkiePaperSecondary", "33D9D9D9", PALETTE["BlinkieSecondary"]),
+    ):
+        item = element(includes, "variable", {"name": name})
+        element(item, "value", {"condition": PAPER}).text = light
+        element(item, "value").text = dark
+    for name, light, dark in (
+        ("BlinkieBarTexture", "blinkie/paper-bar.png", "frame/InfoBar.png"),
+        ("BlinkiePanelTexture", "blinkie/paper-panel.png", "lists/panel.png"),
+        ("BlinkieSettingsTile", "blinkie/tile.png", "dialogs/dialog-bg-nobo.png"),
+        ("BlinkieSettingsFocusTile", "blinkie/tile-focus.png", "colors/grey.png"),
+        ("BlinkieGuidePanel", "blinkie/paper-panel.png", "dialogs/dialog-bg-nobo.png"),
+        ("BlinkiePaperFocusTint", "FFFFFFFF", PALETTE["BlinkieAccent"]),
+        ("BlinkiePaperRowFocus", "FFF2E8CD", PALETTE["BlinkieAccent"]),
+        ("BlinkieEpgCell", "blinkie/paper-panel.png", "$INFO[ListItem.Property(GenreType),windows/pvr/epg-genres/,.png]"),
+    ):
+        item = element(includes,"variable",{"name":name})
+        element(item,"value",{"condition":PAPER}).text=light
+        element(item,"value").text=dark
     category_variables(includes)
     background = includes.find("./include[@name='DefaultBackground']/definition")
     cinematic(background, "BlinkieNativeArtwork", native=True)
@@ -357,12 +418,15 @@ def apply_skin(skin: Path, artwork: Path):
     palette = {
         "blue": "BlinkieAccent", "selected": "BlinkieAccent",
         "button_focus": "BlinkieAccent", "button_alt_focus": "BlinkieAltFocus",
-        "primary_background": "BlinkieBackground", "secondary_background": "BlinkieSecondary",
+        "primary_background": "BlinkiePaperBackground", "secondary_background": "BlinkiePaperSecondary",
     }
     for path in xml.glob("*.xml"):
         root = ET.parse(path).getroot()
         changed = False
         for node in root.iter():
+            if node.tag.endswith("color") and node.text == "FFE8B648":
+                node.text = PALETTE["BlinkieAccent"]
+                changed = True
             if node.tag.endswith("color") and node.text in palette:
                 node.text = f"$VAR[{palette[node.text]}]"
                 changed = True
@@ -370,10 +434,89 @@ def apply_skin(skin: Path, artwork: Path):
                 if node.get(attr) in palette:
                     node.set(attr, f"$VAR[{palette[node.get(attr)]}]")
                     changed = True
+            if node.tag == "texture" and node.text == "lists/focus.png":
+                node.set("colordiffuse","$VAR[BlinkiePaperRowFocus]")
+                changed = True
+            # Only recolour UI ink (not poster art, channel logos or video).
+            ink = {"white":"BlinkieInk", "grey":"BlinkieMutedInk",
+                   "lightgrey":"BlinkieMutedInk", "disabled":"BlinkieDisabledInk"}
+            if node.tag in {"textcolor", "focusedcolor", "disabledcolor"} and node.text in ink:
+                node.text = f"$VAR[{ink[node.text]}]"
+                changed = True
+            if node.tag == "texture" and (node.text or "").startswith("icons/") and not (node.text or "").startswith("icons/pvr/"):
+                if node.get("colordiffuse") in (None, "white", "grey", "lightgrey"):
+                    node.set("colordiffuse", "$VAR[BlinkieInk]")
+                    changed = True
+        if path.name == "Includes.xml":
+            for name, texture, var in (
+                ("TopBar", "frame/InfoBar.png", "BlinkieBarTexture"),
+                ("BottomBar", "frame/InfoBar.png", "BlinkieBarTexture"),
+                ("ContentPanel", "lists/panel.png", "BlinkiePanelTexture"),
+                ("SettingsPanel", "dialogs/dialog-bg-nobo.png", "BlinkieSettingsTile"),
+                ("SettingsPanel", "colors/grey.png", "BlinkieSettingsFocusTile"),
+            ):
+                scope = root.find(f"./include[@name='{name}']")
+                if scope is not None:
+                    for t in scope.iter("texture"):
+                        if t.text == texture:
+                            t.text = f"$VAR[{var}]"
+                            if name=="SettingsPanel":
+                                t.set("border","26")
+                                t.set("colordiffuse","$VAR[BlinkiePaperFocusTint]" if texture=="colors/grey.png" else "FFFFFFFF")
+                            changed=True
+            settings_panel=root.find("./include[@name='SettingsPanel']")
+            if settings_panel is not None:
+                for t in settings_panel.iter("texture"):
+                    if t.text=="$INFO[ListItem.Icon]":
+                        t.set("colordiffuse",PALETTE["BlinkieAccent"])
+                        changed=True
+        if path.name == "MyPVRGuide.xml":
+            for t in root.iter("texture"):
+                if t.text == "dialogs/dialog-bg-nobo.png":
+                    t.text = "$VAR[BlinkieGuidePanel]"
+                    t.set("colordiffuse","FFFFFFFF")
+                    changed=True
+        # Paper EPG cells with a narrow original genre-colour stripe.
+        # Preserve the native dynamic grid controls, timer marks, progress and logos.
+        if path.name == "Includes_PVR.xml":
+            for epg in root.iter("control"):
+                if epg.get("type") != "epggrid":
+                    continue
+                for layout in epg.findall("itemlayout") + epg.findall("focusedlayout"):
+                    original = next((c for c in layout.findall("control") if
+                        c.findtext("texture") == "$INFO[ListItem.Property(GenreType),windows/pvr/epg-genres/,.png]"),None)
+                    if original is not None:
+                        stripe=deepcopy(original)
+                        stripe.attrib.pop("id",None)
+                        stripe.find("width").text="4"
+                        old_visible=stripe.find("visible")
+                        if old_visible is not None:
+                            stripe.remove(old_visible)
+                        element(stripe,"visible").text=PAPER
+                        layout.insert(list(layout).index(original)+1,stripe)
+                        texture=original.find("texture")
+                        texture.text="$VAR[BlinkieEpgCell]"
+                        changed=True
+                    for control in layout.iter("control"):
+                        if control.get("type") in ("label", "fadelabel"):
+                            color = control.find("textcolor")
+                            if color is None:
+                                color = element(control, "textcolor")
+                            color.text = "$VAR[BlinkieInk]"
+                            changed = True
         if changed:
             write_xml(root, path)
 
+    # Estuary's inline colour markup does not use dynamic $VAR values.
+    # Keep named accents neutral/gold across all upstream palettes.
+    for path in (skin/"colors").glob("*.xml"):
+        color_root=ET.parse(path).getroot()
+        for node in color_root.findall("color"):
+            if node.get("name") in ("blue","button_focus","selected","button_alt_focus"):
+                node.text=PALETTE["BlinkieAccent"]
+        write_xml(color_root,path)
     home(xml)
     library_hub(skin)
     edit_destinations(xml)
     apply_live_preview(xml)
+

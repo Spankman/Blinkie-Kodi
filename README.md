@@ -37,7 +37,7 @@ In **Settings → Interface → Configure skin → General**, enable **Live TV
 video preview**. Start a PVR TV channel, then press Back and browse TV Channels
 or TV Guide. Channels shows the preview in the upper-right information panel;
 the Guide shows it below the grid at the right, alongside programme details.
-The larger preview identifies the playing channel, not the highlighted one.
+The Channels preview is 640×360 (just over twice the previous video area), with programme details below it. The preview identifies the playing channel, not the highlighted one.
 Select the preview with a pointer, or press Right from the scrollbar and OK;
 the TV options menu also offers Continue in full screen.
 For preview-first tuning, use General → Preview-first channel selection and
@@ -48,7 +48,7 @@ to Switch to channel. Movies and episodes are unchanged.
 In full-screen live TV, open playback controls and select the calendar icon
 for the full guide, or remote-control icon for the full channel list. When
 preview is enabled these open the main PVR windows instead of the small
-single-channel dialogs. The preview is off by default; switching it off restores the original background
+single-channel dialogs. The upgrade enables the preview once; switching it off restores the original background
 video and layout. No IPTV Merge or PVR configuration is changed.
 
 ## Optional Live TV Back button
@@ -391,3 +391,20 @@ protections are rechecked independently; nothing is hidden automatically.
 - Prepare an unchanged local overlay first, then manually change the existing IPTV Simple instance's Location to Local path and select the prepared M3U. Keep EPG, refresh settings and instance unchanged. The popup now shows the correct original source type and URL for rollback.
 - The background refresh requests only Merge's normal loopback playlist endpoint (no proxies, redirects, forced merge or playback probes). This retains Merge's own automatic update decision in HTTP mode. A bounded response must match the local original and the guide must have been published after that playlist; if not, the existing overlay is left unchanged until a later retry. The native HTTP service must remain enabled. Normal automatic refresh is idle-dependent; the overlay can lag during viewing or when Kodi is off. IPTV Merge Setup can reset the PVR source; verify it if using that feature.
 - Android integration remains owner-test only; do not change the original Kodi configuration until the prepare popup succeeds. If switching does not work, restore the original remote URL and location type shown in the popup.
+
+
+### 0.8.0 development candidate — Monty Racing and Smart Tipping Slip styling
+
+- Monty Racing on Home opens a two-column, ten-section remote-navigation dashboard. White paper cards (#FFFFFF), metallic gold (#A8862C), black (#101010), secondary grey (#6B6B6B) and grey rules (#D9D9D9) match the actual Smart Tipping Slip. The two-column Home layout keeps the approved dog master visible in a dedicated right showcase, retaining category focus artwork and fades. Native browsing panels, settings, and guide receive the same paper treatment; playback overlays and genre markers are retained. Full runtime visual acceptance remains required.
+- The dashboard only reads the existing private Monty archive at its approved operational branch. No selections are generated, no provider is queried, and no workflows are dispatched. Published daily board text is SHA-256 checked against the daily index. Single race shows published model assessments and their original price validity. Date is Brisbane; missing or inaccessible results are explicit, never substituted. The existing Monty code/data is untouched.
+- Initial private access uses an owner-provisioned fine-grained GitHub token restricted to **Contents: read** in the private result archive, entered directly on the Kodi device (masked). The token is held only for the open dashboard session, not saved or logged. Never put a token into a repository, chat or ZIP. No background refresh, persistent sign-in or a data-proxy service is included yet. Selecting each tile retrieves the current day's published data.
+- Results require the private archive to be populated. The scorecard supports current day, previous day and cumulative published reports (daily results are unavailable before settlement); the Black Book shows active records. Place/exotics retain each published run separately, not a new recommendation. The Android runtime and full Kodi visual acceptance are required before publication.
+
+#### Monty multiscreen follow-up (development)
+- All ten categories use a single Monty dashboard with a 960×540 in-window native PVR preview and a scrollable report pane alongside it. Official Monty Vision artwork is packaged unchanged and displayed on the dashboard/report views. Sky Racing 1/2 buttons offer existing configured, unlocked TV sources only, with stable source numbers and local health labels. No new streams or subscriptions are installed. Preview-first PVR settings may be required on the device.
+- Scooter, Blinkie and Chilli each have a small independently bobbing portrait cropped from the original cartoon master. Reduce cartoon motion in Skin Settings turns it off. The illustration and photo master stay unchanged; this is individual portrait motion, not articulated character animation.
+- Live provider availability, Android hardware playback and result-pane navigation remain acceptance checks. The Linux lab uses only synthetic TV fixtures, never private archive credentials.
+
+### One-step TV lineup preparation
+
+On upgrade, accept the Prepare TV lineup prompt from Home, or select it in Skin Settings. The scan is resumable and tests due visible streams sequentially. It can take hours on a large lineup. Exact supported duplicate backups and repeat playback failures may be reversibly paused; favourites, racing, custom groups and uncertain or unsupported sources remain protected. A later run may be necessary to verify failures at least 15 minutes apart. Actual streaming access depends on the device, region and provider; the isolated Linux Kodi lab uses synthetic channels, not live provider accounts.
