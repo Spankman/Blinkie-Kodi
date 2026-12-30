@@ -134,6 +134,34 @@ def prepare():
         with zipfile.ZipFile(packages[0]) as package:
             package.extractall(ADDONS)
         report[name]=ET.parse(ADDONS/name/"addon.xml").getroot().get("version")
+    # Inject only into the isolated extracted test copy, never the packaged code.
+    # Bypass token entry but exercise Archive.board's production hash and parser.
+    addon=ADDONS/"script.blinkie.setup"/"monty.py"
+    src=addon.read_text()
+    fixture='''        archive = None'''
+    assert src.count(fixture)==1
+    src=src.replace(fixture,'''        archive = _lab_archive()''')
+    helper='''def _lab_archive():
+    import io
+    day = day_now()
+    root = "runs/" + day + "/synthetic/"
+    board = b"SYNTHETIC LAB REPORT - no real selections\\nExample Race | Fixture horse"
+    names = ("day-board.txt", "traditional-best-bets.txt")
+    index = {"date":day, "schema":"monty.private-result-index.v1",
+             "tickets":{n:root+n for n in names},
+             "board_sha256":{n:hashlib.sha256(board).hexdigest() for n in names}}
+    class Fixture:
+        def open(self, request, timeout):
+            path = request.full_url.split("/contents/",1)[1].split("?",1)[0]
+            if path == "daily/"+day+"/latest.json":
+                return io.BytesIO(json.dumps(index).encode())
+            if path in (root+n for n in names):
+                return io.BytesIO(board)
+            raise OSError("Synthetic lab only")
+    return Archive("synthetic-lab-token", day, Fixture())
+
+'''
+    addon.write_text(src.replace("def launch():", helper+"def launch():",1))
     phase("write_synthetic_settings_and_lineup")
     write_settings(PROFILE/"guisettings.xml",{
         "services.webserver":"false","services.esenabled":"true",
@@ -317,6 +345,41 @@ def run():
         rpc("Input.Select")
         current=eventually(channel_label,lambda value:value=="Sky Racing 2 HD",seconds=30)
         check("monty_sky2_fixture_switch",current=="Sky Racing 2 HD",current)
+        rpc("Input.Left")
+        eventually(focused,lambda value:value=="Sky Racing 1",seconds=10)
+        rpc("Input.Left")
+        eventually(focused,lambda value:value=="Adelaide Theory",seconds=10)
+        rpc("Input.Left")
+        eventually(focused,lambda value:value=="RMA",seconds=10)
+        rpc("Input.Select")
+        current=eventually(focused,lambda value:value=="Back to Monty categories",seconds=15)
+        check("monty_report_runtime_focus",current=="Back to Monty categories",current)
+        time.sleep(1)
+        report_shot=RESULTS/"monty-report-preview.png"
+        subprocess.run(["import","-window","root",str(report_shot)],check=True,timeout=15)
+        crop_left=f"{860*width//1920}x{680*height//1080}+{42*width//1920}+{251*height//1080}"
+        raw=subprocess.check_output(["convert",str(report_shot),"-crop",crop_left,"+repage","-depth","8","rgb:-"],timeout=15)
+        ink=sum(1 for i in range(0,len(raw),3) if max(raw[i:i+3])<90)
+        check("monty_report_text_visible",ink>100,ink)
+        raw=subprocess.check_output(["convert",str(report_shot),"-crop",crop,"+repage","-depth","8","rgb:-"],timeout=15)
+        colorful=sum(1 for i in range(0,len(raw),3) if max(raw[i:i+3])-min(raw[i:i+3])>80)/(len(raw)//3)
+        check("monty_report_retains_video",colorful>.25,round(colorful,3))
+        rpc("Input.Right")
+        eventually(focused,lambda value:value=="Sky Racing 1",seconds=10)
+        rpc("Input.Down")
+        eventually(focused,lambda value:value=="Enlarge video",seconds=10)
+        rpc("Input.Select")
+        time.sleep(2)
+        full_shot=RESULTS/"monty-enlarged-video.png"
+        subprocess.run(["import","-window","root",str(full_shot)],check=True,timeout=15)
+        raw=subprocess.check_output(["convert",str(full_shot),"-depth","8","rgb:-"],timeout=15)
+        colorful=sum(1 for i in range(0,len(raw),3) if max(raw[i:i+3])-min(raw[i:i+3])>80)/(len(raw)//3)
+        check("monty_enlarged_video",colorful>.5,round(colorful,3))
+        rpc("Input.Back")
+        current=eventually(focused,lambda value:value=="Enlarge video",seconds=15)
+        check("monty_return_from_enlarged",current=="Enlarge video",current)
+        rpc("Input.Back")
+        eventually(focused,lambda value:value=="RMA",seconds=10)
         for player in rpc("Player.GetActivePlayers"): rpc("Player.Stop",{"playerid":player["playerid"]})
         rpc("Input.Back")
         eventually(focused,lambda value:value=="Monty Racing",seconds=15)
