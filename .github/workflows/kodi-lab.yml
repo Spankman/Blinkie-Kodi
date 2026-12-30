@@ -1,0 +1,47 @@
+name: Blinkie Kodi runtime lab (no deployment)
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tools/kodi_lab.py'
+      - 'tools/test_kodi_lab.py'
+      - 'tools/kodi-lab.Dockerfile'
+      - '.github/workflows/kodi-lab.yml'
+      - 'extras/setup/**'
+      - 'tools/build.py'
+permissions:
+  contents: read
+jobs:
+  omega-runtime:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build candidate skin and companions
+        run: |
+          git clone --depth 1 --filter=blob:none --sparse --branch 21.2-Omega https://github.com/xbmc/xbmc.git upstream
+          git -C upstream sparse-checkout set addons/skin.estuary
+          python -m pip install Pillow
+          python tools/build.py upstream/addons/skin.estuary
+      - name: Test lab progress reporting offline
+        run: python -m unittest discover -s tools -p test_kodi_lab.py -v
+      - name: Build isolated real Kodi 21.2 runtime
+        run: docker build -f tools/kodi-lab.Dockerfile -t blinkie-kodi-lab tools
+      - name: Run synthetic PVR and UI acceptance tests
+        timeout-minutes: 12
+        run: |
+          mkdir -p lab-results
+          chmod 777 lab-results
+          printf '%s\n' 'Container requested; report.json indicates Python entry.' > lab-results/container-start.txt
+          docker run --rm --network none -v "$PWD:/repo:ro" -v "$PWD/lab-results:/results" blinkie-kodi-lab
+      - name: Save synthetic-only runtime evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: blinkie-kodi-runtime-lab
+          path: lab-results/
+          if-no-files-found: warn
+          retention-days: 7
