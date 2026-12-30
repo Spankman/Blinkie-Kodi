@@ -29,6 +29,34 @@ def normalized(value):
     return " ".join(unicodedata.normalize("NFKC", value).casefold().split())
 
 
+QUALITY_LABELS = {"hd": 0, "720p": 0, "fhd": 1, "full hd": 1, "1080p": 1,
+                  "sd": 2, "480p": 2, "576p": 2}
+_QUALITY = "|".join(sorted(QUALITY_LABELS, key=len, reverse=True))
+
+
+def name_quality(value):
+    """Strip only explicit trailing quality labels; never regions or timeshifts."""
+    name = normalized(value)
+    match = re.fullmatch(r"(.+?)(?:\s+|\s*[-–:]\s*)(" + _QUALITY + r")", name)
+    if not match:
+        match = re.fullmatch(r"(.+?)\s*\((" + _QUALITY + r")\)", name)
+    if not match:
+        match = re.fullmatch(r"(.+?)\s*\[(" + _QUALITY + r")\]", name)
+    return (match[1].strip(), QUALITY_LABELS[match[2]]) if match else (name, 3)
+
+
+def duplicate_key(value):
+    return name_quality(value)[0]
+
+
+def quality(row):
+    return name_quality(row["name"])[1]
+
+
+def test_rank(row):
+    return (quality(row), rank(row))
+
+
 def timestamp(value):
     if not re.fullmatch(r"\d{14} [+-]\d{4}", value or ""):
         raise ValueError("Missing timezone or incomplete XMLTV time")
@@ -263,7 +291,7 @@ def match_channels(rows, channels, health, records, now, index, collisions, clie
 def clusters(rows, guide):
     names = collections.defaultdict(list)
     for row in rows:
-        names[normalized(row["name"])].append(row)
+        names[duplicate_key(row["name"])].append(row)
     duplicates = {name: group for name, group in names.items() if len(group) > 1}
     verified = []
     for group in duplicates.values():
@@ -310,6 +338,8 @@ def backup_reason(keeper, row, memberships, protected, group_names=None):
     reason = keeper_reason(keeper, memberships)
     if reason:
         return reason
+    if quality(row) < quality(keeper):
+        return "Preferred quality label is protected"
     kid = keeper["channel"]["channelid"]
     if cid == kid:
         return "Same Kodi identity - unsafe to hide"
@@ -328,8 +358,11 @@ def keeper_pairs(group, keeper, memberships, protected):
 
 
 def best_keeper(group, memberships, protected):
-    # Maximise safe exclusions, then use the existing health/Australia ranking.
-    return min(group, key=lambda r: (-len(keeper_pairs(group, r, memberships, protected)), rank(r)))
+    # Prefer the highest-priority working label that has safe exclusions.
+    # Preserve coverage and existing ranking within that quality tier.
+    return min(group, key=lambda r: (
+        not bool(keeper_pairs(group, r, memberships, protected)), quality(r),
+        -len(keeper_pairs(group, r, memberships, protected)), rank(r)))
 
 
 def plan(verified, memberships, protected):
@@ -344,8 +377,8 @@ def mapped_ids(verified):
 
 
 def source_label(row):
-    return "{} · #{} · {} · {}".format(
-        row["source"], (row["channel"].get("channelnumber") if row["channel"] else row["number"]) or "?",
+    return "{} · {} · #{} · {} · {}".format(
+        row["name"], row["source"], (row["channel"].get("channelnumber") if row["channel"] else row["number"]) or "?",
         row["health"], ", ".join(sorted(row["groups"])) or "No playlist group")
 
 
@@ -364,7 +397,7 @@ def test_candidates(verified, limit=MAX_PLAYBACK_TESTS):
     seen = set()
     result = []
     for group in verified:
-        for row in sorted(group, key=rank):
+        for row in sorted(group, key=test_rank):
             c = row["channel"]
             if c and row["health"] not in ("confirmed", "played") and c["channelid"] not in seen:
                 seen.add(c["channelid"])
@@ -428,6 +461,9 @@ def check_playback(health, store, channel, progress, monitor, cancelled, seconds
     stopped = False
     stable = None
     started = None
+    seen_active = False
+    idle_ticks = 0
+    terminated = False
     health.start_channel(channel)
     try:
         for tick in range(1, seconds + SUSTAIN_SECONDS + 1):
@@ -436,12 +472,20 @@ def check_playback(health, store, channel, progress, monitor, cancelled, seconds
                 break
             progress(tick)
             pid = active_test_player(health, channel)
-            if probe.terminal == "failed":
-                state = "failed"
-                break
-            if probe.terminal in ("stopped", "ended"):
-                state = "interrupted"
-                break
+            # Kodi Player callbacks are global and may arrive from the previous
+            # tune. Never let such a callback interrupt the current active item.
+            if pid is not None:
+                seen_active = True
+                idle_ticks = 0
+                probe.terminal = None
+            elif seen_active and not probe.isPlaying():
+                idle_ticks += 1
+                if idle_ticks >= 2 and probe.terminal in ("failed", "stopped", "ended"):
+                    state = "failed" if probe.terminal == "failed" else "interrupted"
+                    terminated = True
+                    break
+            else:
+                idle_ticks = 0
             signal = stream_signal(health, probe, pid) if pid is not None else None
             if signal != stable:
                 stable, started = signal, tick if signal else None
@@ -458,9 +502,8 @@ def check_playback(health, store, channel, progress, monitor, cancelled, seconds
             if health.rpc("Player.Stop", {"playerid": pid}) != "OK":
                 raise RuntimeError("Could not stop test playback. Stop it before continuing.")
             stopped = True
-    # Only continue after a verified stop or terminal callback and an idle player.
-    # A timed-out asynchronous tune that never opened may still be pending.
-    safe = stopped or probe.terminal in ("failed", "stopped", "ended")
+    # A callback alone cannot establish that this tune has finished.
+    safe = stopped or terminated
     if not safe and state == "timeout":
         state = "pending"
     if state == "played":
@@ -475,12 +518,32 @@ def check_playback(health, store, channel, progress, monitor, cancelled, seconds
                 break
             # Detect external playback during the stop; never stop it.
             active_test_player(health, channel)
-    return state, safe and state not in ("cancelled", "interrupted")
+    return state, safe and state != "cancelled"
 
 
 def recent_attempt(health, row, attempts, now):
     record = attempts.get(health.identity(row["channel"]))
     return record if record and 0 <= now - record[1] < RETEST_COOLDOWN else None
+
+
+def automatic_candidates(health, verified, attempts, now):
+    """Queue preferred copies until an already-working keeper is encountered."""
+    queue, seen = [], set()
+    skipped = 0
+    for group_id, group in enumerate(verified):
+        keeper = False
+        for row in sorted(group, key=test_rank):
+            channel = row["channel"]
+            if not channel or channel["channelid"] in seen:
+                continue
+            seen.add(channel["channelid"])
+            if row["health"] in ("confirmed", "played"):
+                keeper = True
+            elif keeper or recent_attempt(health, row, attempts, now):
+                skipped += 1
+            else:
+                queue.append((group_id, row))
+    return queue, skipped
 
 
 def auto_test(health, store, d, verified):
@@ -493,65 +556,77 @@ def auto_test(health, store, d, verified):
         return
     attempts = store.duplicate_attempts()
     now = time.time()
-    # Delay new playback after an unresolved asynchronous open.
     if any(state == "pending" and 0 <= now - checked < RETRY_SECONDS
            for state, checked in attempts.values()):
         d.ok(TITLE, "A previous tune may still be pending. Wait 15 seconds and stop any remaining playback before retrying.")
         return
-    automatic = [r for r in candidates if not recent_attempt(health, r, attempts, now)]
+    automatic, skipped = automatic_candidates(health, verified, attempts, now)
     labels = []
     for row in candidates:
         prior = recent_attempt(health, row, attempts, now)
-        labels.append(row["name"] + " · " + source_label(row)
-                      + (" | Recent test: " + prior[0] if prior else ""))
+        labels.append(source_label(row) + (" | Recent test: " + prior[0] if prior else ""))
     choice = d.select("Choose playback tests",
-                      ["Automatic batch ({} ready, up to {})".format(len(automatic), MAX_PLAYBACK_TESTS)] + labels)
+                      ["Automatic batch (HD first, up to {})".format(MAX_PLAYBACK_TESTS)] + labels)
     if choice < 0:
         return
-    rows = automatic[:MAX_PLAYBACK_TESTS] if choice == 0 else [candidates[choice-1]]
+    queue = automatic if choice == 0 else [(0, candidates[choice-1])]
+    skipped = skipped if choice == 0 else 0
+    cap = min(len(queue), MAX_PLAYBACK_TESTS)
     seconds = PLAYBACK_SECONDS if choice == 0 else RETRY_SECONDS
-    if not rows:
-        d.ok(TITLE, "Recent tests are skipped for 15 minutes. Select an individual channel for a longer recheck.")
+    if not queue:
+        d.ok(TITLE, "Working copies or recent tests already cover this batch. Select an individual channel to recheck.")
         return
-    if not d.yesno(TITLE, "Test {} matching-schedule channel(s)? Up to {} seconds to load, "
-                   "then 3 seconds to confirm. No channels are hidden.".format(len(rows), seconds)):
+    if not d.yesno(TITLE, "Test up to {} channels? HD first; stop testing a group once a copy works. "
+                   "Up to {} seconds to load, then 3 seconds to confirm. No channels hidden.".format(cap, seconds)):
         return
     progress = health.xbmcgui.DialogProgress()
     monitor = health.xbmc.Monitor()
     progress.create(TITLE, "Testing duplicate playback")
     results = collections.Counter()
+    completed_groups = set()
     halt = ""
+    remaining = len(queue)
     try:
-        for i, row in enumerate(rows):
+        for group_id, row in queue:
+            if group_id in completed_groups:
+                skipped += 1
+                remaining -= 1
+                continue
+            if sum(results.values()) >= cap:
+                # Still count later copies of a successful group as skipped.
+                continue
             if progress.iscanceled() or monitor.abortRequested():
                 halt = "Cancelled."
                 break
+            i = sum(results.values())
+            remaining -= 1
             try:
                 outcome, safe = check_playback(
                     health, store, row["channel"],
-                    lambda tick: progress.update(min(99, int(100 * (i + min(tick/(seconds+SUSTAIN_SECONDS), 1)) / len(rows))),
-                                                 "Testing {}/{}: {}".format(i+1, len(rows), row["name"])),
+                    lambda tick: progress.update(min(99, int(100 * (i + min(tick/(seconds+SUSTAIN_SECONDS), 1)) / cap)),
+                                                 "Testing {}/{}: {}".format(i+1, cap, row["name"])),
                     monitor, progress.iscanceled, seconds)
             except Exception as exc:
                 results["interrupted"] += 1
                 halt = "Stopped: " + str(exc)
                 break
             results[outcome] += 1
+            if outcome == "played" and health.status(store.records().get(
+                    health.identity(row["channel"]))) in ("played", "confirmed"):
+                completed_groups.add(group_id)
             if not safe:
                 halt = ("Tune may still be pending; stop any remaining playback before restarting."
                         if outcome == "pending" else "Test stopped before next channel.")
                 break
     finally:
         progress.close()
-    d.ok(TITLE, "Video: {} | Audio/AV only: {} | Player errors: {}\n"
-         "Timed out: {} | Interrupted: {} | Not tested: {}\n{}\n"
-         "No channels hidden. Audio/AV-only needs picture confirmation. "
-         "Reopen Duplicate Channels to check exclusions.".format(
+    d.ok(TITLE, "Video: {} | Audio/AV: {}\nErrors: {} | Timed out: {}\n"
+         "Interrupted: {} | Not tested: {}\nSkipped: {} | No channels hidden.".format(
              results["played"], results["audio"] + results["signal"], results["failed"],
              results["timeout"] + results["pending"], results["cancelled"] + results["interrupted"],
-             len(rows) - sum(results.values()), (halt or "Batch complete.") +
-             (" Skipped recent: {}.".format(len(candidates)-len(automatic)) if choice == 0 else "")))
-
+             remaining, skipped))
+    if halt:
+        d.ok(TITLE, halt)
 
 def native_favourite_ids(health, channels, relevant):
     """Protect exact Kodi Omega PVR identities, not display names or group IDs."""
@@ -636,8 +711,8 @@ def snapshot(health, store, d):
     addon = health.merge_addon()
     profile = Path(health.xbmcvfs.translatePath(addon.getAddonInfo("profile")))
     rows = read_rows(health, profile)
-    candidates = collections.Counter(normalized(r["name"]) for r in rows)
-    ids = {r["epg"] for r in rows if candidates[normalized(r["name"])] > 1 and r["epg"]}
+    candidates = collections.Counter(duplicate_key(r["name"]) for r in rows)
+    ids = {r["epg"] for r in rows if candidates[duplicate_key(r["name"])] > 1 and r["epg"]}
     now = int(time.time())
     guide = {}
     if ids:
@@ -709,8 +784,8 @@ def confirm_exclusions(health, store, d, pairs):
         d.ok(TITLE, "No safe exclusions for this keeper. Review reasons or test playback first.")
         return
     pairs = pairs[:MAX_BATCH]
-    lines = "\n".join("{} · #{} → #{}".format(b["name"], b["channel"].get("channelnumber"),
-                                                  k["channel"].get("channelnumber")) for k,b in pairs)
+    lines = "\n".join("{} #{} → {} #{}".format(b["name"], b["channel"].get("channelnumber"),
+                                                  k["name"], k["channel"].get("channelnumber")) for k,b in pairs)
     if not d.yesno(TITLE, "Hide {} matching-guide backup(s) on the next normal merge?\n{}\n"
                    "Restore via Paused channels. No immediate merge.".format(len(pairs), lines)):
         return

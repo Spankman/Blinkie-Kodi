@@ -114,7 +114,7 @@ class Store:
                         "SELECT client,uid,name,state,checked FROM duplicate_tests")}
 
     def save_duplicate_attempt(self, key, state, now=None):
-        if not key or state not in ("played", "audio", "signal", "timeout", "failed", "pending"):
+        if not key or state not in ("played", "audio", "signal", "timeout", "failed", "pending", "interrupted"):
             return
         now = int(time.time() if now is None else now)
         with closing(self.connect()) as conn, conn:
