@@ -1,0 +1,185 @@
+"""Real Linux Kodi Omega lab. No user profile, provider access or deployment.
+The local Merge-shaped fixture is synthetic, not the actual IPTV Merge service.
+The container is network-isolated and only loopback HTTP/RPC is used.
+"""
+import base64
+import datetime as dt
+import http.server
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import threading
+import time
+import urllib.parse
+import urllib.request
+import xml.etree.ElementTree as ET
+import zipfile
+
+RESULTS=Path(sys.argv[1])
+PACKAGES=Path(sys.argv[2])
+HOME=Path.home()
+PROFILE=HOME/".kodi"/"userdata"
+ADDONS=HOME/".kodi"/"addons"
+COUNT=2171
+BASE=2084
+PORT=8097
+RPC_PORT=18080
+PASSWORD="lab-only-local"
+groups=["Australia","Canada","New Zealand","United Kingdom","United States"]
+report={"scope":"Real Linux Kodi + native PVR, synthetic Merge-shaped local HTTP fixture; not Android or actual provider integration","checks":{}}
+
+def check(name, condition, value=None):
+    report["checks"][name]={"passed":bool(condition),"value":value}
+    print(name, condition, value, flush=True)
+    if not condition:
+        raise AssertionError(name)
+
+def eventually(call, pred=lambda x: bool(x), seconds=90):
+    until=time.monotonic()+seconds
+    last=None
+    while time.monotonic()<until:
+        try:
+            last=call()
+            if pred(last): return last
+        except Exception as exc:
+            last=repr(exc)
+        time.sleep(2)
+    raise RuntimeError("condition timed out: "+str(last)[:700])
+
+def rpc(method,params=None):
+    payload={"jsonrpc":"2.0","id":1,"method":method}
+    if params is not None: payload["params"]=params
+    req=urllib.request.Request(f"http://127.0.0.1:{RPC_PORT}/jsonrpc",data=json.dumps(payload).encode(),headers={"Content-Type":"application/json","Authorization":"Basic "+base64.b64encode(("kodi:"+PASSWORD).encode()).decode()})
+    with urllib.request.urlopen(req,timeout=8) as response:
+        data=json.load(response)
+    if "error" in data: raise RuntimeError(str(data["error"]))
+    return data["result"]
+
+def addon_enabled(addon):
+    return rpc("Addons.GetAddonDetails",{"addonid":addon,"properties":["enabled"]})["addon"]["enabled"]
+
+def enable(addon):
+    if not addon_enabled(addon):
+        rpc("Addons.SetAddonEnabled",{"addonid":addon,"enabled":True})
+        eventually(lambda:addon_enabled(addon),seconds=30)
+
+def channels():
+    return rpc("PVR.GetChannels",{"channelgroupid":"alltv","properties":["channel","clientid","uniqueid"]})["channels"]
+
+def write_settings(path, values):
+    root=ET.Element("settings",version="2")
+    for k,v in values.items(): ET.SubElement(root,"setting",id=k).text=str(v)
+    path.parent.mkdir(parents=True,exist_ok=True)
+    ET.ElementTree(root).write(path,encoding="utf-8",xml_declaration=True)
+
+def prepare():
+    if PROFILE.exists(): raise RuntimeError("Lab requires a fresh isolated profile")
+    PROFILE.mkdir(parents=True)
+    ADDONS.mkdir(parents=True)
+    for name in ("skin.blinkie","script.blinkie.setup"):
+        packages=list((PACKAGES/name).glob(name+"-*.zip"))
+        if len(packages)!=1: raise RuntimeError("Expected exactly one candidate "+name)
+        with zipfile.ZipFile(packages[0]) as package:
+            package.extractall(ADDONS)
+        report[name]=ET.parse(ADDONS/name/"addon.xml").getroot().get("version")
+    write_settings(PROFILE/"guisettings.xml",{
+        "services.webserver":"true","services.webserverport":RPC_PORT,
+        "services.webserverusername":"kodi","services.webserverpassword":PASSWORD,
+        "services.webserverauthentication":"true","services.zeroconf":"false",
+        "lookandfeel.skin":"skin.estuary","pvrmanager.syncchannelgroups":"true",
+        "addons.unknownsources":"false","addons.updatemode":"2"
+    })
+    folder=PROFILE/"addon_data/plugin.program.iptv.merge"
+    folder.mkdir(parents=True)
+    guide=folder/"epg.xml"
+    playlist=folder/"playlist.m3u8"
+    settings_dir=PROFILE/"addon_data/pvr.iptvsimple"
+    write_settings(settings_dir/"instance-settings-1.xml",{
+        "kodi_addon_instance_name":"Migrated Add-on Config","kodi_addon_instance_enabled":"false",
+        "m3uPathType":"1","m3uUrl":""
+    })
+    write_settings(settings_dir/"instance-settings-2.xml",{
+        "kodi_addon_instance_name":"IPTV Merge","kodi_addon_instance_enabled":"true",
+        "m3uPathType":"1","m3uUrl":f"http://127.0.0.1:{PORT}/playlist.m3u8",
+        "m3uPath":f"http://127.0.0.1:{PORT}/playlist.m3u8","m3uCache":"false",
+        "m3uRefreshMode":"1","m3uRefreshIntervalMins":"5","epgPathType":"0","epgPath":str(guide),
+        "epgCache":"false","startNum":"1"
+    })
+    lines=['#EXTM3U x-tvg-url="'+str(guide)+'"']
+    tv=ET.Element("tv")
+    now=dt.datetime.now(dt.timezone.utc).replace(minute=0,second=0,microsecond=0)
+    def fmt(t): return t.strftime("%Y%m%d%H%M%S +0000")
+    for i in range(COUNT):
+        alias=i if i<BASE else i-BASE
+        name=f"Lab Channel {alias:04d}"
+        region=groups[i%len(groups)]
+        provider="Samsung TV Plus" if i<BASE else "Plex Live"
+        lines.extend([f'#EXTINF:-1 tvg-id="lab-{i}" group-title="{region};{provider};News", {name}',
+                      f"http://127.0.0.1:{PORT}/stream.ts?channel={i}"])
+        ch=ET.SubElement(tv,"channel",id=f"lab-{i}")
+        ET.SubElement(ch,"display-name").text=name
+        for hour in range(-1,5):
+            p=ET.SubElement(tv,"programme",channel=f"lab-{i}",start=fmt(now+dt.timedelta(hours=hour)),stop=fmt(now+dt.timedelta(hours=hour+1)))
+            ET.SubElement(p,"title").text=f"Synthetic show {alias:04d} / {hour}"
+    playlist.write_text("\n".join(lines)+"\n")
+    ET.ElementTree(tv).write(guide,encoding="utf-8",xml_declaration=True)
+    clip=folder/"stream.ts"
+    subprocess.run(["ffmpeg","-hide_banner","-loglevel","error","-f","lavfi","-i","testsrc2=size=320x180:rate=25","-t","60","-c:v","mpeg2video","-f","mpegts",str(clip)],check=True)
+    return folder
+
+def run():
+    folder=prepare()
+    class Handler(http.server.SimpleHTTPRequestHandler):
+        def __init__(self,*a,**k): super().__init__(*a,directory=str(folder),**k)
+        def log_message(self,*a): pass
+    server=http.server.ThreadingHTTPServer(("127.0.0.1",PORT),Handler)
+    threading.Thread(target=server.serve_forever,daemon=True).start()
+    out=(RESULTS/"kodi-stdout.txt").open("w")
+    process=subprocess.Popen(["kodi","--standalone","--debug"],stdout=out,stderr=subprocess.STDOUT)
+    try:
+        version=eventually(lambda:rpc("Application.GetProperties",{"properties":["version"]})["version"],seconds=120)
+        check("real_kodi_21_2",version.get("major")==21 and version.get("minor")==2,version)
+        enable("pvr.iptvsimple")
+        pvr=rpc("Addons.GetAddonDetails",{"addonid":"pvr.iptvsimple","properties":["version","enabled"]})["addon"]
+        check("real_iptv_simple_omega",pvr["version"].startswith("21."),pvr)
+        live=eventually(channels,lambda c:len(c)==COUNT,seconds=180)
+        check("all_2171_channels_imported",len(live)==COUNT,len(live))
+        clients=rpc("PVR.GetClients")["clients"]
+        check("single_active_merge_instance",len(clients)==1 and clients[0]["addonid"]=="pvr.iptvsimple" and clients[0]["instanceid"]==2,clients)
+        identities={(c["clientid"],c["uniqueid"]) for c in live}
+        check("unique_channel_identities",len(identities)==COUNT,len(identities))
+        group_names={g["label"] for g in rpc("PVR.GetChannelGroups",{"channeltype":"tv"})["channelgroups"]}
+        check("country_and_provider_groups",set(groups+["Samsung TV Plus","Plex Live","News"])<=group_names,sorted(group_names))
+        first=live[0]["channelid"]
+        guide=eventually(lambda:rpc("PVR.GetBroadcasts",{"channelid":first})["broadcasts"],seconds=120)
+        check("guide_loaded",len(guide)>0,len(guide))
+        rpc("Player.Open",{"item":{"channelid":first}})
+        playing=eventually(lambda:rpc("Player.GetActivePlayers"),lambda p:any(v["type"]=="video" for v in p),seconds=60)
+        check("synthetic_live_playback",bool(playing),playing)
+        for player in playing: rpc("Player.Stop",{"playerid":player["playerid"]})
+        enable("script.blinkie.setup")
+        enable("skin.blinkie")
+        rpc("Settings.SetSettingValue",{"setting":"lookandfeel.skin","value":"skin.blinkie"})
+        skin=eventually(lambda:rpc("Settings.GetSettingValue",{"setting":"lookandfeel.skin"})["value"],lambda s:s=="skin.blinkie",seconds=45)
+        check("candidate_skin_loaded",skin=="skin.blinkie",skin)
+        rpc("GUI.ActivateWindow",{"window":"tvchannels"})
+        time.sleep(4)
+        subprocess.run(["import","-window","root",str(RESULTS/"tv-channels.png")],check=False)
+        report["passed"]=True
+    finally:
+        try: rpc("Application.Quit")
+        except Exception: pass
+        try: process.wait(timeout=20)
+        except subprocess.TimeoutExpired: process.terminate()
+        server.shutdown()
+        out.close()
+        log=HOME/".kodi/temp/kodi.log"
+        if log.exists(): shutil.copyfile(log,RESULTS/"kodi.log")
+
+try:
+    run()
+finally:
+    (RESULTS/"report.json").write_text(json.dumps(report,indent=2))
