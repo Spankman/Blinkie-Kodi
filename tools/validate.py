@@ -282,11 +282,11 @@ def main(output, release=False, publish=False):
         addon_id = filename.rsplit("-", 1)[0]
         with zipfile.ZipFile(output / filename) as archive:
             require(archive.testzip() is None, "Corrupt groups ZIP")
-            names = {"addon.xml", ".iptv_merge", "default.py", "grouping.py"}
+            names = {"addon.xml", ".iptv_merge", "default.py", "grouping.py", "smart_rules.py"}
             require(set(archive.namelist()) == {f"{addon_id}/{name}" for name in names},
                     "Unexpected groups package members")
             manifest = ET.fromstring(archive.read(f"{addon_id}/addon.xml"))
-            require(manifest.get("id") == addon_id and manifest.get("version") == "0.4.1",
+            require(manifest.get("id") == addon_id and manifest.get("version") == "0.4.2",
                     "Incorrect groups manifest")
             integration = json.loads(archive.read(f"{addon_id}/.iptv_merge"))
             epgs = {
@@ -299,7 +299,7 @@ def main(output, release=False, publish=False):
             if addon_id == "plugin.program.blinkie.countrygroups":
                 expected["configure"] = "plugin://slyguy.samsung.tv.plus/?_=configure_merge"
             require(integration == expected, "Groups must preserve existing EPG source")
-            for name in ("default.py", "grouping.py"):
+            for name in ("default.py", "grouping.py", "smart_rules.py"):
                 compile(archive.read(f"{addon_id}/{name}"), name, "exec")
         require(any(href == label == filename for href, label, _ in entries),
                 "Root listing is missing groups installer")

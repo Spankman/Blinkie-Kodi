@@ -51,6 +51,42 @@ class SmartTests(unittest.TestCase):
         p,u=smart.propose([[a,b,c,d]],{}, {1:{1},2:{1},3:{2},4:{1}},{2},{1:"Australia",2:"Custom"},dup)
         self.assertEqual(p[0][1],[])
 
+    def test_export_same_adapter_only_and_restore(self):
+        a,b,c=row(1),row(2,groups=("New Zealand",)),row(3,groups=("United Kingdom",))
+        for i,r in enumerate((a,b,c),1):
+            r.update(slug="2."+str(i),epg=str(i))
+        c["provider"]="slyguy.plex.live"
+        membership={1:{1},2:{2},3:{3}}
+        names={1:"Australia",2:"New Zealand",3:"United Kingdom"}
+        health=MagicMock()
+        health.identity.side_effect=lambda c:(1,c["channelid"],"TV")
+        p,_=smart.propose([[a,b,c]],{},membership,set(),names,dup)
+        rules=smart.export_plans(p,membership,names,health,{})
+        self.assertEqual(len(rules),1)
+        key=next(iter(rules))
+        self.assertEqual(len(rules[key]["backups"]),1)
+        with tempfile.TemporaryDirectory() as tmp:
+            store=MagicMock(); store.connect.side_effect=lambda:sqlite3.connect(Path(tmp)/"health.db")
+            ledger=smart.Consolidation(store)
+            ledger.save(rules)
+            self.assertEqual(ledger.rules(),rules)
+            ledger.restore(key)
+            self.assertEqual(ledger.rules(),{})
+
+    def test_export_extends_approved_rule_without_replacing_backups(self):
+        a,b,c=row(1),row(2,groups=("New Zealand",)),row(3,groups=("United Kingdom",))
+        for i,r in enumerate((a,b,c),1):
+            r.update(slug="2."+str(i),epg=str(i))
+        health=MagicMock()
+        health.identity.side_effect=lambda c:(1,c["channelid"],"TV")
+        members={1:{1,2},2:{2},3:{3}}
+        names={1:"Australia",2:"New Zealand",3:"United Kingdom"}
+        old=smart.export_plans([(a,[b],["New Zealand"],"")],members,names,health,{})
+        a["groups"]=frozenset({"Australia","New Zealand"})
+        new=smart.export_plans([(a,[c],["United Kingdom"],"")],members,names,health,old)
+        self.assertEqual(len(next(iter(new.values()))["backups"]),2)
+        self.assertEqual(next(iter(new.values()))["keeper"]["groups"],["Australia"])
+
     def test_register_survives_reopen_preserves_other_tables(self):
         with tempfile.TemporaryDirectory() as tmp:
             path=Path(tmp)/"test.db"

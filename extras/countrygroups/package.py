@@ -24,7 +24,7 @@ def packages():
         manifest = ET.parse(source / "addon.xml").getroot()
         manifest.set("id", addon_id)
         manifest.set("name", title)
-        manifest.set("version", "0.4.1")
+        manifest.set("version", "0.4.2")
         manifest.find("./requires/import[@addon='slyguy.samsung.tv.plus']").attrib.update(
             addon=provider, version=provider_version)
         manifest.find("./requires/import[@addon='script.module.slyguy']").set("version", library_version)
@@ -52,7 +52,8 @@ def packages():
         py = py.replace('TITLE = "Blinkie Country Groups"', "TITLE = " + repr(title))
         contents = {"addon.xml": ET.tostring(manifest, encoding="utf-8", xml_declaration=True),
                     ".iptv_merge": json.dumps(config).encode(), "default.py": py.encode(),
-                    "grouping.py": (source / "grouping.py").read_bytes()}
+                    "grouping.py": (source / "grouping.py").read_bytes(),
+                    "smart_rules.py": (source / "smart_rules.py").read_bytes()}
         output = root / (addon_id + "-" + manifest.get("version") + ".zip")
         with ZipFile(output, "w", ZIP_DEFLATED) as archive:
             for name, data in contents.items():
