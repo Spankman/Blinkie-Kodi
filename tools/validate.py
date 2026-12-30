@@ -88,7 +88,7 @@ def validate_live_preview(read_xml):
             "Native guide grid layouts changed")
 
     for root, condition, width, left, top, bid in (
-            (read_xml("Includes_PVR"), CHANNELS, 640, 190, 85, CHANNEL_PREVIEW_ID),
+            (read_xml("Includes_PVR"), CHANNELS, 640, 190, 135, CHANNEL_PREVIEW_ID),
             (guide, GUIDE, 480, 1410, 0, GUIDE_PREVIEW_ID)):
         previews = root.findall(".//control[@type='group'][description='Blinkie live TV preview']")
         require(len(previews) == 1, "Expected exactly one preview per TV layout")

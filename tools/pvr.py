@@ -126,24 +126,27 @@ def apply_live_preview(xml):
     # A 640×360 preview has just over twice the area of 440×247.
     # Move channel/programme details below it, rather than covering the list.
     compact.find("width").text = "830"
-    compact.find("top").text = "485"
+    compact.find("top").text = "535"
     labels = compact.findall("./control[@type='label']")
     labels[0].find("height").text = "50"
     labels[1].find("top").text = "55"
-    labels[1].find("height").text = "45"
+    labels[1].find("height").text = "125"
     for bar in compact.findall("./control[@type='progress']"):
-        bar.find("top").text = "105"
+        bar.find("top").text = "185"
     origin_label(heading, 215)
-    origin_label(compact, 120)
+    origin_label(compact, 205)
     for node in list(panel):
         if node.get("type") in ("label", "textbox") and node.findtext("top") in ("365", "410", "465"):
             alt = alternative(panel, node, CHANNELS)
-            alt.find("top").text = {"365":"650", "410":"705", "465":"755"}[node.findtext("top")]
+            alt.find("top").text = {"365":"780", "410":"835", "465":"885"}[node.findtext("top")]
             if alt.get("type") == "label":
                 alt.find("height").text = "50"
-    preview(panel, CHANNELS, 190, 85, 640, CHANNEL_PREVIEW_ID, "73")
+    preview(panel, CHANNELS, 190, 135, 640, CHANNEL_PREVIEW_ID, "73")
     scrollbar = unique(root, "./include[@name='EpgGrid']/definition/control[@id='60']")
     grid = unique(root, "./include[@name='EpgGrid']/definition/control[@type='epggrid']")
+    # Reserve room above the footer for a full 16:9 Guide preview and caption.
+    grid.find("bottom").text = "435"
+    scrollbar.find("bottom").text = "442"
     for kind in ("channellayout", "focusedchannellayout"):
         layout = unique(grid, f"./{kind}")
         number = unique(layout, "./control[@type='label'][left='2']")
@@ -177,9 +180,15 @@ def apply_live_preview(xml):
     root = ET.parse(path).getroot()
     timeline = unique(root, "./controls/control[@type='group']/control[@type='group'][description='Guide Timeline']")
     details = unique(timeline, "./control[@type='group'][height='300']")
+    grid_back = unique(timeline, "./control[@type='image'][bottom='336']")
+    grid_back.find("bottom").text = "438"
+    details.find("bottom").text = "120"
+    details.find("height").text = "315"
     compact = alternative(timeline, details, GUIDE)
     heading = unique(compact, "./control[@type='group'][left='350']")
     add(heading, "right", 535)
+    unique(heading, "./control[@type='label'][width='70%']/width").text = "60%"
+    unique(heading, "./control[@type='label'][width='30%']/width").text = "40%"
     unique(compact, "./control[@type='textbox'][left='350']/right").text = "535"
     for group, right in ((details, 30), (compact, 535)):
         plot = unique(group, "./control[@type='textbox'][left='350']")
