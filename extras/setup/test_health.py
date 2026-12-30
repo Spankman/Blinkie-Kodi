@@ -285,14 +285,14 @@ class HealthTests(unittest.TestCase):
         store.records.return_value={}
         store.paused.return_value=[]
         # Root -> untested -> channel -> Back -> list -> Back -> root -> Back.
-        d.select.side_effect=[3,0,-1,-1,-1]
+        d.select.side_effect=[4,0,-1,-1,-1]
         m.xbmcgui.Dialog.return_value=d
         with patch.object(m,"Store",return_value=store),patch.object(m,"channels",return_value=[channel()]):
             m.menu()
         self.assertEqual([c.args[0] for c in d.select.call_args_list],
                          [m.TITLE,"Untested channels","Trackside","Untested channels",m.TITLE])
         self.assertIn("Run IPTV Merge now",d.select.call_args_list[0].args[1])
-        self.assertEqual(d.select.call_args_list[-1].kwargs["preselect"],3)
+        self.assertEqual(d.select.call_args_list[-1].kwargs["preselect"],4)
         m.xbmc.executebuiltin.assert_not_called()
 
     def test_restore_loop_merge_later_returns_to_paused_list(self):
@@ -317,7 +317,7 @@ class HealthTests(unittest.TestCase):
         store.records.return_value={}
         store.paused.return_value=[]
         m.xbmcgui.Dialog.return_value=d
-        d.select.return_value=9
+        d.select.return_value=10
         with patch.object(m,"Store",return_value=store),patch.object(m,"channels",return_value=[channel()]), \
              patch.object(m,"offer_merge",return_value=True) as offer:
             m.menu()

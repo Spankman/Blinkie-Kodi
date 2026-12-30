@@ -347,3 +347,9 @@ candidate EPG IDs. Re-filter and validate the exact current 24-hour window on
 reuse; changed files, expanded candidates or expired windows trigger a full
 scan. Playlist identity, source rows, channel health, favourites and group
 protections are rechecked independently; nothing is hidden automatically.
+
+### 0.6.0 — Resumable channel cleanup (owner-test)
+- Channel Health starts with Automatic Channel Cleanup: up to 100 sequential channel checks per run, matching-schedule duplicates first, then independent channels. Duplicate-only batch limit is 50. Recent combined results are skipped for 24 hours; working evidence keeps its existing expiry. Cancel and resume without losing completed checks.
+- Allow transient stops the entire loading window to recover; wait for consecutive idle samples before another tune, and retry an interrupted, safely stopped tune once. Pending/unidentified playback still stops the batch.
+- Review possible unavailable channels (including audio-only/timeout/interruption), with explicit confirmation before marking or pausing; a playback test does not prove a channel is dead. Review safe duplicate exclusions in groups of up to 50, retain HD/FHD/SD preference, exact source identity, regional/custom/favourite protection and journalled restoration. Merge only on request after reviewing.
+- Actual Android playback reliability requires owner testing; no background stream probes or permanent deletions.

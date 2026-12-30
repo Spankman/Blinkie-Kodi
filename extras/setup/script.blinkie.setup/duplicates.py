@@ -21,8 +21,11 @@ PROVIDER_GROUPS = {
     "plugin.program.blinkie.countrygroups": "samsung tv plus",
 }
 PROVIDERS = set(PROVIDER_GROUPS)
-MAX_BATCH = 10
-MAX_PLAYBACK_TESTS = 8
+MAX_BATCH = 50
+MAX_PLAYBACK_TESTS = 50
+CLEANUP_TESTS = 100
+CLEANUP_COOLDOWN = 86400
+QUIET_TICKS = 2
 PLAYBACK_SECONDS = 10
 RETRY_SECONDS = 15
 SUSTAIN_SECONDS = 3
@@ -600,7 +603,9 @@ def check_playback(health, store, channel, progress, monitor, cancelled, seconds
                 probe.terminal = None
             elif seen_active and not probe.isPlaying():
                 idle_ticks += 1
-                if idle_ticks >= 2 and probe.terminal in ("failed", "stopped", "ended"):
+                # A transient stop during tuning is not a terminal outcome.
+                # Allow the full loading window for the same channel to recover.
+                if tick >= seconds and idle_ticks >= 2 and probe.terminal in ("failed", "stopped", "ended"):
                     state = "failed" if probe.terminal == "failed" else "interrupted"
                     terminated = True
                     break
@@ -628,25 +633,31 @@ def check_playback(health, store, channel, progress, monitor, cancelled, seconds
         state = "pending"
     if state == "played":
         store.save(key, "played", observed=True)
-    store.save_duplicate_attempt(key, state)
-    if safe:
-        for i in range(4):
+    # Cancellation while opening may leave an outstanding asynchronous tune.
+    store.save_duplicate_attempt(key, "pending" if state == "cancelled" and not safe else state)
+    if safe and state != "cancelled":
+        quiet = 0
+        for i in range(8):
             if not health.xbmc.Player().isPlaying() and not health.rpc("Player.GetActivePlayers"):
-                break
-            if i == 3 or cancelled() or monitor.waitForAbort(1):
+                quiet += 1
+                if quiet >= QUIET_TICKS:
+                    break
+            else:
+                quiet = 0
+                # Never stop unrelated playback.
+                active_test_player(health, channel)
+            if i == 7 or cancelled() or monitor.waitForAbort(1):
                 safe = False
                 break
-            # Detect external playback during the stop; never stop it.
-            active_test_player(health, channel)
     return state, safe and state != "cancelled"
 
 
-def recent_attempt(health, row, attempts, now):
+def recent_attempt(health, row, attempts, now, cooldown=RETEST_COOLDOWN):
     record = attempts.get(health.identity(row["channel"]))
-    return record if record and 0 <= now - record[1] < RETEST_COOLDOWN else None
+    return record if record and 0 <= now - record[1] < cooldown else None
 
 
-def automatic_candidates(health, verified, attempts, now):
+def automatic_candidates(health, verified, attempts, now, cooldown=RETEST_COOLDOWN):
     """Queue preferred copies until an already-working keeper is encountered."""
     queue, seen = [], set()
     skipped = 0
@@ -659,7 +670,7 @@ def automatic_candidates(health, verified, attempts, now):
             seen.add(channel["channelid"])
             if row["health"] in ("confirmed", "played"):
                 keeper = True
-            elif keeper or recent_attempt(health, row, attempts, now):
+            elif keeper or recent_attempt(health, row, attempts, now, cooldown):
                 skipped += 1
             else:
                 queue.append((group_id, row))
@@ -699,10 +710,16 @@ def auto_test(health, store, d, verified):
     if not d.yesno(TITLE, "Test up to {} channels? HD first; stop testing a group once a copy works. "
                    "Up to {} seconds to load, then 3 seconds to confirm. No channels hidden.".format(cap, seconds)):
         return
+    return run_queue(health, store, d, queue, skipped, cap, seconds)
+
+
+def run_queue(health, store, d, queue, skipped, cap, seconds):
+    """Sequential bounded batch. Persist each result before moving to the next."""
     progress = health.xbmcgui.DialogProgress()
     monitor = health.xbmc.Monitor()
     progress.create(TITLE, "Testing duplicate playback")
     results = collections.Counter()
+    retries = 0
     completed_groups = set()
     halt = ""
     remaining = len(queue)
@@ -721,11 +738,15 @@ def auto_test(health, store, d, verified):
             i = sum(results.values())
             remaining -= 1
             try:
-                outcome, safe = check_playback(
-                    health, store, row["channel"],
-                    lambda tick: progress.update(min(99, int(100 * (i + min(tick/(seconds+SUSTAIN_SECONDS), 1)) / cap)),
-                                                 "Testing {}/{}: {}".format(i+1, cap, row["name"])),
-                    monitor, progress.iscanceled, seconds)
+                def report(tick):
+                    progress.update(min(99, int(100 * (i + min(tick/(seconds+SUSTAIN_SECONDS), 1)) / cap)),
+                                    "Testing {}/{}: {}".format(i+1, cap, row["name"]))
+                outcome, safe = check_playback(health, store, row["channel"], report,
+                                               monitor, progress.iscanceled, seconds)
+                if outcome == "interrupted" and safe and not progress.iscanceled() and not monitor.abortRequested():
+                    retries += 1
+                    outcome, safe = check_playback(health, store, row["channel"], report,
+                                                   monitor, progress.iscanceled, RETRY_SECONDS)
             except Exception as exc:
                 results["interrupted"] += 1
                 halt = "Stopped: " + str(exc)
@@ -745,8 +766,11 @@ def auto_test(health, store, d, verified):
              results["played"], results["audio"] + results["signal"], results["failed"],
              results["timeout"] + results["pending"], results["cancelled"] + results["interrupted"],
              remaining, skipped))
+    if retries:
+        health.xbmc.log("Blinkie playback: {} interrupted tunes retried".format(retries), health.xbmc.LOGINFO)
     if halt:
         d.ok(TITLE, halt)
+    return not bool(halt)
 
 def native_favourite_ids(health, channels, relevant):
     """Protect exact Kodi Omega PVR identities, not display names or group IDs."""
@@ -906,7 +930,9 @@ def confirm_exclusions(health, store, d, pairs):
         return
     pairs = pairs[:MAX_BATCH]
     lines = "\n".join("{} #{} → {} #{}".format(b["name"], b["channel"].get("channelnumber"),
-                                                  k["name"], k["channel"].get("channelnumber")) for k,b in pairs)
+                                                  k["name"], k["channel"].get("channelnumber")) for k,b in pairs[:4])
+    if len(pairs) > 4:
+        lines += "\n... and {} more".format(len(pairs)-4)
     if not d.yesno(TITLE, "Hide {} matching-guide backup(s) on the next normal merge?\n{}\n"
                    "Copies may disappear from their provider groups. Restore via Paused channels. "
                    "No immediate merge.".format(len(pairs), lines)):
@@ -1000,6 +1026,95 @@ def keeper_menu(health, store, d, verified, membership, protected, group_names, 
                                                 keeper_pairs(group, keeper, membership, protected, group_names))
                     if result:
                         return result
+
+
+def cleanup_queue(health, store, verified, channels, now):
+    """Verified duplicate groups first, then independent channels; persist evidence across batches."""
+    records = store.records()
+    known = mapped_ids(verified)
+    groups = list(verified)
+    for channel in channels:
+        if channel["channelid"] not in known:
+            groups.append([{"name": channel["channel"], "slug": str(channel["channelid"]),
+                            "groups": frozenset(), "channel": channel,
+                            "health": health.status(records.get(health.identity(channel)), now)}])
+    return automatic_candidates(health, groups, store.duplicate_attempts(), now, CLEANUP_COOLDOWN)
+
+
+def cleanup_review(health, store, d):
+    """Review suspects as playback evidence, never label them dead automatically."""
+    attempts = store.duplicate_attempts()
+    records = store.records()
+    now = time.time()
+    items = []
+    for channel in health.channels():
+        key = health.identity(channel)
+        attempt = attempts.get(key)
+        if (attempt and 0 <= now - attempt[1] < CLEANUP_COOLDOWN
+                and attempt[0] in ("timeout", "failed", "pending", "interrupted", "audio", "signal")
+                and health.status(records.get(key), now) not in ("played", "confirmed")):
+            items.append((channel, attempt[0]))
+    if not items:
+        d.ok(TITLE, "No recent unresolved playback tests.")
+        return False
+    while True:
+        choice = d.select("Review possible unavailable channels",
+                          [health.label(c, state) for c, state in items])
+        if choice < 0:
+            return False
+        if health.action_menu(items[choice][0], store, d):
+            return True
+
+
+def cleanup_menu(health, store, d):
+    previous = 0
+    while True:
+        choice = d.select("Automatic Channel Cleanup", [
+            "Start / resume combined scan (up to {})".format(CLEANUP_TESTS),
+            "Review safe duplicate exclusions",
+            "Review possible unavailable channels",
+            "Paused channels / restore",
+            "Run IPTV Merge now"], preselect=previous)
+        if choice < 0:
+            return False
+        previous = choice
+        if choice == 2:
+            if cleanup_review(health, store, d):
+                return True
+        elif choice == 3:
+            if health.restore_menu(store, d):
+                return True
+        elif choice == 4:
+            if health.offer_merge(d):
+                return True
+        else:
+            if health.xbmc.Player().isPlaying() or health.rpc("Player.GetActivePlayers"):
+                d.ok(TITLE, "Stop playback before scanning.")
+                continue
+            (_, verified), channels, warning = snapshot(health, store, d)
+            if warning:
+                d.ok(TITLE, warning + " Combined scan disabled; no channels changed.")
+                continue
+            if choice == 0:
+                now = time.time()
+                if any(state == "pending" and 0 <= now - checked < RETRY_SECONDS
+                       for state, checked in store.duplicate_attempts().values()):
+                    d.ok(TITLE, "A tune may still be pending. Wait 15 seconds before resuming.")
+                    continue
+                queue, skipped = cleanup_queue(health, store, verified, channels, now)
+                if not queue:
+                    d.ok(TITLE, "No new tests due. Review duplicate exclusions and possible unavailable channels.")
+                    continue
+                cap = min(len(queue), CLEANUP_TESTS)
+                if d.yesno(TITLE, "Test up to {} channels, duplicates first (HD preferred). "
+                           "Results are saved as you go. Cancel anytime. No channels hidden until review.".format(cap)):
+                    run_queue(health, store, d, queue, skipped, cap, PLAYBACK_SECONDS)
+            else:
+                names = {}
+                membership, protected = protections(health, channels, mapped_ids(verified), names)
+                pairs = plan(verified, membership, protected, names)
+                if confirm_exclusions(health, store, d, pairs) == "merge":
+                    return True
 
 
 def menu(health, store, d):
