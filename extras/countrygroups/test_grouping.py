@@ -87,6 +87,57 @@ class SmartExportTests(unittest.TestCase):
         self.assertEqual(self.run_export(rules=self.rules*2),(self.raw,0))
 
 
+class IncrementalTests(SmartExportTests):
+    def setUp(self):
+        super().setUp()
+        self.rules[0]["pid"]=2
+        self.rules[0]["keeper"]["identity"]=[1,11,"TV"]
+        self.context=dict(pid=2,previous={"a"},overrides=set(),blocked_uids=set())
+        self.meta["regions"]["gb"]={"channels":{"c":{"programs":self.programs}}}
+        self.added=self.raw+'\n#EXTINF:-1 tvg-id="c" group-title="News;United Kingdom",TV HD\nplugin://slyguy.samsung.tv.plus/?id=c'
+
+    def expand(self,raw,seen,links,init=True):
+        from grouping import smart_incremental
+        return smart_incremental(raw,self.rules,self.meta,self.now,["Samsung TV Plus"],[],self.context,seen,links,init)
+
+    def test_baseline_no_automatic_suppression(self):
+        r,seen,links,n=self.expand(self.added,set(),{},False)
+        self.assertEqual(n,0)
+        self.assertEqual(seen,{"a","b","c"})
+        self.assertEqual(self.expand(self.added,seen,links)[3],0)
+
+    def test_new_exact_schedule_copy_is_saved_and_group_transferred(self):
+        from grouping import smart_consolidate
+        r,seen,links,n=self.expand(self.added,{"a","b"},{})
+        self.assertEqual(n,1)
+        out,count=smart_consolidate(self.added,r,self.meta,self.now,["Samsung TV Plus"])
+        self.assertEqual(count,2)
+        self.assertIn("United Kingdom",out)
+        self.assertEqual(self.expand(self.added,seen,links)[3],1)
+        self.context["previous"].add("c")
+        self.assertEqual(self.expand(self.added,seen,links)[3],0)
+
+    def test_changed_schedule_unknown_group_or_existing_id_is_not_suppressed(self):
+        self.meta["regions"]["gb"]["channels"]["c"]["programs"]=[[p[0]+60,p[1]] for p in self.programs]
+        self.assertEqual(self.expand(self.added,{"a","b"},{})[3],0)
+        self.meta["regions"]["gb"]["channels"]["c"]["programs"]=self.programs
+        self.assertEqual(self.expand(self.added.replace("News;United Kingdom","Unknown;United Kingdom"),{"a","b"},{})[3],0)
+        self.assertEqual(self.expand(self.added.replace(",TV HD",",TV +1"),{"a","b"},{})[3],0)
+        self.context["previous"].add("c")
+        self.assertEqual(self.expand(self.added,{"a","b"},{})[3],0)
+
+    def test_favourite_or_uid_collision_and_native_override_protected(self):
+        from grouping import pvr_uids
+        self.context["blocked_uids"]=pvr_uids("TV HD","plugin://slyguy.samsung.tv.plus/?id=c")
+        self.assertEqual(self.expand(self.added,{"a","b"},{})[3],0)
+        self.context["blocked_uids"]=set()
+        _,_,links,n=self.expand(self.added,{"a","b"},{})
+        self.assertEqual(n,1)
+        self.context["overrides"].add(links["c"]["slug"])
+        self.assertEqual(self.expand(self.added,{"a","b"},{})[3],0)
+
+
+
 class RuleGuardTests(unittest.TestCase):
     def test_read_only_guard_accepts_fresh_and_rejects_favourite_and_stale(self):
         import json,sqlite3,tempfile,time
