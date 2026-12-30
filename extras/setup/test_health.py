@@ -43,6 +43,19 @@ class HealthTests(unittest.TestCase):
         self.assertEqual(m.status(("played", 0), m.FRESH-1), "played")
         self.assertEqual(m.status(("confirmed", 0), m.FRESH), "recheck")
 
+    def test_duplicate_attempts_separate_from_health_and_pauses(self):
+        m=load()
+        with tempfile.TemporaryDirectory() as folder:
+            store=m.Store(Path(folder)/"health.db")
+            a=m.identity(channel())
+            store.save_duplicate_attempt(a,"timeout",100)
+            self.assertEqual(store.duplicate_attempts(),{a:("timeout",100)})
+            self.assertEqual(store.records(),{})
+            self.assertEqual(store.paused(),[])
+            store.save_duplicate_attempt(a,"played",200)
+            self.assertEqual(store.duplicate_attempts()[a],("played",200))
+            self.assertEqual(store.records(),{})
+
     def test_store_preserves_explicit_failure_and_isolates_duplicates(self):
         m = load()
         with tempfile.TemporaryDirectory() as folder:

@@ -281,3 +281,19 @@ keeper maximises safe exclusions, with existing health and Australian
 preference as tie-breakers. Confirmation, re-scan, exact identity, the ten-item
 batch cap, favourites and reversible pauses are retained. Name-only matches
 remain read-only. Real Android playback testing is required.
+
+
+### 0.5.5 — Fast adaptive playback test
+
+Kodi Omega's AV-start/terminal callbacks and live stream metadata replace
+the timeshift clock requirement. A stable three-second non-buffering video
+signal is recorded as observed playback; audio or ambiguous AV evidence
+is reported but does not qualify a TV keeper. Fast batch tests allow ten
+seconds for loading; an individual recheck allows fifteen seconds. A verified
+stop and idle player are required before moving to the next stream, or a
+terminal callback and idle player. An unresolved pending asynchronous tune
+stops the batch rather than risking overlapping playback. Separate attempted,
+video, audio, error, timeout and untested counts; recent attempts are skipped
+for 15 minutes in automatic batches, but manual retry is available. No
+automatic failure labels, hiding, or group/favourite changes. Device testing
+is required.

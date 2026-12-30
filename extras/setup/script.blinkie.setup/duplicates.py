@@ -3,7 +3,6 @@ import collections
 import datetime as dt
 import gzip
 import hashlib
-import math
 import re
 import sqlite3
 from urllib.parse import unquote, urlsplit
@@ -16,7 +15,10 @@ from pathlib import Path
 PROVIDERS = {"slyguy.plex.live", "slyguy.samsung.tv.plus", "plugin.program.blinkie.countrygroups"}
 MAX_BATCH = 10
 MAX_PLAYBACK_TESTS = 8
-PLAYBACK_SECONDS = 25
+PLAYBACK_SECONDS = 10
+RETRY_SECONDS = 15
+SUSTAIN_SECONDS = 3
+RETEST_COOLDOWN = 15 * 60
 MAX_EPG_BYTES = 160 * 1024 * 1024
 MAX_SCAN_SECONDS = 30
 TITLE = "Blinkie Duplicate Channels"
@@ -371,22 +373,48 @@ def test_candidates(verified, limit=MAX_PLAYBACK_TESTS):
 
 
 def active_test_player(health, channel):
-    """Return only the exact active test player; never stop unrelated playback."""
+    """Return exact active test player; never stop unrelated playback."""
     active = health.rpc("Player.GetActivePlayers")
     if not active:
         return None
-    if len(active) != 1 or active[0].get("type") != "video":
-        raise RuntimeError("Other playback detected; test stopped.")
-    pid = active[0]["playerid"]
-    item = health.rpc("Player.GetItem", {"playerid": pid})["item"]
-    if item.get("type") != "channel" or item.get("id") != channel["channelid"]:
-        raise RuntimeError("Different playback detected; test stopped.")
+    ids = []
+    for player in active:
+        if player.get("type") not in ("video", "audio"):
+            raise RuntimeError("Other playback detected; test stopped.")
+        pid = player["playerid"]
+        item = health.rpc("Player.GetItem", {"playerid": pid})["item"]
+        if item.get("type") != "channel" or item.get("id") != channel["channelid"]:
+            raise RuntimeError("Different playback detected; test stopped.")
+        ids.append((player["type"], pid))
     health.checked_channel(channel)
-    return pid
+    # Kodi may report an audio alias for an audio-only TV feed.
+    return next((pid for kind, pid in ids if kind == "video"), ids[0][1])
 
 
-def check_playback(health, store, channel, progress, monitor, cancelled):
-    """Observe advancing video of the selected live channel only, for <=25s."""
+def stream_signal(health, probe, pid):
+    """Media evidence independent of live timeshift clock, not just Player.Open."""
+    if (health.xbmc.getCondVisibility("Player.Caching")
+            or health.xbmc.getCondVisibility("Player.Paused")
+            or not probe.isPlaying()):
+        return None
+    props = health.rpc("Player.GetProperties", {"playerid": pid,
+                       "properties": ["currentvideostream", "currentaudiostream"]})
+    video = props.get("currentvideostream") or {}
+    audio = props.get("currentaudiostream") or {}
+    if (probe.isPlayingVideo() and type(video.get("index")) is int
+            and video["index"] >= 0 and (video.get("width") or 0) > 0
+            and (video.get("height") or 0) > 0 and video.get("codec")):
+        return "played"
+    if (type(audio.get("index")) is int and audio["index"] >= 0 and audio.get("codec")
+            and (audio.get("channels") or 0) > 0):
+        return "audio"
+    if probe.av_started:
+        return "signal"
+    return None
+
+
+def check_playback(health, store, channel, progress, monitor, cancelled, seconds=PLAYBACK_SECONDS):
+    """Return (outcome, safe_to_continue); valid video is required for a keeper."""
     health.merge_idle()
     if health.xbmc.Player().isPlaying() or health.rpc("Player.GetActivePlayers"):
         raise RuntimeError("Stop playback before starting the test.")
@@ -394,42 +422,65 @@ def check_playback(health, store, channel, progress, monitor, cancelled):
     if not key:
         raise RuntimeError("Cannot verify test channel identity.")
     if cancelled():
-        return "cancelled"
-    health.start_channel(channel)
-    started = None
-    last = None
+        return "cancelled", False
+    probe = health.new_playback_probe()
     state = "timeout"
+    stopped = False
+    stable = None
+    started = None
+    health.start_channel(channel)
     try:
-        for tick in range(PLAYBACK_SECONDS):
+        for tick in range(1, seconds + SUSTAIN_SECONDS + 1):
             if cancelled() or monitor.waitForAbort(1):
                 state = "cancelled"
                 break
             progress(tick)
-            if active_test_player(health, channel) is None:
-                started = last = None
-                continue
-            sample = health.current_sample()
-            if not sample or sample[0] != key:
-                started = last = None
-                continue
-            position = sample[1]
-            if not math.isfinite(position):
-                started = last = None
-                continue
-            if started is None or position < last or position - last > 3:
-                started = (tick, position)
-            last = position
-            if tick - started[0] >= 10 and position - started[1] >= 8:
-                # Same passive evidence policy as the existing health observer.
-                store.save(key, "played", observed=True)
-                state = "played"
+            pid = active_test_player(health, channel)
+            if probe.terminal == "failed":
+                state = "failed"
+                break
+            if probe.terminal in ("stopped", "ended"):
+                state = "interrupted"
+                break
+            signal = stream_signal(health, probe, pid) if pid is not None else None
+            if signal != stable:
+                stable, started = signal, tick if signal else None
+            if started is not None and tick - started >= SUSTAIN_SECONDS:
+                state = stable
+                break
+            # A signal beginning during the loading window gets its full
+            # three-second confirmation period, but never extend indefinitely.
+            if tick >= seconds and started is None:
                 break
     finally:
         pid = active_test_player(health, channel)
         if pid is not None:
             if health.rpc("Player.Stop", {"playerid": pid}) != "OK":
                 raise RuntimeError("Could not stop test playback. Stop it before continuing.")
-    return state
+            stopped = True
+    # Only continue after a verified stop or terminal callback and an idle player.
+    # A timed-out asynchronous tune that never opened may still be pending.
+    safe = stopped or probe.terminal in ("failed", "stopped", "ended")
+    if not safe and state == "timeout":
+        state = "pending"
+    if state == "played":
+        store.save(key, "played", observed=True)
+    store.save_duplicate_attempt(key, state)
+    if safe:
+        for i in range(4):
+            if not health.xbmc.Player().isPlaying() and not health.rpc("Player.GetActivePlayers"):
+                break
+            if i == 3 or cancelled() or monitor.waitForAbort(1):
+                safe = False
+                break
+            # Detect external playback during the stop; never stop it.
+            active_test_player(health, channel)
+    return state, safe and state not in ("cancelled", "interrupted")
+
+
+def recent_attempt(health, row, attempts, now):
+    record = attempts.get(health.identity(row["channel"]))
+    return record if record and 0 <= now - record[1] < RETEST_COOLDOWN else None
 
 
 def auto_test(health, store, d, verified):
@@ -440,53 +491,66 @@ def auto_test(health, store, d, verified):
     if health.xbmc.Player().isPlaying():
         d.ok(TITLE, "Stop playback before testing duplicates.")
         return
-    choice = d.select("Choose playback tests", ["Automatic batch (up to {})".format(MAX_PLAYBACK_TESTS)] +
-                      [r["name"] + " · " + source_label(r) for r in candidates])
+    attempts = store.duplicate_attempts()
+    now = time.time()
+    # Delay new playback after an unresolved asynchronous open.
+    if any(state == "pending" and 0 <= now - checked < RETRY_SECONDS
+           for state, checked in attempts.values()):
+        d.ok(TITLE, "A previous tune may still be pending. Wait 15 seconds and stop any remaining playback before retrying.")
+        return
+    automatic = [r for r in candidates if not recent_attempt(health, r, attempts, now)]
+    labels = []
+    for row in candidates:
+        prior = recent_attempt(health, row, attempts, now)
+        labels.append(row["name"] + " · " + source_label(row)
+                      + (" | Recent test: " + prior[0] if prior else ""))
+    choice = d.select("Choose playback tests",
+                      ["Automatic batch ({} ready, up to {})".format(len(automatic), MAX_PLAYBACK_TESTS)] + labels)
     if choice < 0:
         return
-    rows = candidates[:MAX_PLAYBACK_TESTS] if choice == 0 else [candidates[choice-1]]
-    if not d.yesno(TITLE, "Test up to {} matching-schedule channels, one at a time? "
-                   "Each may take up to {} seconds. Streams will open and stop; "
-                   "no channels are hidden. Cancel at any time.".format(len(rows), PLAYBACK_SECONDS)):
+    rows = automatic[:MAX_PLAYBACK_TESTS] if choice == 0 else [candidates[choice-1]]
+    seconds = PLAYBACK_SECONDS if choice == 0 else RETRY_SECONDS
+    if not rows:
+        d.ok(TITLE, "Recent tests are skipped for 15 minutes. Select an individual channel for a longer recheck.")
+        return
+    if not d.yesno(TITLE, "Test {} matching-schedule channel(s)? Up to {} seconds to load, "
+                   "then 3 seconds to confirm. No channels are hidden.".format(len(rows), seconds)):
         return
     progress = health.xbmcgui.DialogProgress()
     monitor = health.xbmc.Monitor()
     progress.create(TITLE, "Testing duplicate playback")
-    played = 0
-    result = "complete"
+    results = collections.Counter()
+    halt = ""
     try:
         for i, row in enumerate(rows):
             if progress.iscanceled() or monitor.abortRequested():
-                result = "cancelled"
+                halt = "Cancelled."
                 break
-            result = check_playback(
-                health, store, row["channel"],
-                lambda tick: progress.update(int(100 * (i * PLAYBACK_SECONDS + tick) /
-                                                 (len(rows) * PLAYBACK_SECONDS)),
-                                             "Testing {}/{}: {}".format(i+1, len(rows), row["name"])),
-                monitor, progress.iscanceled)
-            if result != "played":
-                # A late asynchronous Player.Open may still be pending.
-                # Never overlap it with the next request.
+            try:
+                outcome, safe = check_playback(
+                    health, store, row["channel"],
+                    lambda tick: progress.update(min(99, int(100 * (i + min(tick/(seconds+SUSTAIN_SECONDS), 1)) / len(rows))),
+                                                 "Testing {}/{}: {}".format(i+1, len(rows), row["name"])),
+                    monitor, progress.iscanceled, seconds)
+            except Exception as exc:
+                results["interrupted"] += 1
+                halt = "Stopped: " + str(exc)
                 break
-            played += 1
-            for _ in range(5):
-                if not health.xbmc.Player().isPlaying() and not health.rpc("Player.GetActivePlayers"):
-                    break
-                if progress.iscanceled() or monitor.waitForAbort(1):
-                    result = "cancelled"
-                    break
-            else:
-                result = "stop pending"
-                break
-            if result == "cancelled":
+            results[outcome] += 1
+            if not safe:
+                halt = ("Tune may still be pending; stop any remaining playback before restarting."
+                        if outcome == "pending" else "Test stopped before next channel.")
                 break
     finally:
         progress.close()
-    d.ok(TITLE, "{} of {} showed advancing video. {}. No channels hidden. "
-         "Stop any remaining playback, then reopen Duplicate Channels to review fresh evidence. "
-         "A test cannot confirm actual programme content.".format(
-             played, len(rows), "Testing finished" if played == len(rows) else result))
+    d.ok(TITLE, "Video: {} | Audio/AV only: {} | Player errors: {}\n"
+         "Timed out: {} | Interrupted: {} | Not tested: {}\n{}\n"
+         "No channels hidden. Audio/AV-only needs picture confirmation. "
+         "Reopen Duplicate Channels to check exclusions.".format(
+             results["played"], results["audio"] + results["signal"], results["failed"],
+             results["timeout"] + results["pending"], results["cancelled"] + results["interrupted"],
+             len(rows) - sum(results.values()), (halt or "Batch complete.") +
+             (" Skipped recent: {}.".format(len(candidates)-len(automatic)) if choice == 0 else "")))
 
 
 def native_favourite_ids(health, channels, relevant):

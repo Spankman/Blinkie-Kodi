@@ -73,6 +73,10 @@ class Store:
             conn.execute("""CREATE TABLE IF NOT EXISTS paused (
                 slug TEXT PRIMARY KEY, fingerprint TEXT NOT NULL, name TEXT NOT NULL,
                 source TEXT NOT NULL, paused INTEGER NOT NULL)""")
+            conn.execute("""CREATE TABLE IF NOT EXISTS duplicate_tests (
+                client INTEGER NOT NULL, uid INTEGER NOT NULL, name TEXT NOT NULL,
+                state TEXT NOT NULL, checked INTEGER NOT NULL,
+                PRIMARY KEY (client, uid, name))""")
             conn.commit()
             return conn
         except Exception:
@@ -102,6 +106,19 @@ class Store:
         with closing(self.connect()) as conn, conn:
             conn.execute("DELETE FROM health WHERE client=? AND uid=? AND name=?", key)
 
+
+    def duplicate_attempts(self):
+        with closing(self.connect()) as conn:
+            return {(client, uid, name): (state, checked)
+                    for client, uid, name, state, checked in conn.execute(
+                        "SELECT client,uid,name,state,checked FROM duplicate_tests")}
+
+    def save_duplicate_attempt(self, key, state, now=None):
+        if not key or state not in ("played", "audio", "signal", "timeout", "failed", "pending"):
+            return
+        now = int(time.time() if now is None else now)
+        with closing(self.connect()) as conn, conn:
+            conn.execute("INSERT OR REPLACE INTO duplicate_tests VALUES (?,?,?,?,?)", (*key, state, now))
 
     def paused(self):
         with closing(self.connect()) as conn:
@@ -374,6 +391,31 @@ def start_channel(channel):
     response = rpc("Player.Open", {"item": {"channelid": channel["channelid"]}})
     if response != "OK":
         raise RuntimeError("Kodi did not accept the playback request")
+
+
+def new_playback_probe():
+    """Kodi Omega AV-start and terminal callbacks; keep the instance alive."""
+    class Probe(xbmc.Player):
+        def __init__(self):
+            super().__init__()
+            self.av_started = False
+            self.terminal = None
+
+        def onAVStarted(self):
+            self.av_started = True
+
+        def onPlayBackError(self):
+            self.terminal = "failed"
+
+        def onPlayBackStopped(self):
+            if self.terminal != "failed":
+                self.terminal = "stopped"
+
+        def onPlayBackEnded(self):
+            if self.terminal != "failed":
+                self.terminal = "ended"
+
+    return Probe()
 
 
 def test_channel(channel, store, d):
