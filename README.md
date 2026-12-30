@@ -297,3 +297,15 @@ video, audio, error, timeout and untested counts; recent attempts are skipped
 for 15 minutes in automatic batches, but manual retry is available. No
 automatic failure labels, hiding, or group/favourite changes. Device testing
 is required.
+
+### 0.5.6 — HD first, first working copy
+
+Automatic matching-schedule tests prefer explicit HD/720p labels, then FHD/1080p,
+then SD, then unlabelled copies. Labels are not measured resolution. Stop testing
+a group as soon as a copy has fresh confirmed video; move to the next group.
+Late callbacks from earlier tunes cannot interrupt an exact active channel.
+An unresolved tune still stops the batch safely. The compact summary separates
+untested and skipped candidates. Exclusions remain explicit, reversible, and
+require matching programme schedules, exact identities, group coverage and
+favourite/customisation protection. A lower-priority copy cannot hide a
+higher-priority label.
