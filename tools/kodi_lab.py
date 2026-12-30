@@ -134,34 +134,6 @@ def prepare():
         with zipfile.ZipFile(packages[0]) as package:
             package.extractall(ADDONS)
         report[name]=ET.parse(ADDONS/name/"addon.xml").getroot().get("version")
-    # Inject only into the isolated extracted test copy, never the packaged code.
-    # Bypass token entry but exercise Archive.board's production hash and parser.
-    addon=ADDONS/"script.blinkie.setup"/"monty.py"
-    src=addon.read_text()
-    fixture='''        archive = None'''
-    assert src.count(fixture)==1
-    src=src.replace(fixture,'''        archive = _lab_archive()''')
-    helper='''def _lab_archive():
-    import io
-    day = day_now()
-    root = "runs/" + day + "/synthetic/"
-    board = b"SYNTHETIC LAB REPORT - no real selections\\nExample Race | Fixture horse"
-    names = ("day-board.txt", "traditional-best-bets.txt")
-    index = {"date":day, "schema":"monty.private-result-index.v1",
-             "tickets":{n:root+n for n in names},
-             "board_sha256":{n:hashlib.sha256(board).hexdigest() for n in names}}
-    class Fixture:
-        def open(self, request, timeout):
-            path = request.full_url.split("/contents/",1)[1].split("?",1)[0]
-            if path == "daily/"+day+"/latest.json":
-                return io.BytesIO(json.dumps(index).encode())
-            if path in (root+n for n in names):
-                return io.BytesIO(board)
-            raise OSError("Synthetic lab only")
-    return Archive("synthetic-lab-token", day, Fixture())
-
-'''
-    addon.write_text(src.replace("def launch():", helper+"def launch():",1))
     phase("write_synthetic_settings_and_lineup")
     write_settings(PROFILE/"guisettings.xml",{
         "services.webserver":"false","services.esenabled":"true",
@@ -212,8 +184,39 @@ def prepare():
     subprocess.run(["ffmpeg","-nostdin","-hide_banner","-loglevel","error","-f","lavfi","-i","testsrc2=size=320x180:rate=25","-t","60","-c:v","mpeg2video","-f","mpegts",str(clip)],check=True,timeout=90)
     return folder
 
+def inject_synthetic_monty():
+    # Inject only into the isolated extracted test copy, never the packaged code.
+    # Bypass token entry but exercise Archive.board's production hash and parser.
+    addon=ADDONS/"script.blinkie.setup"/"monty.py"
+    src=addon.read_text()
+    fixture='''        archive = None'''
+    assert src.count(fixture)==1
+    src=src.replace(fixture,'''        archive = _lab_archive()''')
+    helper='''def _lab_archive():
+    import io
+    day = day_now()
+    root = "runs/" + day + "/synthetic/"
+    board = b"SYNTHETIC LAB REPORT - no real selections\\nExample Race | Fixture horse"
+    names = ("day-board.txt", "traditional-best-bets.txt")
+    index = {"date":day, "schema":"monty.private-result-index.v1",
+             "tickets":{n:root+n for n in names},
+             "board_sha256":{n:hashlib.sha256(board).hexdigest() for n in names}}
+    class Fixture:
+        def open(self, request, timeout):
+            path = request.full_url.split("/contents/",1)[1].split("?",1)[0]
+            if path == "daily/"+day+"/latest.json":
+                return io.BytesIO(json.dumps(index).encode())
+            if path in (root+n for n in names):
+                return io.BytesIO(board)
+            raise OSError("Synthetic lab only")
+    return Archive("synthetic-lab-token", day, Fixture())
+
+'''
+    addon.write_text(src.replace("def launch():", helper+"def launch():",1))
+
 def run():
     folder=prepare()
+    inject_synthetic_monty()
     class Handler(http.server.SimpleHTTPRequestHandler):
         def __init__(self,*a,**k): super().__init__(*a,directory=str(folder),**k)
         def log_message(self,*a): pass
