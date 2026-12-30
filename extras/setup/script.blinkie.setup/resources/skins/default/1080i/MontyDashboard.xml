@@ -1,0 +1,334 @@
+<?xml version='1.0' encoding='utf-8'?>
+<window type="dialog">
+  <defaultcontrol always="true">100</defaultcontrol>
+  <coordinates />
+  <controls>
+    <control type="image">
+      <left>0</left>
+      <top>0</top>
+      <width>1920</width>
+      <height>1080</height>
+      <texture colordiffuse="FFF5F4F0">colors/white.png</texture>
+    </control>
+    <control type="label">
+      <left>95</left>
+      <top>40</top>
+      <width>1600</width>
+      <height>79</height>
+      <font>font60</font>
+      <label>Monty Racing</label>
+      <textcolor>FF1B1B1B</textcolor>
+      <aligny>center</aligny>
+    </control>
+    <control type="label">
+      <left>99</left>
+      <top>120</top>
+      <width>1600</width>
+      <height>50</height>
+      <font>font32</font>
+      <label>Smart Tipping Slip  |  Published Monty results</label>
+      <textcolor>FF625B4C</textcolor>
+      <aligny>center</aligny>
+    </control>
+    <control type="button" id="100">
+      <left>96</left>
+      <top>190</top>
+      <width>842</width>
+      <height>146</height>
+      <font>font45</font>
+      <label>RMA</label>
+      <textcolor>FF171717</textcolor>
+      <focusedcolor>FF171717</focusedcolor>
+      <align>left</align>
+      <aligny>top</aligny>
+      <textoffsetx>30</textoffsetx>
+      <textoffsety>15</textoffsety>
+      <onleft>101</onleft>
+      <onright>101</onright>
+      <onup>108</onup>
+      <ondown>102</ondown>
+      <texturefocus border="26">special://skin/media/blinkie/tile-focus.png</texturefocus>
+      <texturenofocus border="26">special://skin/media/blinkie/tile.png</texturenofocus>
+    </control>
+    <control type="label">
+      <left>126</left>
+      <top>270</top>
+      <width>780</width>
+      <height>50</height>
+      <font>font27</font>
+      <label>Today's V6 and V7 selections</label>
+      <textcolor>FF555555</textcolor>
+      <aligny>center</aligny>
+    </control>
+    <control type="button" id="101">
+      <left>972</left>
+      <top>190</top>
+      <width>842</width>
+      <height>146</height>
+      <font>font45</font>
+      <label>Adelaide Theory</label>
+      <textcolor>FF171717</textcolor>
+      <focusedcolor>FF171717</focusedcolor>
+      <align>left</align>
+      <aligny>top</aligny>
+      <textoffsetx>30</textoffsetx>
+      <textoffsety>15</textoffsety>
+      <onleft>100</onleft>
+      <onright>100</onright>
+      <onup>109</onup>
+      <ondown>103</ondown>
+      <texturefocus border="26">special://skin/media/blinkie/tile-focus.png</texturefocus>
+      <texturenofocus border="26">special://skin/media/blinkie/tile.png</texturenofocus>
+    </control>
+    <control type="label">
+      <left>1002</left>
+      <top>270</top>
+      <width>780</width>
+      <height>50</height>
+      <font>font27</font>
+      <label>Daily qualifying selections</label>
+      <textcolor>FF555555</textcolor>
+      <aligny>center</aligny>
+    </control>
+    <control type="button" id="102">
+      <left>96</left>
+      <top>354</top>
+      <width>842</width>
+      <height>146</height>
+      <font>font45</font>
+      <label>Place Only</label>
+      <textcolor>FF171717</textcolor>
+      <focusedcolor>FF171717</focusedcolor>
+      <align>left</align>
+      <aligny>top</aligny>
+      <textoffsetx>30</textoffsetx>
+      <textoffsety>15</textoffsety>
+      <onleft>103</onleft>
+      <onright>103</onright>
+      <onup>100</onup>
+      <ondown>104</ondown>
+      <texturefocus border="26">special://skin/media/blinkie/tile-focus.png</texturefocus>
+      <texturenofocus border="26">special://skin/media/blinkie/tile.png</texturenofocus>
+    </control>
+    <control type="label">
+      <left>126</left>
+      <top>434</top>
+      <width>780</width>
+      <height>50</height>
+      <font>font27</font>
+      <label>Place selections</label>
+      <textcolor>FF555555</textcolor>
+      <aligny>center</aligny>
+    </control>
+    <control type="button" id="103">
+      <left>972</left>
+      <top>354</top>
+      <width>842</width>
+      <height>146</height>
+      <font>font45</font>
+      <label>Single Race</label>
+      <textcolor>FF171717</textcolor>
+      <focusedcolor>FF171717</focusedcolor>
+      <align>left</align>
+      <aligny>top</aligny>
+      <textoffsetx>30</textoffsetx>
+      <textoffsety>15</textoffsety>
+      <onleft>102</onleft>
+      <onright>102</onright>
+      <onup>101</onup>
+      <ondown>105</ondown>
+      <texturefocus border="26">special://skin/media/blinkie/tile-focus.png</texturefocus>
+      <texturenofocus border="26">special://skin/media/blinkie/tile.png</texturenofocus>
+    </control>
+    <control type="label">
+      <left>1002</left>
+      <top>434</top>
+      <width>780</width>
+      <height>50</height>
+      <font>font27</font>
+      <label>Browse meetings and races</label>
+      <textcolor>FF555555</textcolor>
+      <aligny>center</aligny>
+    </control>
+    <control type="button" id="104">
+      <left>96</left>
+      <top>518</top>
+      <width>842</width>
+      <height>146</height>
+      <font>font45</font>
+      <label>Best Bets</label>
+      <textcolor>FF171717</textcolor>
+      <focusedcolor>FF171717</focusedcolor>
+      <align>left</align>
+      <aligny>top</aligny>
+      <textoffsetx>30</textoffsetx>
+      <textoffsety>15</textoffsety>
+      <onleft>105</onleft>
+      <onright>105</onright>
+      <onup>102</onup>
+      <ondown>106</ondown>
+      <texturefocus border="26">special://skin/media/blinkie/tile-focus.png</texturefocus>
+      <texturenofocus border="26">special://skin/media/blinkie/tile.png</texturenofocus>
+    </control>
+    <control type="label">
+      <left>126</left>
+      <top>598</top>
+      <width>780</width>
+      <height>50</height>
+      <font>font27</font>
+      <label>Top selections</label>
+      <textcolor>FF555555</textcolor>
+      <aligny>center</aligny>
+    </control>
+    <control type="button" id="105">
+      <left>972</left>
+      <top>518</top>
+      <width>842</width>
+      <height>146</height>
+      <font>font45</font>
+      <label>Sweet Spot</label>
+      <textcolor>FF171717</textcolor>
+      <focusedcolor>FF171717</focusedcolor>
+      <align>left</align>
+      <aligny>top</aligny>
+      <textoffsetx>30</textoffsetx>
+      <textoffsety>15</textoffsety>
+      <onleft>104</onleft>
+      <onright>104</onright>
+      <onup>103</onup>
+      <ondown>107</ondown>
+      <texturefocus border="26">special://skin/media/blinkie/tile-focus.png</texturefocus>
+      <texturenofocus border="26">special://skin/media/blinkie/tile.png</texturenofocus>
+    </control>
+    <control type="label">
+      <left>1002</left>
+      <top>598</top>
+      <width>780</width>
+      <height>50</height>
+      <font>font27</font>
+      <label>Published selections</label>
+      <textcolor>FF555555</textcolor>
+      <aligny>center</aligny>
+    </control>
+    <control type="button" id="106">
+      <left>96</left>
+      <top>682</top>
+      <width>842</width>
+      <height>146</height>
+      <font>font45</font>
+      <label>Roughies</label>
+      <textcolor>FF171717</textcolor>
+      <focusedcolor>FF171717</focusedcolor>
+      <align>left</align>
+      <aligny>top</aligny>
+      <textoffsetx>30</textoffsetx>
+      <textoffsety>15</textoffsety>
+      <onleft>107</onleft>
+      <onright>107</onright>
+      <onup>104</onup>
+      <ondown>108</ondown>
+      <texturefocus border="26">special://skin/media/blinkie/tile-focus.png</texturefocus>
+      <texturenofocus border="26">special://skin/media/blinkie/tile.png</texturenofocus>
+    </control>
+    <control type="label">
+      <left>126</left>
+      <top>762</top>
+      <width>780</width>
+      <height>50</height>
+      <font>font27</font>
+      <label>Value selections</label>
+      <textcolor>FF555555</textcolor>
+      <aligny>center</aligny>
+    </control>
+    <control type="button" id="107">
+      <left>972</left>
+      <top>682</top>
+      <width>842</width>
+      <height>146</height>
+      <font>font45</font>
+      <label>Suggested Exotics</label>
+      <textcolor>FF171717</textcolor>
+      <focusedcolor>FF171717</focusedcolor>
+      <align>left</align>
+      <aligny>top</aligny>
+      <textoffsetx>30</textoffsetx>
+      <textoffsety>15</textoffsety>
+      <onleft>106</onleft>
+      <onright>106</onright>
+      <onup>105</onup>
+      <ondown>109</ondown>
+      <texturefocus border="26">special://skin/media/blinkie/tile-focus.png</texturefocus>
+      <texturenofocus border="26">special://skin/media/blinkie/tile.png</texturenofocus>
+    </control>
+    <control type="label">
+      <left>1002</left>
+      <top>762</top>
+      <width>780</width>
+      <height>50</height>
+      <font>font27</font>
+      <label>Quinellas, trifectas and first fours</label>
+      <textcolor>FF555555</textcolor>
+      <aligny>center</aligny>
+    </control>
+    <control type="button" id="108">
+      <left>96</left>
+      <top>846</top>
+      <width>842</width>
+      <height>146</height>
+      <font>font45</font>
+      <label>Black Book</label>
+      <textcolor>FF171717</textcolor>
+      <focusedcolor>FF171717</focusedcolor>
+      <align>left</align>
+      <aligny>top</aligny>
+      <textoffsetx>30</textoffsetx>
+      <textoffsety>15</textoffsety>
+      <onleft>109</onleft>
+      <onright>109</onright>
+      <onup>106</onup>
+      <ondown>100</ondown>
+      <texturefocus border="26">special://skin/media/blinkie/tile-focus.png</texturefocus>
+      <texturenofocus border="26">special://skin/media/blinkie/tile.png</texturenofocus>
+    </control>
+    <control type="label">
+      <left>126</left>
+      <top>926</top>
+      <width>780</width>
+      <height>50</height>
+      <font>font27</font>
+      <label>Tracked runners</label>
+      <textcolor>FF555555</textcolor>
+      <aligny>center</aligny>
+    </control>
+    <control type="button" id="109">
+      <left>972</left>
+      <top>846</top>
+      <width>842</width>
+      <height>146</height>
+      <font>font45</font>
+      <label>Scorecard</label>
+      <textcolor>FF171717</textcolor>
+      <focusedcolor>FF171717</focusedcolor>
+      <align>left</align>
+      <aligny>top</aligny>
+      <textoffsetx>30</textoffsetx>
+      <textoffsety>15</textoffsety>
+      <onleft>108</onleft>
+      <onright>108</onright>
+      <onup>107</onup>
+      <ondown>101</ondown>
+      <texturefocus border="26">special://skin/media/blinkie/tile-focus.png</texturefocus>
+      <texturenofocus border="26">special://skin/media/blinkie/tile.png</texturenofocus>
+    </control>
+    <control type="label">
+      <left>1002</left>
+      <top>926</top>
+      <width>780</width>
+      <height>50</height>
+      <font>font27</font>
+      <label>Monty's performance</label>
+      <textcolor>FF555555</textcolor>
+      <aligny>center</aligny>
+    </control>
+  </controls>
+</window>

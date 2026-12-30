@@ -18,10 +18,10 @@ LOGO = "blinkie-logo.png"
 LOGO_BADGE = "blinkie-logo-badge.png"
 SHARED_LOGO = "monty-vision-official.jpg"
 PALETTE = {
-    "BlinkieAccent": "FFE8B648",       # Blinkie gold
-    "BlinkieAltFocus": "80E8B648",
-    "BlinkieBackground": "FF0E0A06",   # warm near-black
-    "BlinkieSecondary": "33E8B648",
+    "BlinkieAccent": "FFAF8D46",       # Blinkie gold
+    "BlinkieAltFocus": "80AF8D46",
+    "BlinkieBackground": "FF25231F",   # warm near-black
+    "BlinkieSecondary": "33AF8D46",
 }
 THE_CREW = "plugin.video.thecrew"
 SHORTCUT_DIALOG = "1161"
@@ -64,6 +64,7 @@ HOME_ENTRIES = [
 ]
 HOME_BASE = 9100
 HOME_TILE = HOME_BASE + len(HOME_ENTRIES) - 1
+MONTY_TILE = HOME_TILE + 1
 COLUMNS = 3
 TILE_W, TILE_H, STEP_X, STEP_Y = 390, 100, 410, 118
 GRID_LEFT, GRID_TOP = 72, 324
@@ -101,8 +102,8 @@ def button(parent, cid, text, actions, left, top, width, height, navigation, ico
     node = element(parent, "control", {"type": "button", "id": str(cid)},
                    left=left, top=top, width=width, height=height, label=text,
                    font="font32", align="left", aligny="center", textoffsetx=82 if icon else 25,
-                   textcolor="white", focusedcolor="white", scroll="true", **navigation)
-    element(node, "texturefocus", {"border": "26", "colordiffuse": "$VAR[BlinkieAccent]"}).text = "blinkie/tile-focus.png"
+                   textcolor="FF1B1B1B", focusedcolor="FF1B1B1B", scroll="true", **navigation)
+    element(node, "texturefocus", {"border": "26"}).text = "blinkie/tile-focus.png"
     element(node, "texturenofocus", {"border": "26"}).text = "blinkie/tile.png"
     for action, predicate in actions:
         attrs = {"condition": predicate} if predicate else {}
@@ -163,10 +164,15 @@ def home(xml):
           color=PALETTE["BlinkieAccent"])
     image(controls, f"blinkie/{SHARED_LOGO}", 1672, 910, 174, 108, aspectratio="keep")
     label(controls, "$INFO[System.Time]", 1450, 934, 185, 56, "font32", align="right")
-    rows = (len(HOME_ENTRIES) - 1) // COLUMNS
+    count = len(HOME_ENTRIES) - 1
+    rows = (count + COLUMNS - 1) // COLUMNS
     title, _, icon, action = HOME_ENTRIES[-1]
     button(controls, HOME_TILE, title, [(action, None)], GRID_LEFT, 224, TILE_W, 84,
-           {"onup": HOME_BASE + (rows - 1) * COLUMNS, "ondown": HOME_BASE}, icon)
+           {"onup": HOME_BASE + (rows - 1) * COLUMNS, "ondown": HOME_BASE, "onright": MONTY_TILE}, icon)
+    button(controls, MONTY_TILE, "Monty Racing", [("RunScript(script.blinkie.setup,monty)", None)],
+           GRID_LEFT + STEP_X, 224, TILE_W, 84,
+           {"onleft": HOME_TILE, "onup": HOME_BASE + (rows - 1) * COLUMNS + 1, "ondown": HOME_BASE + 1},
+           "blinkie/icons/sports")
     for index, (title, _, icon, action) in enumerate(HOME_ENTRIES[:-1]):
         row, col = divmod(index, COLUMNS)
         text = f"$VAR[BlinkieShortcutLabel{title[-1]}]" if title.startswith("Shortcut ") else title
@@ -176,11 +182,12 @@ def home(xml):
             actions = [(action, None)]
         if title == "Now Playing":
             actions = [("Fullscreen", "Player.HasMedia"), ("ActivateWindow(playercontrols)", "!Player.HasMedia")]
+        row_count = min(COLUMNS, count - row * COLUMNS)
         navigation = {
-            "onleft": HOME_BASE + row * COLUMNS + (col - 1) % COLUMNS,
-            "onright": HOME_BASE + row * COLUMNS + (col + 1) % COLUMNS,
+            "onleft": HOME_BASE + row * COLUMNS + (col - 1) % row_count,
+            "onright": HOME_BASE + row * COLUMNS + (col + 1) % row_count,
             "onup": HOME_BASE + (row - 1) * COLUMNS + col if row else HOME_TILE,
-            "ondown": HOME_BASE + (row + 1) * COLUMNS + col if row + 1 < rows else HOME_TILE,
+            "ondown": HOME_BASE + index + COLUMNS if index + COLUMNS < count else HOME_TILE,
         }
         button(controls, HOME_BASE + index, text, actions, GRID_LEFT + col * STEP_X,
                GRID_TOP + row * STEP_Y, TILE_W, TILE_H, navigation, icon)
@@ -194,8 +201,8 @@ def dialog(xml, dialog_id, title, entries):
     backdrop = image(controls, "colors/white.png", 0, 0, 1920, 1080)
     backdrop.find("texture").set("colordiffuse", "B0000000")
     panel = image(controls, "colors/white.png", 478, 112, 964, 856)
-    panel.find("texture").set("colordiffuse", "$VAR[BlinkieBackground]")
-    label(controls, title, 528, 134, 864, 92, "font45", color=PALETTE["BlinkieAccent"])
+    panel.find("texture").set("colordiffuse", "FFF5F4F0")
+    label(controls, title, 528, 134, 864, 92, "font45", color="FF26221B")
     for index, (text, actions) in enumerate(entries):
         navigation = {
             "onup": 9200 + (index - 1) % len(entries),
@@ -292,6 +299,7 @@ def category_variables(includes):
                 f"blinkie/categories/{category}.jpg")
     for category, window in windows.items():
         element(native_var, "value", {"condition": window}).text = f"blinkie/categories/{category}.jpg"
+    element(home_var, "value", {"condition": f"Control.HasFocus({MONTY_TILE})"}).text = "blinkie/categories/sports.jpg"
     element(home_var, "value").text = "blinkie/categories/home.jpg"
     element(native_var, "value").text = "$VAR[BlinkieWallpaper]"
     for suffix in (1, 2):
@@ -363,6 +371,9 @@ def apply_skin(skin: Path, artwork: Path):
         root = ET.parse(path).getroot()
         changed = False
         for node in root.iter():
+            if node.tag.endswith("color") and node.text == "FFE8B648":
+                node.text = PALETTE["BlinkieAccent"]
+                changed = True
             if node.tag.endswith("color") and node.text in palette:
                 node.text = f"$VAR[{palette[node.text]}]"
                 changed = True
@@ -377,3 +388,4 @@ def apply_skin(skin: Path, artwork: Path):
     library_hub(skin)
     edit_destinations(xml)
     apply_live_preview(xml)
+

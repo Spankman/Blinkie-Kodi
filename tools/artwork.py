@@ -11,8 +11,8 @@ import shutil
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont, ImageOps
 
 SCREEN = (1920, 1080)
-GOLD = (232, 182, 72)
-GOLD_LIGHT = (255, 222, 140)
+GOLD = (175, 141, 70)
+GOLD_LIGHT = (212, 190, 133)
 DARK = (14, 10, 6)
 
 # Face centre and spotlight radii of each dog in Blinkie-Kodi-Approved-Master.png.
@@ -164,7 +164,7 @@ def gold_emblem(name, size):
     emblem.paste(fill, (0, 0), mask)
     glow = Image.new("RGBA", (size, size), GOLD + (0,))
     glow.putalpha(mask.filter(ImageFilter.GaussianBlur(size / 18)).point(lambda v: v * 0.8))
-    return Image.alpha_composite(glow, emblem)
+    return emblem
 
 
 # --------------------------------------------------------------- backdrops
@@ -188,8 +188,8 @@ def base_canvas(photo):
 
 
 def spotlight(canvas, centre, radii):
-    glow = Image.new("RGB", SCREEN, (255, 170, 60))
-    mask = radial(SCREEN, centre, radii, 120).point(lambda v: int(v * 0.55))
+    glow = Image.new("RGB", SCREEN, (194, 179, 149))
+    mask = radial(SCREEN, centre, radii, 120).point(lambda v: int(v * 0.25))
     return Image.composite(glow, canvas, mask)
 
 
@@ -237,7 +237,7 @@ def backdrop(category, photo, cartoon, font_path):
     # Emblem and title on a soft dark plate, bottom of the showcase.
     plate = Image.new("RGBA", SCREEN, (0, 0, 0, 0))
     ImageDraw.Draw(plate).rounded_rectangle((1280, 742, 1790, 892), radius=36,
-                                            fill=(10, 7, 4, 205), outline=GOLD + (255,), width=3)
+                                            fill=(250, 248, 243, 245), outline=GOLD + (255,), width=3)
     canvas = Image.alpha_composite(canvas, plate)
     icon = gold_emblem(emblem, 116)
     canvas.alpha_composite(icon, (1318, 759))
@@ -247,18 +247,18 @@ def backdrop(category, photo, cartoon, font_path):
         size -= 2
         font = ImageFont.truetype(str(font_path), size)
     label = category.replace("-", " ").upper()
-    ImageDraw.Draw(canvas).text((1458, 819), label, font=font, fill=GOLD_LIGHT + (255,), anchor="lm")
+    ImageDraw.Draw(canvas).text((1458, 819), label, font=font, fill=(36, 33, 28, 255), anchor="lm")
     return canvas.convert("RGB")
 
 
 # ---------------------------------------------------------------- UI tiles
 def tile(focused):
-    """9-slice tile texture: warm dark glass with a gold edge when focused."""
+    """9-slice tile texture: off-white paper with fine gold focus border."""
     size, r = 104, 22
     im = Image.new("RGBA", (size * 4, size * 4), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    fill = (34, 24, 12, 225) if focused else (16, 11, 6, 190)
-    edge = (255, 255, 255, 245) if focused else (232, 182, 72, 70)
+    fill = (255, 252, 242, 255) if focused else (250, 249, 246, 250)
+    edge = (175, 141, 70, 255) if focused else (213, 211, 205, 255)
     d.rounded_rectangle((4, 4, size * 4 - 5, size * 4 - 5), radius=r * 4, fill=fill,
                         outline=edge, width=12 if focused else 5)
     return im.resize((size, size), Image.Resampling.LANCZOS)
@@ -293,3 +293,4 @@ def compile_artwork(artwork: Path, media: Path, font_path: Path):
         glyph(name, 128).save(media / "icons" / f"{name}.png", optimize=True)
     tile(False).save(media / "tile.png")
     tile(True).save(media / "tile-focus.png")
+

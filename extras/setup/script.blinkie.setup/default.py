@@ -495,7 +495,10 @@ def run(first_run=False):
 
 
 if __name__ == "__main__":
-    if "channel-health" in sys.argv[1:]:
+    if "monty" in sys.argv[1:]:
+        from monty import launch
+        launch()
+    elif "channel-health" in sys.argv[1:]:
         from health import menu
         menu()
     elif "add-source" in sys.argv[1:]:
@@ -506,3 +509,4 @@ if __name__ == "__main__":
         back_settings()
     else:
         run("first-run" in sys.argv[1:])
+
