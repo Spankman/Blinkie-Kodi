@@ -115,7 +115,7 @@ def incremental_export(playlist,rules,metadata,now,labels,hidden,context):
         db.execute("CREATE TABLE IF NOT EXISTS smart_auto_state (id INTEGER PRIMARY KEY, pid INTEGER, seen TEXT, links TEXT)")
         old=db.execute("SELECT pid,seen,links FROM smart_auto_state WHERE id=1").fetchone()
         initialized=bool(old and old[0]==context["pid"])
-        seen=set(json.loads(old[1])) if initialized else set()
+        seen=set(json.loads(old[1])) if old else set()
         links=json.loads(old[2]) if initialized else {}
         extended,seen,links,count=smart_incremental(playlist,rules,metadata,now,labels,hidden,context,seen,links,initialized)
         if len(seen)>30000 or len(links)>10000:
