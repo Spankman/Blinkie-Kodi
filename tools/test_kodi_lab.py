@@ -4,6 +4,8 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
+import zipfile
 from unittest.mock import patch
 
 import kodi_lab
@@ -52,3 +54,47 @@ class LabProgressTests(unittest.TestCase):
             saved = json.loads((Path(tmp) / "report.json").read_text())
             self.assertFalse(saved["checks"]["all_channels"]["passed"])
             self.assertFalse(saved["passed"])
+
+
+class LabProfileTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        self.profile = root / "userdata"
+        self.packages = root / "packages"
+        for name in ("skin.blinkie", "script.blinkie.setup"):
+            folder = self.packages / name
+            folder.mkdir(parents=True)
+            with zipfile.ZipFile(folder / (name + "-test.zip"), "w") as z:
+                z.writestr(name + "/addon.xml", '<addon id="' + name + '" version="0"/>')
+        # Exercise the actual prepare path without invoking Kodi or generating video.
+        with patch.multiple(kodi_lab, PROFILE=self.profile, ADDONS=root / "addons",
+                            PACKAGES=self.packages, RESULTS=root, COUNT=3, BASE=2), \
+                patch.object(kodi_lab.subprocess, "run"):
+            kodi_lab.prepare()
+
+    def test_omega_gui_settings_include_required_subsettings_and_valid_update_mode(self):
+        root = ET.parse(self.profile / "guisettings.xml").getroot()
+        self.assertEqual(root.tag, "settings")
+        self.assertEqual(root.get("version"), "2")
+        self.assertIsNotNone(root.find("resolutions"))
+        self.assertIsNotNone(root.find("viewstates"))
+        settings = {el.get("id"): el.text for el in root.findall("setting")}
+        self.assertEqual(settings["services.webserver"], "true")
+        self.assertEqual(settings["services.webserverport"], str(kodi_lab.RPC_PORT))
+        self.assertEqual(settings["services.webserverauthentication"], "true")
+        self.assertEqual(settings["general.addonupdates"], "2")
+        self.assertEqual(settings["addons.updatemode"], "0")
+        self.assertNotIn("pvrmanager.syncchannelgroups", settings)
+
+    def test_gui_subsettings_do_not_leak_into_native_pvr_instances(self):
+        folder = self.profile / "addon_data" / "pvr.iptvsimple"
+        for index, enabled in ((1, "false"), (2, "true")):
+            root = ET.parse(folder / ("instance-settings-%d.xml" % index)).getroot()
+            self.assertIsNone(root.find("resolutions"))
+            self.assertIsNone(root.find("viewstates"))
+            settings = {el.get("id"): el.text for el in root.findall("setting")}
+            self.assertEqual(settings["kodi_addon_instance_enabled"], enabled)
+        self.assertEqual(settings["m3uUrl"],
+                         "http://127.0.0.1:%d/playlist.m3u8" % kodi_lab.PORT)

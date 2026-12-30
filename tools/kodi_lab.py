@@ -81,9 +81,14 @@ def enable(addon):
 def channels():
     return rpc("PVR.GetChannels",{"channelgroupid":"alltv","properties":["channel","clientid","uniqueid"]})["channels"]
 
-def write_settings(path, values):
+def write_settings(path, values, *, gui=False):
     root=ET.Element("settings",version="2")
     for k,v in values.items(): ET.SubElement(root,"setting",id=k).text=str(v)
+    if gui:
+        # Omega core settings include required ISubSettings sections. Omitting
+        # either makes CSettings reset the entire file, including the RPC port.
+        ET.SubElement(root,"resolutions")
+        ET.SubElement(root,"viewstates")
     path.parent.mkdir(parents=True,exist_ok=True)
     ET.ElementTree(root).write(path,encoding="utf-8",xml_declaration=True)
 
@@ -104,9 +109,10 @@ def prepare():
         "services.webserver":"true","services.webserverport":RPC_PORT,
         "services.webserverusername":"kodi","services.webserverpassword":PASSWORD,
         "services.webserverauthentication":"true","services.zeroconf":"false",
-        "lookandfeel.skin":"skin.estuary","pvrmanager.syncchannelgroups":"true",
-        "addons.unknownsources":"false","addons.updatemode":"2"
-    })
+        "lookandfeel.skin":"skin.estuary",
+        "addons.unknownsources":"false","general.addonupdates":"2",
+        "addons.updatemode":"0"
+    },gui=True)
     folder=PROFILE/"addon_data/plugin.program.iptv.merge"
     folder.mkdir(parents=True)
     guide=folder/"epg.xml"
@@ -161,6 +167,8 @@ def run():
         phase("wait_for_kodi_rpc")
         version=eventually(lambda:rpc("Application.GetProperties",{"properties":["version"]})["version"],seconds=120)
         check("real_kodi_21_2",version.get("major")==21 and version.get("minor")==2,version)
+        update_mode=rpc("Settings.GetSettingValue",{"setting":"general.addonupdates"})["value"]
+        check("lab_auto_updates_disabled",update_mode==2,update_mode)
         phase("enable_native_pvr")
         enable("pvr.iptvsimple")
         pvr=rpc("Addons.GetAddonDetails",{"addonid":"pvr.iptvsimple","properties":["version","enabled"]})["addon"]
