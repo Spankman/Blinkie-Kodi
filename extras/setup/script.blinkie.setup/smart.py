@@ -99,6 +99,130 @@ def propose(groups, preferences, memberships, protected, group_names, dup):
     return results, updates
 
 
+ADAPTER = "plugin.program.blinkie.countrygroups"
+
+
+class Consolidation:
+    """Local reversible export rules, independent of native paused channels."""
+    def __init__(self, store):
+        self.store = store
+
+    def connect(self):
+        conn = self.store.connect()
+        conn.execute("CREATE TABLE IF NOT EXISTS smart_consolidation (keeper TEXT PRIMARY KEY, rule TEXT NOT NULL)")
+        conn.commit()
+        return conn
+
+    def rules(self):
+        with closing(self.connect()) as conn:
+            return {k:json.loads(r) for k,r in conn.execute("SELECT keeper,rule FROM smart_consolidation")}
+
+    def save(self, rules):
+        with closing(self.connect()) as conn, conn:
+            conn.executemany("INSERT OR REPLACE INTO smart_consolidation VALUES (?,?)",
+                             [(k,json.dumps(r,sort_keys=True)) for k,r in rules.items()])
+
+    def restore(self, key):
+        with closing(self.connect()) as conn, conn:
+            conn.execute("DELETE FROM smart_consolidation WHERE keeper=?",(key,))
+
+
+def export_plans(proposals, membership, names, health, existing):
+    """Only exact same Samsung adapter source. Keep cross-provider copies."""
+    planned={}
+    occupied={m["key"] for r in existing.values() for m in [r["keeper"]]+r["backups"]}
+    def member(row):
+        key=row["stream_key"].hex()
+        cid=row["channel"]["channelid"]
+        ident=health.identity(row["channel"])
+        if not ident or not row["epg"] or cid not in membership:
+            raise ValueError("Unmapped source")
+        return dict(key=key,epg=row["epg"],groups=sorted(row["groups"]),
+                    identity=list(ident),cid=cid,slug=row["slug"],
+                    kodi_groups=sorted(names[g] for g in membership[cid]))
+    for keeper, backups, _, _ in proposals:
+        if not keeper or keeper["provider"]!=ADAPTER or not backups:
+            continue
+        pid=int(keeper["slug"].split(".")[0])
+        key=keeper["stream_key"].hex()
+        old=existing.get(key)
+        if key in occupied and not old:
+            continue
+        k=member(keeper)
+        if old:
+            # Original export groups are retained for validation. A later scan
+            # can extend a remembered rule only if the previously merged union
+            # is present. Never overwrite a previously approved backup.
+            expected=set().union(*(set(m["groups"]) for m in [old["keeper"]]+old["backups"]))
+            if (old["pid"]!=pid or any(k[x]!=old["keeper"][x] for x in ("key","epg","slug","identity"))
+                    or set(k["groups"])!=expected):
+                continue
+            k=old["keeper"]
+        added=[]
+        for b in backups:
+            if b["provider"]!=ADAPTER or int(b["slug"].split(".")[0])!=pid:
+                continue
+            m=member(b)
+            if m["key"] not in occupied:
+                added.append(m)
+        if added:
+            planned[key]=dict(pid=pid,keeper=k,backups=(old["backups"] if old else [])+added)
+            occupied.update([key]+[m["key"] for m in added])
+    return planned
+
+
+def apply_export(health,store,d,reg,ledger,dup):
+    if health.xbmcaddon.Addon(ADAPTER).getAddonInfo("version")!="0.4.2":
+        d.ok(TITLE,"Update Blinkie Country Groups to 0.4.2 before applying. Nothing changed.")
+        return False
+    def fresh():
+        health.merge_idle()
+        if health.xbmc.Player().isPlaying() or health.rpc("Player.GetActivePlayers"):
+            raise RuntimeError("Stop playback before applying.")
+        (_,groups),channels,warning=dup.snapshot(health,store,d)
+        if warning:
+            raise RuntimeError(warning)
+        names={}
+        membership,protected=dup.protections(health,channels,dup.mapped_ids(groups),names)
+        proposals,updates=propose(groups,reg.preferences(),membership,protected,names,dup)
+        existing=ledger.rules()
+        return export_plans(proposals,membership,names,health,existing),existing,updates
+    planned,existing,updates=fresh()
+    count=sum(len(r["backups"])-len(existing.get(k,{}).get("backups",[])) for k,r in planned.items())
+    if not count:
+        d.ok(TITLE,"No new safe Samsung adapter rules. Other sources or unresolved copies stay visible.")
+        return False
+    if not d.yesno(TITLE,"Save rules for {} proposed Samsung backups and preserve their groups? "
+                  "The next merge rechecks exact source and current schedules; uncertain copies stay visible. "
+                  "Restore rules from Smart Blinkie.".format(count)):
+        return False
+    again,old,updates=fresh()
+    if planned!=again or existing!=old:
+        raise RuntimeError("Lineup or rules changed; review again. Nothing changed.")
+    health.merge_idle()
+    reg.save(updates,int(time.time()))
+    ledger.save(again)
+    return health.offer_merge(d,"{} backup rules saved. Run IPTV Merge now? "
+                              "The actual omitted count depends on fresh provider evidence.".format(count))
+
+
+def restore_export(health,d,ledger):
+    while True:
+        rules=ledger.rules()
+        if not rules:
+            d.ok(TITLE,"No smart export rules saved.")
+            return False
+        keys=sorted(rules,key=lambda k:rules[k]["keeper"]["identity"][2])
+        pick=d.select("Restore smart backups",["{} | {} backups".format(
+            rules[k]["keeper"]["identity"][2],len(rules[k]["backups"])) for k in keys])
+        if pick<0:
+            return False
+        if d.yesno(TITLE,"Restore all copies for this keeper on the next merge?"):
+            health.merge_idle()
+            ledger.restore(keys[pick])
+            return health.offer_merge(d,"Rule removed. Run IPTV Merge to restore the original copies?")
+
+
 # Only aggregate classifications; raw log lines, URLs and tokens are never stored or displayed.
 LOG_PATTERNS = (
     ("HTTP 401/403 (access denied; cause uncertain)", re.compile(r"\b(?:HTTP(?:/[\d.]+)?(?: error| code| status)?[ :]+|returned error[ :]+)(?:401|403)\b", re.I)),
@@ -230,12 +354,20 @@ def menu(health, store, d):
     while True:
         choice = d.select(TITLE, ["Build / review smart lineup (no changes)",
                                   "Playback diagnostics",
-                                  "Remembered keeper count"], preselect=previous)
+                                  "Remembered keeper count",
+                                  "Apply safe Samsung duplicate rules",
+                                  "Restore smart backups"], preselect=previous)
         if choice < 0:
             return False
         previous = choice
         reg = Register(store)
-        if choice == 2:
+        if choice == 3:
+            if apply_export(health,store,d,reg,Consolidation(store),duplicates):
+                return True
+        elif choice == 4:
+            if restore_export(health,d,Consolidation(store)):
+                return True
+        elif choice == 2:
             d.ok(TITLE, "{} exact source entries linked to preferred keepers. "
                  "Never used to hide a channel without fresh evidence.".format(len(reg.preferences())))
         elif choice == 1:
