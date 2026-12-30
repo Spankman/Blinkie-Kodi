@@ -6,4 +6,4 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-ins
 USER kodi-lab
 ENV HOME=/home/kodi-lab LIBGL_ALWAYS_SOFTWARE=1
 WORKDIR /home/kodi-lab
-CMD ["xvfb-run","-a","-s","-screen 0 1280x720x24","python3","/repo/tools/kodi_lab.py","/results","/repo/docs"]
+CMD ["timeout","--kill-after=15s","10m","xvfb-run","-a","-s","-screen 0 1280x720x24","python3","-u","/repo/tools/kodi_lab.py","/results","/repo/docs"]

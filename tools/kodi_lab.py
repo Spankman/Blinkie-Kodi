@@ -18,8 +18,8 @@ import urllib.request
 import xml.etree.ElementTree as ET
 import zipfile
 
-RESULTS=Path(sys.argv[1])
-PACKAGES=Path(sys.argv[2])
+RESULTS=None
+PACKAGES=None
 HOME=Path.home()
 PROFILE=HOME/".kodi"/"userdata"
 ADDONS=HOME/".kodi"/"addons"
@@ -31,8 +31,20 @@ PASSWORD="lab-only-local"
 groups=["Australia","Canada","New Zealand","United Kingdom","United States"]
 report={"scope":"Real Linux Kodi + native PVR, synthetic Merge-shaped local HTTP fixture; not Android or actual provider integration","checks":{}}
 
+def save_report():
+    # Persist progress before blocking calls, even if CI later terminates the container.
+    tmp=RESULTS/"report.json.tmp"
+    tmp.write_text(json.dumps(report,indent=2))
+    tmp.replace(RESULTS/"report.json")
+
+def phase(name):
+    report["phase"]=name
+    save_report()
+    print("lab phase:",name,flush=True)
+
 def check(name, condition, value=None):
     report["checks"][name]={"passed":bool(condition),"value":value}
+    save_report()
     print(name, condition, value, flush=True)
     if not condition:
         raise AssertionError(name)
@@ -76,15 +88,18 @@ def write_settings(path, values):
     ET.ElementTree(root).write(path,encoding="utf-8",xml_declaration=True)
 
 def prepare():
+    phase("prepare_profile")
     if PROFILE.exists(): raise RuntimeError("Lab requires a fresh isolated profile")
     PROFILE.mkdir(parents=True)
     ADDONS.mkdir(parents=True)
+    phase("extract_candidate_packages")
     for name in ("skin.blinkie","script.blinkie.setup"):
         packages=list((PACKAGES/name).glob(name+"-*.zip"))
         if len(packages)!=1: raise RuntimeError("Expected exactly one candidate "+name)
         with zipfile.ZipFile(packages[0]) as package:
             package.extractall(ADDONS)
         report[name]=ET.parse(ADDONS/name/"addon.xml").getroot().get("version")
+    phase("write_synthetic_settings_and_lineup")
     write_settings(PROFILE/"guisettings.xml",{
         "services.webserver":"true","services.webserverport":RPC_PORT,
         "services.webserverusername":"kodi","services.webserverpassword":PASSWORD,
@@ -127,7 +142,8 @@ def prepare():
     playlist.write_text("\n".join(lines)+"\n")
     ET.ElementTree(tv).write(guide,encoding="utf-8",xml_declaration=True)
     clip=folder/"stream.ts"
-    subprocess.run(["ffmpeg","-hide_banner","-loglevel","error","-f","lavfi","-i","testsrc2=size=320x180:rate=25","-t","60","-c:v","mpeg2video","-f","mpegts",str(clip)],check=True)
+    phase("generate_synthetic_clip")
+    subprocess.run(["ffmpeg","-nostdin","-hide_banner","-loglevel","error","-f","lavfi","-i","testsrc2=size=320x180:rate=25","-t","60","-c:v","mpeg2video","-f","mpegts",str(clip)],check=True,timeout=90)
     return folder
 
 def run():
@@ -135,16 +151,21 @@ def run():
     class Handler(http.server.SimpleHTTPRequestHandler):
         def __init__(self,*a,**k): super().__init__(*a,directory=str(folder),**k)
         def log_message(self,*a): pass
+    phase("start_loopback_fixture")
     server=http.server.ThreadingHTTPServer(("127.0.0.1",PORT),Handler)
     threading.Thread(target=server.serve_forever,daemon=True).start()
     out=(RESULTS/"kodi-stdout.txt").open("w")
+    phase("start_kodi")
     process=subprocess.Popen(["kodi","--standalone","--debug"],stdout=out,stderr=subprocess.STDOUT)
     try:
+        phase("wait_for_kodi_rpc")
         version=eventually(lambda:rpc("Application.GetProperties",{"properties":["version"]})["version"],seconds=120)
         check("real_kodi_21_2",version.get("major")==21 and version.get("minor")==2,version)
+        phase("enable_native_pvr")
         enable("pvr.iptvsimple")
         pvr=rpc("Addons.GetAddonDetails",{"addonid":"pvr.iptvsimple","properties":["version","enabled"]})["addon"]
         check("real_iptv_simple_omega",pvr["version"].startswith("21."),pvr)
+        phase("wait_for_channel_import")
         live=eventually(channels,lambda c:len(c)==COUNT,seconds=180)
         check("all_2171_channels_imported",len(live)==COUNT,len(live))
         clients=rpc("PVR.GetClients")["clients"]
@@ -154,12 +175,15 @@ def run():
         group_names={g["label"] for g in rpc("PVR.GetChannelGroups",{"channeltype":"tv"})["channelgroups"]}
         check("country_and_provider_groups",set(groups+["Samsung TV Plus","Plex Live","News"])<=group_names,sorted(group_names))
         first=live[0]["channelid"]
+        phase("wait_for_guide")
         guide=eventually(lambda:rpc("PVR.GetBroadcasts",{"channelid":first})["broadcasts"],seconds=120)
         check("guide_loaded",len(guide)>0,len(guide))
+        phase("play_synthetic_channel")
         rpc("Player.Open",{"item":{"channelid":first}})
         playing=eventually(lambda:rpc("Player.GetActivePlayers"),lambda p:any(v["type"]=="video" for v in p),seconds=60)
         check("synthetic_live_playback",bool(playing),playing)
         for player in playing: rpc("Player.Stop",{"playerid":player["playerid"]})
+        phase("activate_candidate_skin")
         enable("script.blinkie.setup")
         enable("skin.blinkie")
         rpc("Settings.SetSettingValue",{"setting":"lookandfeel.skin","value":"skin.blinkie"})
@@ -167,19 +191,40 @@ def run():
         check("candidate_skin_loaded",skin=="skin.blinkie",skin)
         rpc("GUI.ActivateWindow",{"window":"tvchannels"})
         time.sleep(4)
-        subprocess.run(["import","-window","root",str(RESULTS/"tv-channels.png")],check=False)
-        report["passed"]=True
+        phase("capture_tv_channels")
+        subprocess.run(["import","-window","root",str(RESULTS/"tv-channels.png")],check=False,timeout=15)
+        phase("cleanup_after_checks")
     finally:
         try: rpc("Application.Quit")
         except Exception: pass
         try: process.wait(timeout=20)
-        except subprocess.TimeoutExpired: process.terminate()
+        except subprocess.TimeoutExpired:
+            process.terminate()
+            try: process.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait(timeout=5)
         server.shutdown()
         out.close()
         log=HOME/".kodi/temp/kodi.log"
         if log.exists(): shutil.copyfile(log,RESULTS/"kodi.log")
+    report["passed"]=True
+    phase("completed")
 
-try:
-    run()
-finally:
-    (RESULTS/"report.json").write_text(json.dumps(report,indent=2))
+def main(results, packages):
+    global RESULTS, PACKAGES
+    RESULTS, PACKAGES=Path(results),Path(packages)
+    report.update(checks={},passed=False)
+    report.pop("error",None)
+    phase("python_entry")
+    try:
+        run()
+    except Exception as exc:
+        report["passed"]=False
+        report["error"]=f"{type(exc).__name__}: {exc}"
+        raise
+    finally:
+        save_report()
+
+if __name__=="__main__":
+    main(*sys.argv[1:])

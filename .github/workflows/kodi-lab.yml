@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'tools/kodi_lab.py'
+      - 'tools/test_kodi_lab.py'
       - 'tools/kodi-lab.Dockerfile'
       - '.github/workflows/kodi-lab.yml'
       - 'extras/setup/**'
@@ -25,12 +26,16 @@ jobs:
           git -C upstream sparse-checkout set addons/skin.estuary
           python -m pip install Pillow
           python tools/build.py upstream/addons/skin.estuary
+      - name: Test lab progress reporting offline
+        run: python -m unittest discover -s tools -p test_kodi_lab.py -v
       - name: Build isolated real Kodi 21.2 runtime
         run: docker build -f tools/kodi-lab.Dockerfile -t blinkie-kodi-lab tools
       - name: Run synthetic PVR and UI acceptance tests
+        timeout-minutes: 12
         run: |
           mkdir -p lab-results
           chmod 777 lab-results
+          printf '%s\n' 'Container requested; report.json indicates Python entry.' > lab-results/container-start.txt
           docker run --rm --network none -v "$PWD:/repo:ro" -v "$PWD/lab-results:/results" blinkie-kodi-lab
       - name: Save synthetic-only runtime evidence
         if: always()
