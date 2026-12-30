@@ -63,6 +63,76 @@ class DuplicateTests(unittest.TestCase):
         self.assertEqual(m.plan([[b,au,c,d]],membership,{2}),[])
         self.assertEqual(m.plan([[b,au,c,d]],{1:{1},2:{2}},set()),[])
 
+    def cross_provider_fixture(self):
+        samsung=row("s",43,name="GB News",groups=("Australia","News","Samsung TV Plus"),
+                    provider="plugin.program.blinkie.countrygroups")
+        plex=row("p",330,name="GB News",state="untested",groups=("Australia","Plex Live"),
+                 provider="slyguy.plex.live")
+        members={43:{1,2,3,4},330:{1,2,5}}
+        names={1:"All channels",2:"Australia",3:"News",4:"Samsung TV Plus",5:"Plex Live"}
+        return samsung,plex,members,names
+
+    def test_cross_provider_gb_news_can_hide_only_own_provider_group(self):
+        samsung,plex,members,names=self.cross_provider_fixture()
+        self.assertEqual(m.plan([[samsung,plex]],members,set(),names),[(samsung,plex)])
+        self.assertIsNone(m.backup_reason(samsung,plex,members,set(),names))
+        # Unknown Kodi groups are not exempt even if the playlist permits it.
+        self.assertEqual(m.plan([[samsung,plex]],members,set()),[])
+        self.assertEqual(m.plan([[samsung,plex]],members,set(),dict(names)|{5:"My Plex Live"}),[])
+        # The exemption is tied to the backup's source, not just a known label.
+        self.assertEqual(m.plan([[samsung,dict(plex,provider="unknown")]],members,set(),names),[])
+        self.assertEqual(m.plan([[samsung,dict(plex,provider="slyguy.samsung.tv.plus")]],
+                                members,set(),names),[])
+
+    def test_cross_provider_keeps_country_genre_favourites_and_custom_groups(self):
+        samsung,plex,members,names=self.cross_provider_fixture()
+        for group in ("New Zealand","Sport","My channels","Plex Live HD","Favourites"):
+            with self.subTest(group=group):
+                self.assertEqual(m.plan([[samsung,dict(plex,groups=plex["groups"]|{group})]],
+                                        members,set(),names),[])
+                self.assertEqual(m.plan([[samsung,plex]],members|{330:members[330]|{6}},
+                                        set(),names|{6:group}),[])
+        self.assertEqual(m.plan([[samsung,plex]],members,{330},names),[])
+        self.assertEqual(m.plan([[samsung,dict(plex,customized=True)]],
+                                members,set(),names),[])
+        # No exemption when Kodi names a provider group absent from the playlist.
+        self.assertEqual(m.plan([[samsung,dict(plex,groups=frozenset({"Australia"}))]],
+                                members,set(),names),[])
+
+    def test_cross_provider_reverse_samsung_and_quality(self):
+        samsung,plex,members,names=self.cross_provider_fixture()
+        keeper=dict(plex,health="played",groups=plex["groups"]|{"News"},name="GB News HD")
+        backup=dict(samsung,name="GB News FHD")
+        members[330].add(3)
+        self.assertEqual(m.plan([[keeper,backup]],members,set(),names),[(keeper,backup)])
+        hd=dict(backup,name="GB News HD")
+        fhd=dict(keeper,name="GB News FHD")
+        self.assertEqual(m.plan([[fhd,hd]],members,set(),names),[(hd,fhd)])
+        self.assertEqual(m.plan([[fhd,dict(hd,health="untested")]],members,set(),names),[])
+        self.assertEqual(m.plan([[dict(keeper,health="untested"),dict(backup,health="untested")]],
+                                members,set(),names),[])
+
+    def test_cross_provider_confirmation_rechecks_group_labels(self):
+        health,store,d=MagicMock(),MagicMock(),MagicMock()
+        d.yesno.return_value=True
+        samsung,plex,members,names=self.cross_provider_fixture()
+        def protections(health, channels, relevant, group_names):
+            group_names.update(names)
+            return members,set()
+        with patch.object(m,"snapshot",return_value=(({},[[samsung,plex]]),[],None)), \
+             patch.object(m,"protections",side_effect=protections), \
+             patch.object(m,"apply",return_value=1) as apply:
+            m.confirm_exclusions(health,store,d,[(samsung,plex)])
+            apply.assert_called_once_with(health,store,[(samsung,plex)])
+            self.assertIn("provider groups",d.yesno.call_args.args[1])
+        names[5]="Custom group"
+        with patch.object(m,"snapshot",return_value=(({},[[samsung,plex]]),[],None)), \
+             patch.object(m,"protections",side_effect=protections), \
+             patch.object(m,"apply") as apply:
+            with self.assertRaisesRegex(RuntimeError,"Evidence changed"):
+                m.confirm_exclusions(health,store,d,[(samsung,plex)])
+            apply.assert_not_called()
+
     def test_no_working_keeper(self):
         a,b = row("a",1,state="untested"),row("b",2,state="recheck")
         self.assertEqual(m.plan([[a,b]],{1:{1},2:{1}},set()),[])
