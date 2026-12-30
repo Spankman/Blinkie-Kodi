@@ -9,7 +9,7 @@ from slyguy.log import log
 from slyguy.session import Session
 from slyguy.util import run_plugin
 
-from grouping import transform, region_index
+from grouping import transform, region_index, smart_consolidate
 
 SAMSUNG = "plugin://slyguy.samsung.tv.plus/?_="
 PROVIDER = SAMSUNG
@@ -33,12 +33,25 @@ def playlist(output, **kwargs):
     # The official Samsung add-on owns region selection, filtering and playback.
     # Do not write into its files or into Kodi's PVR database.
     try:
-        index = region_index(Session().gz_json(METADATA)) if PROVIDER == SAMSUNG else None
+        metadata = Session().gz_json(METADATA) if PROVIDER == SAMSUNG else None
+        index = region_index(metadata) if metadata is not None else None
         with tempfile.TemporaryDirectory(dir=os.path.dirname(os.path.abspath(output))) as temp:
             original = os.path.join(temp, "original.m3u8")
             run_plugin(PROVIDER + "playlist&output=" + quote_plus(original))
             with open(original, encoding="utf-8", newline="") as source:
                 result, matched, total = transform(source.read(), index=index, country=COUNTRY, sports=True, provider=SOURCE_NAME, categories=True)
+            if PROVIDER == SAMSUNG:
+                try:
+                    import time
+                    from smart_rules import load_rules
+                    rules, labels, hidden = load_rules()
+                    if rules:
+                        result, count = smart_consolidate(result, rules, metadata, int(time.time()), labels, hidden)
+                        log.info("Smart Blinkie: {} backups omitted from this export".format(count))
+                except Exception:
+                    # Missing rules, unknown Kodi state, or malformed metadata:
+                    # retain the original grouped export, never fail the merge.
+                    pass
             staged = os.path.join(temp, "grouped.m3u8")
             with open(staged, "w", encoding="utf-8", newline="") as target:
                 target.write(result)
