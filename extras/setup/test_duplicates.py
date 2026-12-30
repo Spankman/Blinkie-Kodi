@@ -53,6 +53,85 @@ class DuplicateTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 m.schedules(p, {"a"}, NOW, lambda: True)
 
+    def test_cached_guide_reuses_exact_file_and_subset_but_rechecks_window(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp)/"epg.xml.gz"
+            with gzip.open(p,"wt") as file:
+                file.write("<tv>"+xml_schedule("a")+xml_schedule("b")+xml_schedule("c",3600)+"</tv>")
+            cache=m.GuideCache()
+            updates=[]
+            with patch.object(m,"scan_schedules",wraps=m.scan_schedules) as scan:
+                original=m.schedules(p,{"a","b"},NOW,progress=lambda pct,msg:updates.append((pct,msg)),cache=cache)
+                reused=m.schedules(p,{"a"},NOW+1,cache=cache)
+                scan.assert_called_once()
+                self.assertIn("a",original)
+                self.assertEqual(len(original["a"]),5)
+                self.assertEqual(len(reused["a"]),4)
+                fresh=m.schedules(p,{"a"},NOW+1)
+                self.assertEqual(reused,fresh)
+                m.schedules(p,{"a","c"},NOW+1,cache=cache)
+                self.assertEqual(scan.call_count,3)
+                m.schedules(p,{"a"},NOW+m.GUIDE_CACHE_SECONDS+2,cache=cache)
+                self.assertEqual(scan.call_count,4)
+            self.assertTrue(updates)
+            self.assertTrue(all(0<=pct<=99 for pct,msg in updates))
+
+    def test_cache_expands_24_hour_window_without_stale_programmes(self):
+        fmt=lambda t:dt.datetime.fromtimestamp(t,dt.timezone.utc).strftime("%Y%m%d%H%M%S +0000")
+        # 24 hours of 5-minute programmes plus 2 entries beyond the first window.
+        programmes="".join('<programme channel="a" start="{}" stop="{}"><title>Show {}</title></programme>'.format(
+            fmt(NOW+i*300),fmt(NOW+(i+1)*300),i) for i in range(290))
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp)/"epg.xml"
+            p.write_text("<tv>"+programmes+"</tv>")
+            cache=m.GuideCache()
+            with patch.object(m,"scan_schedules",wraps=m.scan_schedules) as scan:
+                first=m.schedules(p,{"a"},NOW,cache=cache)
+                second=m.schedules(p,{"a"},NOW+300,cache=cache)
+                scan.assert_called_once()
+            self.assertEqual(len(first["a"]),288)
+            self.assertEqual(len(second["a"]),288)
+            self.assertEqual(second["a"][0][0],NOW+300)
+            self.assertEqual(second["a"][-1][1],NOW+86400+300)
+
+    def test_cache_cannot_reuse_changed_or_cancelled_guide(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp)/"epg.xml"
+            p.write_text("<tv>"+xml_schedule("a")+"</tv>")
+            cache=m.GuideCache()
+            self.assertIn("a",m.schedules(p,{"a"},NOW,cache=cache))
+            with self.assertRaisesRegex(RuntimeError,"cancelled"):
+                m.schedules(p,{"a"},NOW,lambda:True,cache=cache)
+            p.write_text("<tv>"+xml_schedule("a",repeated=True)+"</tv>")
+            self.assertEqual(m.schedules(p,{"a"},NOW,cache=cache),{})
+            p.write_text("<tv>"+xml_schedule("a")+"</tv>")
+            def changed(*args):
+                p.write_text("<tv/>")
+                return {},set()
+            with patch.object(m,"scan_schedules",side_effect=changed):
+                with self.assertRaisesRegex(RuntimeError,"changed"):
+                    m.schedules(p,{"a"},NOW,cache=cache)
+            self.assertIsNone(cache.entry)
+
+    def test_guide_limits_fail_closed_and_dont_cache_partial_data(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp)/"epg.xml"
+            p.write_text("<tv>"+xml_schedule("a")+"</tv>")
+            for name,value,message in (("MAX_EPG_BYTES",10,"size"),
+                                       ("MAX_SCHEDULE_ITEMS",2,"entries"),
+                                       ("MAX_SCAN_SECONDS",-1,"timed out")):
+                cache=m.GuideCache()
+                with patch.object(m,name,value):
+                    with self.assertRaisesRegex(RuntimeError,message):
+                        m.schedules(p,{"a"},NOW,cache=cache)
+                self.assertIsNone(cache.entry)
+
+    def test_invalid_programme_outside_window_still_invalidates_channel(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp)/"epg.xml"
+            p.write_text("<tv>"+xml_schedule("a")+'<programme channel="a" start="bad" stop="bad"><title>Other</title></programme></tv>')
+            self.assertEqual(m.schedules(p,{"a"},NOW),{})
+
     def test_working_au_keeper_and_groups(self):
         au = row("a",1,groups=("Australia","Plex"))
         b = row("b",2,state="untested",groups=("Plex",))
