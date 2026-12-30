@@ -32,3 +32,7 @@ Remote-friendly pages: Today / RMA (V6 official and V7 development clearly ident
 ## Owner-requested mascot animations
 
 Preserve approved original artwork for Blinkie, Scooter and Chilli; add subtle optional blinking, ear/tail movements, breathing and occasional idle reactions, with a static fallback and reduced-motion setting. Pause animations during video or heavy loading where appropriate; test performance, focus and theme compatibility on the sandbox and Android emulator before release.
+
+## Monty brand continuity (owner requirement)
+
+Every Monty Racing screen, including the racing preview, source picker, race lists, selections, scorecard, alerts and slips, must retain the established black, white and gold Monty theme and display the existing approved small Monty/Monty Vision logo. Reuse verified original branding assets; never redraw or replace the logo. Keep text and focus states readable at TV distance, and apply branding consistently across all Blinkie themes without changing their non-Monty pages.
