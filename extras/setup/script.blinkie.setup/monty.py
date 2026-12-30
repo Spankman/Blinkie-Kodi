@@ -151,7 +151,7 @@ def assessment_text(a, now=None):
 def category(archive, key):
     day = archive.day
     if key == 0:
-        return archive.board("day-board.txt")
+        return "TRADITIONAL BEST BETS\n" + archive.board("traditional-best-bets.txt") + "\n\n" + archive.board("day-board.txt")
     if key == 4:
         return archive.board("traditional-best-bets.txt")
     if key == 1:
@@ -162,7 +162,7 @@ def category(archive, key):
         return sweet_rows(o.get("picks", []))
     if key == 6:
         o = archive.ledger("daily-roughies/{}.json".format(day), "monty.daily-roughies-ledger.v1")
-        return picks(o.get("picks"), ("meeting", "race", "number", "horse", "odds", "qualification", "model_version"))
+        return picks(o.get("picks"), ("meeting", "race", "number", "horse", "odds", "qualification", "model_version", "price_valid_until"))
     if key in (2, 7):
         o = archive.ledger("slips/{}.json".format(day), "monty.slip-runs.v1")
         groups = o.get("runs")
@@ -180,6 +180,28 @@ def category(archive, key):
             clean(k) + " | " + row(v, ("settled", "hits", "strike_rate"))
             for k, v in o.get("groups", {}).items() if k.endswith("ALL | ALL"))
     raise Unavailable("Unknown category")
+
+def rollup(archive):
+    o = archive.ledger("scorecards/cumulative.json", "monty.scorecard-rollup.v1")
+    simple = o.get("simple", {})
+    life = simple.get("periods", {}).get("lifetime", {})
+    blocks = ["CUMULATIVE PUBLISHED SCORECARD",
+              clean(simple.get("first_date")) + " to " + clean(simple.get("last_date"))]
+    for key, title in (("daily", "DAILY BUNDLE"), ("individual", "SINGLE RACE")):
+        for model in ("V6", "V7"):
+            rows = life.get(key, {}).get(model, {}).get("rows", {})
+            if not rows:
+                continue
+            blocks.append(title + " — " + model)
+            for label, v in rows.items():
+                blocks.append(clean(label).replace("_"," ").title() +
+                              " | Selections: " + clean(v.get("selections")) +
+                              " | Winners: " + clean(v.get("winners")) +
+                              " | Settled: " + clean(v.get("settled")) +
+                              " | Strike: " + clean(v.get("strike_rate")))
+    if len(blocks) == 2:
+        raise Unavailable("Cumulative scorecard has no recognised model tables")
+    return "\n".join(blocks)
 
 def launch():
     import xbmcaddon
@@ -218,9 +240,22 @@ def launch():
                     if n < 0:
                         return
                     content = "\n".join(assessment_text(a) for a in entries[n].get("assessments", []))
+                elif key == 9:
+                    yesterday = (dt.date.fromisoformat(self.archive.day) - dt.timedelta(days=1)).isoformat()
+                    selected = dialog.select("Published scorecard", ["Today — " + self.archive.day,
+                                              "Previous day — " + yesterday, "Cumulative"])
+                    if selected < 0:
+                        return
+                    if selected == 1:
+                        prior = Archive(self.archive._token, yesterday)
+                        content = category(prior, key)
+                    elif selected == 2:
+                        content = rollup(self.archive)
+                    else:
+                        content = category(self.archive, key)
                 else:
                     content = category(self.archive, key)
-                dialog.textviewer(TILES[key][0] + " — " + self.archive.day,
+                dialog.textviewer(TILES[key][0] + " — " + ("published report" if key==9 else self.archive.day),
                     "Published Monty archive | Quotes may have expired. Not a new assessment.\n\n" + (content or "No published selections."))
             except Unavailable as exc:
                 dialog.ok("Monty Racing", str(exc))

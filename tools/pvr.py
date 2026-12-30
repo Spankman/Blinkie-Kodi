@@ -65,7 +65,7 @@ def preview(parent, predicate, left, top, width, button_id, return_id):
     frame = add(group, "control", type="image")
     add(frame, "width", width)
     add(frame, "height", height + 30)
-    add(frame, "texture", "colors/white.png", colordiffuse="FF25231F")
+    add(frame, "texture", "colors/white.png", colordiffuse="$VAR[BlinkiePaperBackground]")
     video = add(group, "control", type="videowindow")
     add(video, "left", 0)
     add(video, "top", 0)

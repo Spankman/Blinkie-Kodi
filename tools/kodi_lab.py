@@ -264,8 +264,16 @@ def run():
                 rpc("GUI.ActivateWindow",{"window":"home"})
             time.sleep(2)
         check("blinkie_actual_home_focus",focused()=="Home",focused())
+        def light_fraction(path, crop=None):
+            args=["convert",str(path)]
+            if crop:
+                args.extend(["-crop",crop,"+repage"])
+            raw=subprocess.check_output([*args,"-depth","8","rgb:-"],timeout=15)
+            return sum(1 for i in range(0,len(raw),3) if min(raw[i:i+3])>=210)/(len(raw)//3)
         home_shot=RESULTS/"home.png"
         subprocess.run(["import","-window","root",str(home_shot)],check=True,timeout=15)
+        frac=light_fraction(home_shot)
+        check("home_paper_background_visible",frac>.40,round(frac,3))
         rpc("Input.Right")
         current=eventually(focused,lambda value:value=="Monty Racing",seconds=15)
         check("home_remote_monty_tile",current=="Monty Racing",current)
@@ -286,12 +294,18 @@ def run():
         time.sleep(4)
         phase("capture_tv_channels")
         subprocess.run(["import","-window","root",str(RESULTS/"tv-channels.png")],check=True,timeout=15)
+        frac=light_fraction(RESULTS/"tv-channels.png","600x540+670+85")
+        check("channels_detail_panel_paper",frac>.45,round(frac,3))
         rpc("GUI.ActivateWindow",{"window":"tvguide"})
         time.sleep(3)
         subprocess.run(["import","-window","root",str(RESULTS/"tv-guide.png")],check=True,timeout=15)
+        frac=light_fraction(RESULTS/"tv-guide.png")
+        check("guide_paper_cells_visible",frac>.45,round(frac,3))
         rpc("GUI.ActivateWindow",{"window":"settings"})
         time.sleep(3)
         subprocess.run(["import","-window","root",str(RESULTS/"settings.png")],check=True,timeout=15)
+        frac=light_fraction(RESULTS/"settings.png")
+        check("settings_paper_cards_visible",frac>.55,round(frac,3))
         phase("cleanup_after_checks")
     finally:
         try: rpc("Application.Quit")
