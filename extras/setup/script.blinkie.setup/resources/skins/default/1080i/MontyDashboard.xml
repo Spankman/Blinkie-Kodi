@@ -8,16 +8,16 @@
       <top>0</top>
       <width>1920</width>
       <height>1080</height>
-      <texture colordiffuse="FFF5F4F0">colors/white.png</texture>
+      <texture colordiffuse="FFFFFFFF">colors/white.png</texture>
     </control>
     <control type="label">
       <left>95</left>
       <top>40</top>
       <width>1600</width>
       <height>79</height>
-      <font>font60</font>
+      <font>font_MainMenu</font>
       <label>Monty Racing</label>
-      <textcolor>FF1B1B1B</textcolor>
+      <textcolor>FF101010</textcolor>
       <aligny>center</aligny>
     </control>
     <control type="label">
@@ -27,7 +27,7 @@
       <height>50</height>
       <font>font32</font>
       <label>Smart Tipping Slip  |  Published Monty results</label>
-      <textcolor>FF625B4C</textcolor>
+      <textcolor>FFA8862C</textcolor>
       <aligny>center</aligny>
     </control>
     <control type="button" id="100">
@@ -35,10 +35,10 @@
       <top>190</top>
       <width>842</width>
       <height>146</height>
-      <font>font45</font>
+      <font>font40_title</font>
       <label>RMA</label>
-      <textcolor>FF171717</textcolor>
-      <focusedcolor>FF171717</focusedcolor>
+      <textcolor>FF101010</textcolor>
+      <focusedcolor>FF101010</focusedcolor>
       <align>left</align>
       <aligny>top</aligny>
       <textoffsetx>106</textoffsetx>
@@ -65,7 +65,7 @@
       <height>50</height>
       <font>font27</font>
       <label>Today's V6 and V7 selections</label>
-      <textcolor>FF555555</textcolor>
+      <textcolor>FF6B6B6B</textcolor>
       <aligny>center</aligny>
     </control>
     <control type="button" id="101">
@@ -73,10 +73,10 @@
       <top>190</top>
       <width>842</width>
       <height>146</height>
-      <font>font45</font>
+      <font>font40_title</font>
       <label>Adelaide Theory</label>
-      <textcolor>FF171717</textcolor>
-      <focusedcolor>FF171717</focusedcolor>
+      <textcolor>FF101010</textcolor>
+      <focusedcolor>FF101010</focusedcolor>
       <align>left</align>
       <aligny>top</aligny>
       <textoffsetx>106</textoffsetx>
@@ -103,7 +103,7 @@
       <height>50</height>
       <font>font27</font>
       <label>Daily qualifying selections</label>
-      <textcolor>FF555555</textcolor>
+      <textcolor>FF6B6B6B</textcolor>
       <aligny>center</aligny>
     </control>
     <control type="button" id="102">
@@ -111,10 +111,10 @@
       <top>354</top>
       <width>842</width>
       <height>146</height>
-      <font>font45</font>
+      <font>font40_title</font>
       <label>Place Only</label>
-      <textcolor>FF171717</textcolor>
-      <focusedcolor>FF171717</focusedcolor>
+      <textcolor>FF101010</textcolor>
+      <focusedcolor>FF101010</focusedcolor>
       <align>left</align>
       <aligny>top</aligny>
       <textoffsetx>106</textoffsetx>
@@ -141,7 +141,7 @@
       <height>50</height>
       <font>font27</font>
       <label>Place selections</label>
-      <textcolor>FF555555</textcolor>
+      <textcolor>FF6B6B6B</textcolor>
       <aligny>center</aligny>
     </control>
     <control type="button" id="103">
@@ -149,10 +149,10 @@
       <top>354</top>
       <width>842</width>
       <height>146</height>
-      <font>font45</font>
+      <font>font40_title</font>
       <label>Single Race</label>
-      <textcolor>FF171717</textcolor>
-      <focusedcolor>FF171717</focusedcolor>
+      <textcolor>FF101010</textcolor>
+      <focusedcolor>FF101010</focusedcolor>
       <align>left</align>
       <aligny>top</aligny>
       <textoffsetx>106</textoffsetx>
@@ -179,7 +179,7 @@
       <height>50</height>
       <font>font27</font>
       <label>Browse meetings and races</label>
-      <textcolor>FF555555</textcolor>
+      <textcolor>FF6B6B6B</textcolor>
       <aligny>center</aligny>
     </control>
     <control type="button" id="104">
@@ -187,10 +187,10 @@
       <top>518</top>
       <width>842</width>
       <height>146</height>
-      <font>font45</font>
+      <font>font40_title</font>
       <label>Best Bets</label>
-      <textcolor>FF171717</textcolor>
-      <focusedcolor>FF171717</focusedcolor>
+      <textcolor>FF101010</textcolor>
+      <focusedcolor>FF101010</focusedcolor>
       <align>left</align>
       <aligny>top</aligny>
       <textoffsetx>106</textoffsetx>
@@ -217,7 +217,7 @@
       <height>50</height>
       <font>font27</font>
       <label>Top selections</label>
-      <textcolor>FF555555</textcolor>
+      <textcolor>FF6B6B6B</textcolor>
       <aligny>center</aligny>
     </control>
     <control type="button" id="105">
@@ -225,10 +225,10 @@
       <top>518</top>
       <width>842</width>
       <height>146</height>
-      <font>font45</font>
+      <font>font40_title</font>
       <label>Sweet Spot</label>
-      <textcolor>FF171717</textcolor>
-      <focusedcolor>FF171717</focusedcolor>
+      <textcolor>FF101010</textcolor>
+      <focusedcolor>FF101010</focusedcolor>
       <align>left</align>
       <aligny>top</aligny>
       <textoffsetx>106</textoffsetx>
@@ -255,7 +255,7 @@
       <height>50</height>
       <font>font27</font>
       <label>Published selections</label>
-      <textcolor>FF555555</textcolor>
+      <textcolor>FF6B6B6B</textcolor>
       <aligny>center</aligny>
     </control>
     <control type="button" id="106">
@@ -263,10 +263,10 @@
       <top>682</top>
       <width>842</width>
       <height>146</height>
-      <font>font45</font>
+      <font>font40_title</font>
       <label>Roughies</label>
-      <textcolor>FF171717</textcolor>
-      <focusedcolor>FF171717</focusedcolor>
+      <textcolor>FF101010</textcolor>
+      <focusedcolor>FF101010</focusedcolor>
       <align>left</align>
       <aligny>top</aligny>
       <textoffsetx>106</textoffsetx>
@@ -293,7 +293,7 @@
       <height>50</height>
       <font>font27</font>
       <label>Value selections</label>
-      <textcolor>FF555555</textcolor>
+      <textcolor>FF6B6B6B</textcolor>
       <aligny>center</aligny>
     </control>
     <control type="button" id="107">
@@ -301,10 +301,10 @@
       <top>682</top>
       <width>842</width>
       <height>146</height>
-      <font>font45</font>
+      <font>font40_title</font>
       <label>Suggested Exotics</label>
-      <textcolor>FF171717</textcolor>
-      <focusedcolor>FF171717</focusedcolor>
+      <textcolor>FF101010</textcolor>
+      <focusedcolor>FF101010</focusedcolor>
       <align>left</align>
       <aligny>top</aligny>
       <textoffsetx>106</textoffsetx>
@@ -331,7 +331,7 @@
       <height>50</height>
       <font>font27</font>
       <label>Quinellas, trifectas and first fours</label>
-      <textcolor>FF555555</textcolor>
+      <textcolor>FF6B6B6B</textcolor>
       <aligny>center</aligny>
     </control>
     <control type="button" id="108">
@@ -339,10 +339,10 @@
       <top>846</top>
       <width>842</width>
       <height>146</height>
-      <font>font45</font>
+      <font>font40_title</font>
       <label>Black Book</label>
-      <textcolor>FF171717</textcolor>
-      <focusedcolor>FF171717</focusedcolor>
+      <textcolor>FF101010</textcolor>
+      <focusedcolor>FF101010</focusedcolor>
       <align>left</align>
       <aligny>top</aligny>
       <textoffsetx>106</textoffsetx>
@@ -369,7 +369,7 @@
       <height>50</height>
       <font>font27</font>
       <label>Tracked runners</label>
-      <textcolor>FF555555</textcolor>
+      <textcolor>FF6B6B6B</textcolor>
       <aligny>center</aligny>
     </control>
     <control type="button" id="109">
@@ -377,10 +377,10 @@
       <top>846</top>
       <width>842</width>
       <height>146</height>
-      <font>font45</font>
+      <font>font40_title</font>
       <label>Scorecard</label>
-      <textcolor>FF171717</textcolor>
-      <focusedcolor>FF171717</focusedcolor>
+      <textcolor>FF101010</textcolor>
+      <focusedcolor>FF101010</focusedcolor>
       <align>left</align>
       <aligny>top</aligny>
       <textoffsetx>106</textoffsetx>
@@ -407,7 +407,7 @@
       <height>50</height>
       <font>font27</font>
       <label>Monty's performance</label>
-      <textcolor>FF555555</textcolor>
+      <textcolor>FF6B6B6B</textcolor>
       <aligny>center</aligny>
     </control>
   </controls>

@@ -11,7 +11,7 @@ import shutil
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont, ImageOps
 
 SCREEN = (1920, 1080)
-GOLD = (175, 141, 70)
+GOLD = (168, 134, 44)
 GOLD_LIGHT = (212, 190, 133)
 DARK = (14, 10, 6)
 
@@ -257,8 +257,8 @@ def tile(focused):
     size, r = 104, 22
     im = Image.new("RGBA", (size * 4, size * 4), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    fill = (255, 252, 242, 255) if focused else (250, 249, 246, 250)
-    edge = (175, 141, 70, 255) if focused else (213, 211, 205, 255)
+    fill = (255, 253, 247, 255) if focused else (255, 255, 255, 255)
+    edge = (168, 134, 44, 255) if focused else (217, 217, 217, 255)
     d.rounded_rectangle((4, 4, size * 4 - 5, size * 4 - 5), radius=r * 4, fill=fill,
                         outline=edge, width=12 if focused else 5)
     return im.resize((size, size), Image.Resampling.LANCZOS)

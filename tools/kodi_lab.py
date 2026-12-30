@@ -226,9 +226,23 @@ def run():
         phase("activate_candidate_skin")
         enable("script.blinkie.setup")
         enable("skin.blinkie")
-        rpc("Settings.SetSettingValue",{"setting":"lookandfeel.skin","value":"skin.blinkie"})
-        skin=eventually(lambda:rpc("Settings.GetSettingValue",{"setting":"lookandfeel.skin"})["value"],lambda s:s=="skin.blinkie",seconds=45)
-        check("candidate_skin_loaded",skin=="skin.blinkie",skin)
+        # Start a second Kodi process using the real persisted synthetic profile.
+        # A queued add-on confirmation can make a settings RPC appear successful
+        # while Estuary remains on screen. A restart removes that false positive.
+        rpc("Application.Quit")
+        process.wait(timeout=30)
+        settings=PROFILE/"guisettings.xml"
+        root=ET.parse(settings)
+        node=root.find(".//setting[@id='lookandfeel.skin']")
+        if node is None:
+            node=ET.SubElement(root.getroot(),"setting",id="lookandfeel.skin")
+        node.text="skin.blinkie"
+        node.attrib.pop("default",None)
+        root.write(settings,encoding="utf-8",xml_declaration=True)
+        process=subprocess.Popen(["kodi","--standalone","--debug"],stdout=out,stderr=subprocess.STDOUT)
+        eventually(lambda:rpc("Application.GetProperties",{"properties":["version"]}),seconds=120)
+        skin=eventually(lambda:rpc("Settings.GetSettingValue",{"setting":"lookandfeel.skin"})["value"],lambda v:v=="skin.blinkie",seconds=30)
+        check("candidate_skin_setting",skin=="skin.blinkie",skin)
         phase("capture_home_and_monty")
         def focused():
             return rpc("XBMC.GetInfoLabels",{"labels":["System.CurrentControl"]}).get("System.CurrentControl","")
@@ -247,7 +261,6 @@ def run():
                 rpc("Input.Select")
             else:
                 rpc("Input.Back")
-                rpc("Settings.SetSettingValue",{"setting":"lookandfeel.skin","value":"skin.blinkie"})
                 rpc("GUI.ActivateWindow",{"window":"home"})
             time.sleep(2)
         check("blinkie_actual_home_focus",focused()=="Home",focused())

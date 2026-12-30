@@ -18,10 +18,10 @@ LOGO = "blinkie-logo.png"
 LOGO_BADGE = "blinkie-logo-badge.png"
 SHARED_LOGO = "monty-vision-official.jpg"
 PALETTE = {
-    "BlinkieAccent": "FFAF8D46",       # Blinkie gold
-    "BlinkieAltFocus": "80AF8D46",
+    "BlinkieAccent": "FFA8862C",       # Blinkie gold
+    "BlinkieAltFocus": "80A8862C",
     "BlinkieBackground": "FF25231F",   # warm near-black
-    "BlinkieSecondary": "33AF8D46",
+    "BlinkieSecondary": "33A8862C",
 }
 THE_CREW = "plugin.video.thecrew"
 SHORTCUT_DIALOG = "1161"
@@ -69,6 +69,9 @@ COLUMNS = 3
 TILE_W, TILE_H, STEP_X, STEP_Y = 390, 100, 410, 118
 GRID_LEFT, GRID_TOP = 72, 324
 NATIVE_ART_SETTING = "BlinkieUseKodiFanart"
+PAPER = ("!Skin.HasSetting(BlinkieUseKodiFanart) + !Player.HasMedia + !Slideshow.IsActive + "
+         "!Window.IsActive(Home) + !Window.IsActive(1170) + !System.HasActiveModalDialog")
+
 
 
 def element(parent, tag, attributes=None, **properties):
@@ -101,8 +104,8 @@ def label(parent, text, left, top, width, height, font, align="left", color="whi
 def button(parent, cid, text, actions, left, top, width, height, navigation, icon=None):
     node = element(parent, "control", {"type": "button", "id": str(cid)},
                    left=left, top=top, width=width, height=height, label=text,
-                   font="font32", align="left", aligny="center", textoffsetx=82 if icon else 25,
-                   textcolor="FF1B1B1B", focusedcolor="FF1B1B1B", scroll="true", **navigation)
+                   font="font32_title", align="left", aligny="center", textoffsetx=82 if icon else 25,
+                   textcolor="FF101010", focusedcolor="FF101010", scroll="true", **navigation)
     element(node, "texturefocus", {"border": "26"}).text = "blinkie/tile-focus.png"
     element(node, "texturenofocus", {"border": "26"}).text = "blinkie/tile.png"
     for action, predicate in actions:
@@ -149,7 +152,7 @@ def cinematic(parent, variable_name, native=False):
     overlay = element(group, "control", {"type": "image"})
     element(overlay, "include").text = "FullScreenDimensions"
     # Backdrops are already dark on the menu side; keep the dogs visible.
-    element(overlay, "texture", {"colordiffuse": "99070402" if native else "38000000"}).text = "colors/white.png"
+    element(overlay, "texture", {"colordiffuse": "DBFFFFFF" if native else "38000000"}).text = "colors/white.png"
 
 
 def home(xml):
@@ -201,7 +204,7 @@ def dialog(xml, dialog_id, title, entries):
     backdrop = image(controls, "colors/white.png", 0, 0, 1920, 1080)
     backdrop.find("texture").set("colordiffuse", "B0000000")
     panel = image(controls, "colors/white.png", 478, 112, 964, 856)
-    panel.find("texture").set("colordiffuse", "FFF5F4F0")
+    panel.find("texture").set("colordiffuse", "FFFFFFFF")
     label(controls, title, 528, 134, 864, 92, "font45", color="FF26221B")
     for index, (text, actions) in enumerate(entries):
         navigation = {
@@ -349,6 +352,18 @@ def apply_skin(skin: Path, artwork: Path):
     variable(includes, "BlinkieWallpaper", f"blinkie/{WALLPAPER}")
     for name, value in PALETTE.items():
         variable(includes, name, value)
+    # Light browsing canvas and dark ink; retain the original dark playback
+    # and modal-dialog treatment to avoid washing out the video preview/OSD.
+    for name, light, dark in (
+        ("BlinkieInk", "FF101010", "FFF0F0F0"),
+        ("BlinkieMutedInk", "FF6B6B6B", "FFA0A0A0"),
+        ("BlinkieDisabledInk", "FF949494", "40FFFFFF"),
+        ("BlinkiePaperBackground", "FFF5F5F5", PALETTE["BlinkieBackground"]),
+        ("BlinkiePaperSecondary", "33D9D9D9", PALETTE["BlinkieSecondary"]),
+    ):
+        item = element(includes, "variable", {"name": name})
+        element(item, "value", {"condition": PAPER}).text = light
+        element(item, "value").text = dark
     category_variables(includes)
     background = includes.find("./include[@name='DefaultBackground']/definition")
     cinematic(background, "BlinkieNativeArtwork", native=True)
@@ -365,7 +380,7 @@ def apply_skin(skin: Path, artwork: Path):
     palette = {
         "blue": "BlinkieAccent", "selected": "BlinkieAccent",
         "button_focus": "BlinkieAccent", "button_alt_focus": "BlinkieAltFocus",
-        "primary_background": "BlinkieBackground", "secondary_background": "BlinkieSecondary",
+        "primary_background": "BlinkiePaperBackground", "secondary_background": "BlinkiePaperSecondary",
     }
     for path in xml.glob("*.xml"):
         root = ET.parse(path).getroot()
@@ -381,6 +396,30 @@ def apply_skin(skin: Path, artwork: Path):
                 if node.get(attr) in palette:
                     node.set(attr, f"$VAR[{palette[node.get(attr)]}]")
                     changed = True
+            # Only recolour UI ink (not poster art, channel logos or video).
+            ink = {"white":"BlinkieInk", "grey":"BlinkieMutedInk",
+                   "lightgrey":"BlinkieMutedInk", "disabled":"BlinkieDisabledInk"}
+            if node.tag in {"textcolor", "focusedcolor", "disabledcolor"} and node.text in ink:
+                node.text = f"$VAR[{ink[node.text]}]"
+                changed = True
+            if node.tag == "texture" and (node.text or "").startswith("icons/") and not (node.text or "").startswith("icons/pvr/"):
+                if node.get("colordiffuse") in (None, "white", "grey", "lightgrey"):
+                    node.set("colordiffuse", "$VAR[BlinkieInk]")
+                    changed = True
+        # Programme genres retain the upstream coloured cell textures and white
+        # ink, independent of the surrounding paper-coloured channel/guide UI.
+        if path.name == "Includes_PVR.xml":
+            for epg in root.iter("control"):
+                if epg.get("type") != "epggrid":
+                    continue
+                for layout in epg.findall("itemlayout") + epg.findall("focusedlayout"):
+                    for control in layout.iter("control"):
+                        if control.get("type") in ("label", "fadelabel"):
+                            color = control.find("textcolor")
+                            if color is None:
+                                color = element(control, "textcolor")
+                            color.text = "FFF0F0F0"
+                            changed = True
         if changed:
             write_xml(root, path)
 
