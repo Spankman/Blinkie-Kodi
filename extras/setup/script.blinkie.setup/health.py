@@ -10,7 +10,7 @@ import sqlite3
 import time
 from contextlib import closing
 from pathlib import Path
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 import xbmc
 import xbmcaddon
@@ -20,6 +20,8 @@ import xbmcvfs
 TITLE = "Blinkie Channel Health"
 MERGE = "plugin.program.iptv.merge"
 MERGE_VERSION = "0.30.20"
+COMMON = "script.module.slyguy"
+COMMON_VERSION = "0.87.13"
 FIELDS = ["channel", "channeltype", "uniqueid", "clientid", "hidden", "locked", "channelnumber"]
 FRESH = 7 * 86400
 RECHECK = 86400
@@ -115,12 +117,31 @@ class Store:
             conn.execute("DELETE FROM paused WHERE slug=?", (slug,))
 
 
+def slyguy_setting(key, default, path=None):
+    """SlyGuy 0.87.13 stores JSON settings in its own SQLite database."""
+    if path is None:
+        common = xbmcaddon.Addon(COMMON)
+        if common.getAddonInfo("version") != COMMON_VERSION:
+            raise RuntimeError("This shortcut supports SlyGuy Common 0.87.13. Use IPTV Merge > Settings > Add-on instead.")
+        path = Path(xbmcvfs.translatePath(common.getAddonInfo("profile"))) / "settings.db"
+    with closing(sqlite3.connect(Path(path).resolve().as_uri() + "?mode=ro", uri=True, timeout=1)) as conn:
+        conn.execute("PRAGMA query_only=ON")
+        row = conn.execute("SELECT value FROM settings WHERE addon_id=? AND key=?", (MERGE, key)).fetchone()
+    value = json.loads(row[0]) if row else default
+    if type(value) is not type(default):
+        raise RuntimeError("Unexpected IPTV Merge setting type. Use its native settings menu.")
+    return value
+
+
 def merge_addon():
     addon = xbmcaddon.Addon(MERGE)
     if addon.getAddonInfo("version") != MERGE_VERSION:
         raise RuntimeError("Pause integration is verified for IPTV Merge 0.30.20 only. Use IPTV Merge > Manage TV to hide or show channels on other versions.")
-    if addon.getSetting("http_url"):
-        raise RuntimeError("Remote IPTV Merge is not supported by Channel Health.")
+    url = slyguy_setting("http_url", "")
+    if url:
+        parsed = urlsplit(url)
+        if parsed.scheme != "http" or parsed.hostname != "127.0.0.1" or parsed.username or parsed.password:
+            raise RuntimeError("Remote IPTV Merge is not supported by Channel Health.")
     return addon
 
 
@@ -228,18 +249,22 @@ def restore_menu(store, d):
 
 
 def prune_epg(d):
-    addon = merge_addon()
+    merge_addon()
     merge_idle()
     if xbmc.Player().isPlaying():
         d.ok(TITLE, "Stop playback before changing guide refresh settings.")
         return
-    if addon.getSettingBool("remove_epg_orphans"):
+    key = "remove_epg_orphans"
+    if slyguy_setting(key, False):
         d.ok(TITLE, "Unused guide entries are already excluded.")
         return
     if d.yesno(TITLE, "Exclude EPG entries without a visible matching channel? This applies to the entire merged guide. Provider feeds are still downloaded normally; only unused output is removed. No immediate merge."):
-        addon.setSettingBool("remove_epg_orphans", True)
-        if not addon.getSettingBool("remove_epg_orphans"):
-            raise RuntimeError("Could not verify the IPTV Merge setting.")
+        merge_idle()
+        if not slyguy_setting(key, False):
+            url = "plugin://{}/?{}".format(MERGE, urlencode({"_": "setting_select", "id": key}))
+            xbmcvfs.listdir(url)
+        if not slyguy_setting(key, False):
+            raise RuntimeError("Could not verify the setting. In IPTV Merge > Settings > Add-on, turn on Remove EPG entries without matching playlist tvg-id.")
         d.ok(TITLE, "Unused guide entries will be excluded on the next normal merge.")
 
 
@@ -419,9 +444,14 @@ def menu():
                                       "Untested ({})".format(len(untested)),
                                       "Horse Racing", "Find any channel", "About Channel Health",
                                       "Paused channels / restore ({})".format(len(store.paused())),
-                                      "Exclude unused guide entries"])
+                                      "Exclude unused guide entries", "Duplicate channels / backups"])
             if choice < 0:
                 return
+            if choice == 9:
+                import duplicates
+                import sys
+                duplicates.menu(sys.modules[__name__], store, d)
+                continue
             if choice == 6:
                 d.ok(TITLE, "Working means recent observed playback or your confirmation, not a guarantee. Unavailable is manually marked and becomes due for recheck after 24 hours; working results expire after 7 days. No background retests. You may pause confirmed failures using the native IPTV Merge hide feature; normal merges omit them until restored. No channels are permanently deleted.")
                 continue
