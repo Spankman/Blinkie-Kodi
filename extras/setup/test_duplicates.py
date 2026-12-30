@@ -67,14 +67,44 @@ class DuplicateTests(unittest.TestCase):
         a,b = row("a",1,state="untested"),row("b",2,state="recheck")
         self.assertEqual(m.plan([[a,b]],{1:{1},2:{1}},set()),[])
 
-    def test_unmapped_or_ambiguous_no_change(self):
+    def test_final_playlist_ids_match_without_channel_number(self):
+        health = MagicMock()
+        health.status.return_value = "played"
+        urls = ["plugin://slyguy.plex.live/?id=1", "plugin://slyguy.plex.live/?id=2"]
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp)/"playlist.m3u8"
+            p.write_text("#EXTM3U\n" + "".join(
+                '#EXTINF:-1 tvg-id="one,two" , Example TV\n'+u+"\n" for u in urls))
+            index, collisions = m.playlist_identities(p)
+            rows = [row(str(i), None, stream_key=m.stream_key("Example TV",u)) for i,u in enumerate(urls)]
+            channels = [{"channel":"Example TV","channelnumber":100+i,"channelid":11+i,
+                         "uniqueid":next(iter(m.iplayer_ids("Example TV",u))),"clientid":3}
+                        for i,u in enumerate(urls)]
+            m.match_channels(rows,channels,health,{},NOW,index,collisions,3)
+            self.assertEqual([r["channel"] for r in rows], channels)
+            m.match_channels(rows,channels,health,{},NOW,index,collisions,4)
+            self.assertTrue(all(r["channel"] is None for r in rows))
+            # Duplicate source or a hash collision is not a valid identity.
+            rows.append(row("duplicated",None,stream_key=rows[0]["stream_key"]))
+            m.match_channels(rows,channels,health,{},NOW,index,collisions,3)
+            self.assertIsNone(rows[0]["channel"])
+            collisions[channels[1]["uniqueid"]] += 1
+            m.match_channels(rows,channels,health,{},NOW,index,collisions,3)
+            self.assertTrue(all(r["channel"] is None for r in rows))
+
+    def test_omega_hash_vectors_and_nonascii(self):
+        self.assertEqual(m.iplayer_ids("A","B"),{2211})
+        self.assertEqual(len(m.iplayer_ids("Café","plugin://test")),2)
+        self.assertEqual(m.m3u_name('#EXTINF:-1 tvg-name="A,B" , Title, Part 2'),"Title, Part 2")
+
+    def test_simple_client_requires_single_omega_instance(self):
         health=MagicMock()
-        rows=[row("a",1),row("b",1),row("c",3)]
-        channels=[{"channel":"Example TV","channelnumber":1,"channelid":11},{"channel":"Example TV","channelnumber":3,"channelid":13}]
-        m.match_channels(rows,channels,health,{},NOW)
-        self.assertIsNone(rows[0]["channel"])
-        self.assertIsNone(rows[1]["channel"])
-        self.assertEqual(rows[2]["channel"],channels[1])
+        health.xbmcaddon.Addon().getAddonInfo.return_value="21.11.0"
+        health.rpc.return_value={"clients":[{"addonid":"pvr.iptvsimple","clientid":3}]}
+        self.assertEqual(m.simple_client(health),3)
+        health.rpc.return_value["clients"].append({"addonid":"pvr.iptvsimple","clientid":4})
+        with self.assertRaises(RuntimeError):
+            m.simple_client(health)
 
     def test_native_favourites_are_protected(self):
         health=MagicMock()

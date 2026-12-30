@@ -222,3 +222,16 @@ no automatic failover, and no claim that all matching names can be removed.
 Newly selected regions must be merged before scanning; unnumbered or
 ambiguously mapped entries are review-only. Actual Android device validation
 is required. This reduces visible output only; upstream refresh still runs.
+
+### 0.5.0 — Stable Kodi identity matching
+
+The previous duplicate scan relied on database channel numbers, which can
+differ from Kodi numbers when IPTV Merge generates them. The final local
+playlist is now read to confirm the exact name and plugin URI, then
+matched against the IPTV Simple Omega stable channel ID (verified against
+upstream Channels.cpp GenerateChannelId, Omega). Both possible platform
+char signedness variants are checked; duplicate source entries, hash
+collisions, mismatched names, multiple IPTV Simple instances and other
+client versions fail closed. Source URLs are never displayed. The menu
+shows the number of mapped matching-schedule entries. Other pruning
+protections and batch limits remain unchanged. Device verification pending.
