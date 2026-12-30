@@ -167,6 +167,28 @@ def merge_idle():
         raise RuntimeError("IPTV Merge is busy. Wait for the current merge to finish.")
 
 
+def offer_merge(d, message="Run IPTV Merge to refresh channels and the programme guide?"):
+    """Offer the native Run Merge action; return True only when requested.
+
+    Leave the Blinkie dialogs before native progress/PVR refresh. The native
+    route controls the job; do not claim the asynchronous merge has completed.
+    """
+    if not d.yesno(TITLE, message, nolabel="Merge later", yeslabel="Merge now"):
+        return False
+    try:
+        merge_addon()
+        merge_idle()
+        if xbmc.Player().isPlaying() or rpc("Player.GetActivePlayers"):
+            d.ok(TITLE, "Stop playback before merging, then select Run IPTV Merge now.")
+            return False
+        # Exact Run Merge menu route in IPTV Merge 0.30.20.
+        xbmc.executebuiltin("RunPlugin(plugin://{}/?_=merge)".format(MERGE))
+        return True
+    except Exception as exc:
+        d.ok(TITLE, "Merge not launched. Your saved changes remain reversible. {}".format(exc))
+        return False
+
+
 def merge_rows(path=None):
     # Only query the documented installed-version schema; never write it.
     if path is None:
@@ -240,29 +262,31 @@ def pause_failed(channel, store, d):
             return
         toggle_merge(row, False)
         store.remember_pause(row)
-        d.ok(TITLE, "Paused. The next normal IPTV Merge run will omit it. No immediate merge or channel retest was started.")
+        return offer_merge(d, "Channel paused. Run IPTV Merge now to apply the change? Restore it from Paused channels.")
     except Exception as exc:
         d.ok(TITLE, "Health result saved; pause not verified. {}".format(exc))
 
 
 def restore_menu(store, d):
-    records = store.paused()
-    if not records:
-        d.ok(TITLE, "No recorded pauses.")
-        return
-    choice = d.select("Paused channels (manual restore only)",
-                      ["{} · {}".format(name, source) for _, _, name, source, _ in records])
-    if choice < 0:
-        return
-    slug, fingerprint, name, source, _ = records[choice]
-    row = next((r for r in merge_rows() if r["slug"] == slug and r["fingerprint"] == fingerprint), None)
-    if not row:
-        d.ok(TITLE, "That exact source entry is no longer present. It was not changed.")
-        return
-    if d.yesno(TITLE, "Restore {} from {} for a later manual test? No merge will be started.".format(name, source)):
-        toggle_merge(row, True)
-        store.forget_pause(slug)
-        d.ok(TITLE, "Restored for the next normal merge. The original health result remains until you recheck it.")
+    while True:
+        records = store.paused()
+        if not records:
+            d.ok(TITLE, "No recorded pauses.")
+            return False
+        choice = d.select("Paused channels (select to restore)",
+                          ["{} · {}".format(name, source) for _, _, name, source, _ in records])
+        if choice < 0:
+            return False
+        slug, fingerprint, name, source, _ = records[choice]
+        row = next((r for r in merge_rows() if r["slug"] == slug and r["fingerprint"] == fingerprint), None)
+        if not row:
+            d.ok(TITLE, "That exact source entry is no longer present. It was not changed.")
+            continue
+        if d.yesno(TITLE, "Restore {} from {} for a later manual test?".format(name, source)):
+            toggle_merge(row, True)
+            store.forget_pause(slug)
+            if offer_merge(d, "Channel restored. Run IPTV Merge now to refresh the guide? Its health result remains until rechecked."):
+                return True
 
 
 def prune_epg(d):
@@ -282,7 +306,7 @@ def prune_epg(d):
             xbmcvfs.listdir(url)
         if not slyguy_setting(key, False):
             raise RuntimeError("Could not verify the setting. In IPTV Merge > Settings > Add-on, turn on Remove EPG entries without matching playlist tvg-id.")
-        d.ok(TITLE, "Unused guide entries will be excluded on the next normal merge.")
+        return offer_merge(d, "Guide cleanup saved. Run IPTV Merge now to apply it?")
 
 
 def status(record, now=None):
@@ -443,81 +467,122 @@ def test_channel(channel, store, d):
         checked_channel(channel)
         store.save(identity(channel), "confirmed" if answer == 0 else "unavailable")
         if answer == 1:
-            pause_failed(channel, store, d)
+            return pause_failed(channel, store, d)
 
 
 def action_menu(channel, store, d):
-    choice = d.select(channel["channel"], ["Watch channel", "Test / recheck playback",
-                                         "Mark unavailable (I already tried it)", "Clear health result", "Pause failed channel from guide"])
-    if choice == 0:
-        if d.yesno(TITLE, "Switch to {}?".format(channel["channel"])):
-            start_channel(channel)
+    """Back returns to the originating list; watching/launching Merge exits."""
+    while True:
+        choice = d.select(channel["channel"], ["Watch channel", "Test / recheck playback",
+                                             "Mark unavailable (I already tried it)", "Clear health result",
+                                             "Pause failed channel from guide"])
+        if choice < 0:
+            return False
+        try:
+            if choice == 0:
+                if d.yesno(TITLE, "Switch to {}?".format(channel["channel"])):
+                    start_channel(channel)
+                    return True
+            elif choice == 1:
+                if test_channel(channel, store, d):
+                    return True
+            elif choice == 2:
+                if d.yesno(TITLE, "Mark {} unavailable in Channel Health only? The TV guide and favourites stay unchanged.".format(channel["channel"])):
+                    checked_channel(channel)
+                    store.save(identity(channel), "unavailable")
+                    if pause_failed(channel, store, d):
+                        return True
+            elif choice == 3:
+                store.clear(identity(channel))
+            elif choice == 4:
+                if pause_failed(channel, store, d):
+                    return True
+        except Exception as exc:
+            d.ok(TITLE, str(exc))
+
+
+def channel_list(store, d, title, filter_items):
+    """Refresh results on return from details, retaining the selected identity."""
+    selected_key = None
+    while True:
+        records = store.records()
+        now = time.time()
+        state = lambda c: status(records.get(identity(c)), now)
+        items = ranked(filter_items(channels(), state), records, now)
+        if not items:
+            d.ok(TITLE, "No matching channels yet.")
+            return False
+        preselect = next((i for i,c in enumerate(items) if identity(c) == selected_key), 0)
+        choice = d.select(title, [label(c, state(c)) for c in items], preselect=preselect)
+        if choice < 0:
+            return False
+        selected_key = identity(items[choice])
+        if action_menu(items[choice], store, d):
             return True
-    elif choice == 1:
-        test_channel(channel, store, d)
-    elif choice == 2:
-        if d.yesno(TITLE, "Mark {} unavailable in Channel Health only? The TV guide and favourites stay unchanged.".format(channel["channel"])):
-            checked_channel(channel)
-            store.save(identity(channel), "unavailable")
-            pause_failed(channel, store, d)
-    elif choice == 3:
-        store.clear(identity(channel))
-    elif choice == 4:
-        pause_failed(channel, store, d)
-    return False
 
 
 def menu():
     d = xbmcgui.Dialog()
     try:
         store = Store()
+        previous = 0
         while True:
             all_channels = channels()
             records = store.records()
             now = time.time()
             state = lambda c: status(records.get(identity(c)), now)
-            working = [c for c in all_channels if state(c) in ("played", "confirmed")]
-            unavailable = [c for c in all_channels if state(c) == "unavailable"]
-            recheck = [c for c in all_channels if state(c) == "recheck"]
-            untested = [c for c in all_channels if state(c) == "untested"]
-            choice = d.select(TITLE, ["Working Channels ({})".format(len(working)),
-                                      "Unavailable Channels ({})".format(len(unavailable)),
-                                      "Recheck due ({})".format(len(recheck)),
-                                      "Untested ({})".format(len(untested)),
-                                      "Horse Racing", "Find any channel", "About Channel Health",
-                                      "Paused channels / restore ({})".format(len(store.paused())),
-                                      "Exclude unused guide entries", "Duplicate channels / backups"])
+            counts = {key: sum(state(c) in states for c in all_channels) for key,states in
+                      (("working", ("played","confirmed")), ("unavailable", ("unavailable",)),
+                       ("untested", ("untested",)), ("recheck", ("recheck",)))}
+            options = [
+                ("find", "Find a channel"),
+                ("working", "Working channels ({})".format(counts["working"])),
+                ("unavailable", "Unavailable channels ({})".format(counts["unavailable"])),
+                ("untested", "Untested channels ({})".format(counts["untested"])),
+                ("recheck", "Recheck due ({})".format(counts["recheck"])),
+                ("racing", "Horse Racing"),
+                ("duplicates", "Duplicate channels / backups"),
+                ("restore", "Paused channels / restore ({})".format(len(store.paused()))),
+                ("guide", "Clean up programme guide"),
+                ("merge", "Run IPTV Merge now"),
+                ("about", "About Channel Health"),
+            ]
+            choice = d.select(TITLE, [label for _,label in options], preselect=previous)
             if choice < 0:
                 return
-            if choice == 9:
-                import duplicates
-                import sys
-                duplicates.menu(sys.modules[__name__], store, d)
-                continue
-            if choice == 6:
-                d.ok(TITLE, "Working means recent observed playback or your confirmation, not a guarantee. Unavailable is manually marked and becomes due for recheck after 24 hours; working results expire after 7 days. No background retests. You may pause confirmed failures using the native IPTV Merge hide feature; normal merges omit them until restored. No channels are permanently deleted.")
-                continue
-            if choice in (7, 8):
-                try:
-                    restore_menu(store, d) if choice == 7 else prune_epg(d)
-                except Exception as exc:
-                    d.ok(TITLE, str(exc))
-                continue
-            if choice == 4:
-                items = racing_channels(all_channels)
-            elif choice == 5:
-                term = d.input("Find channel").strip().casefold()
-                if not term:
-                    continue
-                items = [c for c in all_channels if term in c["channel"].casefold()]
-            else:
-                items = (working, unavailable, recheck, untested)[choice]
-            items = ranked(items, records, now)
-            if not items:
-                d.ok(TITLE, "No matching channels yet.")
-                continue
-            selected = d.select(TITLE, [label(c, state(c)) for c in items])
-            if selected >= 0 and action_menu(items[selected], store, d):
-                return
+            previous = choice
+            key, title = options[choice]
+            try:
+                if key == "duplicates":
+                    import duplicates
+                    import sys
+                    if duplicates.menu(sys.modules[__name__], store, d):
+                        return
+                elif key == "restore":
+                    if restore_menu(store, d):
+                        return
+                elif key == "guide":
+                    if prune_epg(d):
+                        return
+                elif key == "merge":
+                    if offer_merge(d):
+                        return
+                elif key == "about":
+                    d.ok(TITLE, "Working means recent observed playback or your confirmation, not a guarantee. Unavailable is manually marked and becomes due for recheck after 24 hours; working results expire after 7 days. No background retests. Paused channels are omitted by normal merges until restored. No channels are permanently deleted.")
+                elif key == "find":
+                    term = d.input("Find channel").strip().casefold()
+                    if term and channel_list(store, d, "Search results", lambda items,state:
+                                            [c for c in items if term in c["channel"].casefold()]):
+                        return
+                elif key == "racing":
+                    if channel_list(store, d, title, lambda items,state: racing_channels(items)):
+                        return
+                else:
+                    states = ("played","confirmed") if key == "working" else (key,)
+                    if channel_list(store, d, title.split(" (")[0], lambda items,state:
+                                    [c for c in items if state(c) in states]):
+                        return
+            except Exception as exc:
+                d.ok(TITLE, "Could not complete this action: {}".format(exc))
     except Exception as exc:
         d.ok(TITLE, "Could not complete Channel Health: {}".format(exc))
