@@ -1,6 +1,7 @@
 """Read-only native PVR group membership for the selected TV channel."""
 import json
 import time
+import threading
 from collections import defaultdict
 
 import xbmc
@@ -65,6 +66,16 @@ def run():
         observer = None
     last_health = -float("inf")
     last_idle = -float("inf")
+    lineup_worker = None
+    last_lineup = -float("inf")
+    def refresh_lineup():
+        try:
+            import health
+            import lineup
+            lineup.update(health,observer.store,monitor=monitor)
+        except Exception:
+            # Optional feature; fail open where the original can be read.
+            pass
     try:
         while not monitor.abortRequested():
             blinkie = xbmc.getSkinDir() == "skin.blinkie"
@@ -82,6 +93,19 @@ def run():
                     import health
                     from smart import record_idle_snapshot
                     record_idle_snapshot(health,observer.store)
+                except Exception:
+                    pass
+            if (observer is not None and now-last_lineup>=120
+                    and xbmc.getCondVisibility("System.IdleTime(30)")
+                    and not home.getProperty("_iptv_merge_running")
+                    and not xbmc.Player().isPlaying()
+                    and (lineup_worker is None or not lineup_worker.is_alive())):
+                last_lineup=now
+                try:
+                    import lineup
+                    if lineup.config(observer.store)["prepared"]:
+                        lineup_worker=threading.Thread(target=refresh_lineup,daemon=True)
+                        lineup_worker.start()
                 except Exception:
                     pass
             active = blinkie and xbmc.getCondVisibility("Window.IsActive(TVGuide) | Window.IsActive(TVChannels)")
