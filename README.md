@@ -235,3 +235,12 @@ collisions, mismatched names, multiple IPTV Simple instances and other
 client versions fail closed. Source URLs are never displayed. The menu
 shows the number of mapped matching-schedule entries. Other pruning
 protections and batch limits remain unchanged. Device verification pending.
+
+### 0.5.1 — Duplicate scanner Kodi Omega compatibility
+
+Correct the client lookup to call PVR.GetClients without unsupported
+properties parameters. Kodi returns addonid and clientid in the result.
+A strict regression test reproduces the previous Invalid params failure.
+Stable-identity matching, favourite protection, existing pause records,
+regional feeds and reversible exclusions are unchanged. Android validation
+is still required.
