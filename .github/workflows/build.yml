@@ -46,6 +46,17 @@ jobs:
             https://spankman.github.io/Blinkie-Kodi/skin.blinkie/skin.blinkie-0.2.0.zip -o "$rollback"
           printf '%s  %s\n' 4a33094ffb2ab35dd8a1241ce51c2cb6ec1c844d21430985a48c141162abce9a "$rollback" | sha256sum -c -
           unzip -tq "$rollback"
+          # Preserve the immediately preceding owner release, byte-for-byte.
+          for entry in \
+            'skin.blinkie/skin.blinkie-0.7.4.zip 821c6fe5c7fb39bc88bc4aef63271325280b26a92ab277adb69f71176cec8e66' \
+            'script.blinkie.setup/script.blinkie.setup-0.1.22.zip 79150641ddee39e7a423a97fcedb8dbe0603acc049730d24f6b45b73fc5c646d'; do
+            read -r path sha <<< "$entry"
+            dest="docs/$path"
+            curl --fail --silent --show-error --retry 4 --max-time 30 \
+              "https://spankman.github.io/Blinkie-Kodi/$path" -o "$dest"
+            printf '%s  %s\n' "$sha" "$dest" | sha256sum -c -
+            unzip -tq "$dest"
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: blinkie-omega-prototype
