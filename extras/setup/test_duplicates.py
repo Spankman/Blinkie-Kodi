@@ -166,15 +166,42 @@ class DuplicateTests(unittest.TestCase):
         store.save.assert_not_called()
         store.save_duplicate_attempt.assert_called_once_with(key,"pending")
 
-    def test_explicit_player_error_can_continue_but_never_marks_unavailable(self):
+    def test_unscoped_error_never_allows_overlapping_tune(self):
         health,store,monitor,channel,key,probe=self.playback_fixture()
         probe.terminal="failed"
-        health.rpc.side_effect=[[],[]]
+        health.rpc.side_effect=[[]]
         with patch.object(m,"active_test_player",return_value=None):
             self.assertEqual(m.check_playback(health,store,channel,lambda tick:None,monitor,lambda:False),
-                             ("failed",True))
+                             ("pending",False))
         store.save.assert_not_called()
-        store.save_duplicate_attempt.assert_called_once_with(key,"failed")
+
+    def test_stale_stop_callback_while_exact_channel_active(self):
+        health,store,monitor,channel,key,probe=self.playback_fixture()
+        def active(*args):
+            probe.terminal="stopped"
+            return 1
+        with patch.object(m,"active_test_player",side_effect=active), \
+             patch.object(m,"stream_signal",return_value="played"):
+            self.assertEqual(m.check_playback(health,store,channel,lambda tick:None,monitor,lambda:False),
+                             ("played",True))
+
+    def test_correlated_terminal_can_continue_after_idle(self):
+        for terminal, outcome in (("failed","failed"),("stopped","interrupted")):
+            health,store,monitor,channel,key,probe=self.playback_fixture()
+            health.rpc.side_effect=[[],[]]
+            probe.isPlaying.return_value=False
+            calls=iter([1,None,None,None])
+            def active(*args):
+                pid=next(calls)
+                if pid is None:
+                    probe.terminal=terminal
+                return pid
+            with patch.object(m,"active_test_player",side_effect=active), \
+                 patch.object(m,"stream_signal",return_value=None):
+                self.assertEqual(m.check_playback(health,store,channel,lambda tick:None,monitor,lambda:False),
+                                 (outcome,True))
+            store.save.assert_not_called()
+            store.save_duplicate_attempt.assert_called_once_with(key,outcome)
 
     def test_cancelled_stops_own_playback_and_never_continues(self):
         health,store,monitor,channel,key,probe=self.playback_fixture()
@@ -214,8 +241,70 @@ class DuplicateTests(unittest.TestCase):
         with patch.object(m,"check_playback",return_value=("pending",False)) as check:
             m.auto_test(health,store,d,[rows])
         check.assert_called_once()
-        self.assertIn("Timed out: 1",d.ok.call_args.args[1])
-        self.assertIn("Not tested: 1",d.ok.call_args.args[1])
+        self.assertIn("Timed out: 1",d.ok.call_args_list[0].args[1])
+        self.assertIn("Not tested: 1",d.ok.call_args_list[0].args[1])
+        self.assertIn("pending",d.ok.call_args_list[1].args[1])
+
+    def test_quality_suffix_only_and_matching_schedule_required(self):
+        hd=row("h",1,name="GB News HD")
+        fhd=row("f",2,name="GB News (FHD)")
+        sd=row("s",3,name="GB News - SD")
+        regional=row("r",4,name="GB News AU HD")
+        shifted=row("t",5,name="GB News +1 HD")
+        wrong=row("w",6,name="GB News [1080p]")
+        names, verified=m.clusters([hd,fhd,sd,regional,shifted,wrong],
+                                  {r["epg"]:("same",) for r in (hd,fhd,sd,regional,shifted)} | {"w":("other",)})
+        self.assertEqual(list(names),["gb news"])
+        self.assertEqual(verified,[[hd,fhd,sd]])
+        self.assertEqual([m.quality(r) for r in (hd,fhd,sd)],[0,1,2])
+        self.assertEqual(m.duplicate_key("BBC HD +1"),"bbc hd +1")
+        self.assertEqual(m.duplicate_key("Radio FHDsomething"),"radio fhdsomething")
+
+    def test_hd_keeper_preferred_and_never_hidden_by_lower_quality(self):
+        hd=row("z",1,name="GB News HD")
+        fhd=row("a",2,name="GB News FHD",state="confirmed")
+        sd=row("b",3,name="GB News SD")
+        membership={1:{1},2:{1},3:{1}}
+        self.assertEqual(m.plan([[fhd,sd,hd]],membership,set()),[(hd,fhd),(hd,sd)])
+        self.assertIn("Preferred quality",m.backup_reason(fhd,hd,membership,set()))
+        self.assertEqual(m.plan([[dict(hd,health="untested"),fhd,sd]],membership,set()),[(fhd,sd)])
+        self.assertEqual(m.plan([[hd,fhd,sd]],membership,{2}),[(hd,sd)])
+        self.assertEqual(m.plan([[hd,dict(fhd,groups=frozenset({"NZ"})),sd]],membership,set()),[(hd,sd)])
+
+    def test_automatic_queue_hd_first_even_if_fhd_already_working(self):
+        health=MagicMock()
+        health.identity.side_effect=lambda c:c["channelid"]
+        rows=[row("f",2,name="X FHD"),row("h",1,state="untested",name="X HD"),
+              row("s",3,state="untested",name="X SD")]
+        queue,skipped=m.automatic_candidates(health,[rows],{},100)
+        self.assertEqual([(g,r["channel"]["channelid"]) for g,r in queue],[(0,1)])
+        self.assertEqual(skipped,1)
+        queue,skipped=m.automatic_candidates(health,[rows],{1:("timeout",99)},100)
+        self.assertEqual(queue,[])
+        self.assertEqual(skipped,2)
+
+    def test_batch_stops_testing_group_after_first_working_copy(self):
+        for outcomes,expected in (
+            ([("played",True),("played",True)],[1,4]),
+            ([("timeout",True),("played",True),("played",True)],[1,2,4])):
+            health,store,d=MagicMock(),MagicMock(),MagicMock()
+            health.xbmc.Player().isPlaying.return_value=False
+            health.xbmcgui.DialogProgress().iscanceled.return_value=False
+            health.xbmc.Monitor().abortRequested.return_value=False
+            store.duplicate_attempts.return_value={}
+            health.status.return_value="played"
+            d.select.return_value=0
+            d.yesno.return_value=True
+            first=[row("a",3,state="untested",name="X SD"),
+                   row("b",2,state="untested",name="X FHD"),
+                   row("c",1,state="untested",name="X HD")]
+            second=[row("a2",4,state="untested",name="Y"),
+                    row("b2",5,state="untested",name="Y")]
+            with patch.object(m,"check_playback",side_effect=outcomes) as check:
+                m.auto_test(health,store,d,[first,second])
+            self.assertEqual([c.args[2]["channelid"] for c in check.call_args_list],expected)
+            self.assertIn("Skipped: "+str(5-len(expected)),d.ok.call_args.args[1])
+            health.toggle_merge.assert_not_called()
 
     def test_different_playback_never_stopped(self):
         health=MagicMock()
