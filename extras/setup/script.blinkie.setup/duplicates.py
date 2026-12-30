@@ -410,8 +410,12 @@ def explain_group(d, group, keeper, membership, protected, group_names=None):
         reason = ((keeper_reason(row, membership) or "Selected keeper") if row is keeper
                   else (backup_reason(keeper, row, membership, protected, group_names) or "Eligible backup"))
         labels.append(reason + " | " + source_label(row))
-    selected = d.select("Why copies are kept / eligible", labels)
-    if selected >= 0:
+    previous = 0
+    while True:
+        selected = d.select("Why copies are kept / eligible", labels, preselect=previous)
+        if selected < 0:
+            return
+        previous = selected
         d.ok(TITLE, labels[selected])
 
 
@@ -828,7 +832,10 @@ def confirm_exclusions(health, store, d, pairs):
     if not all(key in fresh for key in keys):
         raise RuntimeError("Evidence changed; review again. Nothing changed.")
     done = apply(health, store, [fresh[key] for key in keys])
-    d.ok(TITLE, "{} backups paused. Run Merge when ready; restore any backup from Paused channels.".format(done))
+    if health.offer_merge(d, "{} backups paused. Run IPTV Merge now to apply the changes? "
+                          "Restore any backup from Paused channels.".format(done)):
+        return "merge"
+    return "changed"
 
 
 def pair_key(keeper, backup):
@@ -837,74 +844,129 @@ def pair_key(keeper, backup):
                   r["channel"].get("uniqueid"), r["channel"]["channelid"]) for r in (keeper, backup))
 
 
-def menu(health, store, d):
-    try:
-        (names, verified), channels, warning = snapshot(health, store, d)
-        if warning:
-            d.ok(TITLE, warning + " Review remains available; no automatic exclusions.")
-        count = sum(len(g)-1 for g in names.values())
-        evidence = sum(len(g)-1 for g in verified)
-        mapped = sum(r["channel"] is not None for g in verified for r in g)
-        options = ["Review matching schedules ({})".format(evidence),
-                   "Review name matches ({})".format(count),
-                   "Check safe backup exclusions ({} mapped entries)".format(mapped),
-                   "Test duplicate playback (up to {})".format(MAX_PLAYBACK_TESTS),
-                   "Choose keeper manually",
-                   "Why are duplicates kept?"]
-        choice = d.select(TITLE, options)
-        if choice in (0, 1):
-            items = verified if choice == 0 else list(names.values())
-            if not items:
-                d.ok(TITLE, "No matches found.")
-                return
-            selected = d.select("Matching schedules" if choice == 0 else "Name matches only",
-                                ["{} ({} copies)".format(g[0]["name"], len(g)) for g in items])
-            if selected >= 0:
-                g = sorted(items[selected], key=rank)
-                if choice == 1:
-                    proven = {r["slug"] for group in verified for r in group}
-                    labels = [source_label(r) + (" | Matching schedule found" if r["slug"] in proven
-                                                 else " | Name only - matching schedule not verified") for r in g]
-                else:
-                    labels = [source_label(r) for r in g]
-                picked = d.select("Sources and health (read only)", labels)
-                if picked >= 0:
-                    d.ok(TITLE, labels[picked])
-        elif choice == 3:
-            if warning:
-                d.ok(TITLE, "Client identity uncertain; testing disabled.")
-                return
-            auto_test(health, store, d, verified)
-        elif choice in (2, 4, 5):
-            if health.xbmc.Player().isPlaying():
-                d.ok(TITLE, "Stop playback before checking exclusions.")
-                return
-            relevant = mapped_ids(verified)
-            if warning or not relevant:
-                d.ok(TITLE, "No unambiguous matching Kodi channels using final playlist identities. Nothing changed. Try running IPTV Merge and waiting for PVR import.")
-                return
-            group_names = {}
-            membership, protected = protections(health, channels, relevant, group_names)
-            if choice == 2:
-                pairs = plan(verified, membership, protected, group_names)
-                if not pairs:
-                    d.ok(TITLE, "No safe exclusions yet. Use Test duplicate playback or Why are duplicates kept? to see what is blocking them.")
-                    return
-                confirm_exclusions(health, store, d, pairs)
-            else:
-                selected = d.select("Matching schedules",
-                                    ["{} ({} copies)".format(g[0]["name"], len(g)) for g in verified])
-                if selected < 0:
-                    return
-                group = sorted(verified[selected], key=rank)
-                if choice == 4:
-                    picked = d.select("Choose the copy to retain", [source_label(r) for r in group])
-                    if picked < 0:
-                        return
-                    keeper = group[picked]
+def review_groups(d, items, title, verified, name_only=False):
+    """Back moves from detail to copies to the matching-groups list."""
+    proven = {r["slug"] for group in verified for r in group}
+    previous = 0
+    while True:
+        if not items:
+            d.ok(TITLE, "No matches found.")
+            return
+        selected = d.select(title, ["{} ({} copies)".format(g[0]["name"], len(g)) for g in items],
+                            preselect=previous)
+        if selected < 0:
+            return
+        previous = selected
+        group = sorted(items[selected], key=rank)
+        labels = [source_label(r) + (
+            (" | Matching schedule found" if r["slug"] in proven
+             else " | Name only - matching schedule not verified") if name_only else "")
+                  for r in group]
+        previous_copy = 0
+        while True:
+            picked = d.select("Sources and health (read only)", labels, preselect=previous_copy)
+            if picked < 0:
+                break
+            previous_copy = picked
+            d.ok(TITLE, labels[picked])
+
+
+def keeper_menu(health, store, d, verified, membership, protected, group_names, manual):
+    previous = 0
+    while True:
+        selected = d.select("Matching schedules",
+                            ["{} ({} copies)".format(g[0]["name"], len(g)) for g in verified],
+                            preselect=previous)
+        if selected < 0:
+            return None
+        previous = selected
+        group = sorted(verified[selected], key=rank)
+        if not manual:
+            explain_group(d, group, best_keeper(group, membership, protected, group_names),
+                          membership, protected, group_names)
+            continue
+        previous_copy = 0
+        while True:
+            picked = d.select("Choose the copy to retain", [source_label(r) for r in group],
+                              preselect=previous_copy)
+            if picked < 0:
+                break
+            previous_copy = picked
+            keeper = group[picked]
+            while True:
+                action = d.select("Keeper: " + keeper["name"],
+                                  ["Review keeper and backups", "Hide eligible backups"])
+                if action < 0:
+                    break
+                if action == 0:
                     explain_group(d, group, keeper, membership, protected, group_names)
-                    confirm_exclusions(health, store, d, keeper_pairs(group, keeper, membership, protected, group_names))
+                elif action == 1:
+                    result = confirm_exclusions(health, store, d,
+                                                keeper_pairs(group, keeper, membership, protected, group_names))
+                    if result:
+                        return result
+
+
+def menu(health, store, d):
+    """Keep the duplicate menu open on Back; refresh evidence after mutations."""
+    previous = 0
+    data = None
+    while True:
+        try:
+            if data is None:
+                data = snapshot(health, store, d)
+                if data[2]:
+                    d.ok(TITLE, data[2] + " Review remains available; no automatic exclusions.")
+            (names, verified), channels, warning = data
+            count = sum(len(g)-1 for g in names.values())
+            evidence = sum(len(g)-1 for g in verified)
+            mapped = sum(r["channel"] is not None for g in verified for r in g)
+            options = [
+                ("test", "Test duplicate playback (up to {})".format(MAX_PLAYBACK_TESTS)),
+                ("exclude", "Check safe backup exclusions ({} mapped entries)".format(mapped)),
+                ("schedules", "Review matching schedules ({})".format(evidence)),
+                ("names", "Review name matches ({})".format(count)),
+                ("manual", "Choose keeper manually"),
+                ("why", "Why are duplicates kept?"),
+            ]
+            choice = d.select(TITLE, [label for _,label in options], preselect=previous)
+            if choice < 0:
+                return False
+            previous = choice
+            key = options[choice][0]
+            if key in ("schedules", "names"):
+                review_groups(d, verified if key == "schedules" else list(names.values()),
+                              "Matching schedules" if key == "schedules" else "Name matches only",
+                              verified, name_only=key == "names")
+            elif key == "test":
+                if warning:
+                    d.ok(TITLE, "Client identity uncertain; testing disabled.")
+                    continue
+                auto_test(health, store, d, verified)
+                data = None
+            elif key in ("exclude", "manual", "why"):
+                if health.xbmc.Player().isPlaying():
+                    d.ok(TITLE, "Stop playback before checking exclusions.")
+                    continue
+                relevant = mapped_ids(verified)
+                if warning or not relevant:
+                    d.ok(TITLE, "No unambiguous matching Kodi channels using final playlist identities. Nothing changed. Try running IPTV Merge and waiting for PVR import.")
+                    continue
+                group_names = {}
+                membership, protected = protections(health, channels, relevant, group_names)
+                if key == "exclude":
+                    pairs = plan(verified, membership, protected, group_names)
+                    if not pairs:
+                        d.ok(TITLE, "No safe exclusions yet. Use Test duplicate playback or Why are duplicates kept? to see what is blocking them.")
+                        continue
+                    result = confirm_exclusions(health, store, d, pairs)
                 else:
-                    explain_group(d, group, best_keeper(group, membership, protected, group_names), membership, protected, group_names)
-    except Exception as exc:
-        d.ok(TITLE, "Scan stopped. Any recorded pauses remain reversible in Paused channels. {}".format(exc))
+                    result = keeper_menu(health, store, d, verified, membership, protected,
+                                         group_names, manual=key == "manual")
+                if result == "merge":
+                    return True
+                if result == "changed":
+                    data = None
+        except Exception as exc:
+            d.ok(TITLE, "Scan stopped. Any recorded pauses remain reversible in Paused channels. {}".format(exc))
+            return False

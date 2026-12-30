@@ -321,3 +321,16 @@ Unknown groups, country/genre groups, native favourites, customised rows,
 different schedules and preferred quality labels retain their protection.
 The confirmation explicitly notes provider browsing impact; backups are
 journalled and reversible. The same checks run again after confirmation.
+
+### 0.5.8 — Remote-friendly Channel Health navigation
+
+Find, status lists, Horse Racing, duplicates, paused channels, guide cleanup
+and Run IPTV Merge now are arranged in a logical order. Back from channel
+actions returns to the originating list; duplicate source details return to
+copies, then matching groups, then Duplicate Channels, then Channel Health.
+Manual keeper review and hiding are separate choices. A confirmed pause,
+restore or guide cleanup offers Merge now / Merge later. Merge now invokes
+IPTV Merge 0.30.20's native Run Merge route once, after local-version, idle
+and playback checks; Blinkie exits its menus for the native operation.
+Selecting Merge later does not launch or schedule a merge. Existing duplicate
+evidence, protection rules and reversible journals remain unchanged.

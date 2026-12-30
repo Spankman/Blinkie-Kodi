@@ -376,6 +376,56 @@ class DuplicateTests(unittest.TestCase):
             self.assertIn("Skipped: "+str(5-len(expected)),d.ok.call_args.args[1])
             health.toggle_merge.assert_not_called()
 
+    def test_back_from_duplicate_detail_to_copies_group_and_root(self):
+        health,store,d=MagicMock(),MagicMock(),MagicMock()
+        group=[row("a",1),row("b",2)]
+        d.select.side_effect=[2,0,0,-1,-1,-1]
+        with patch.object(m,"snapshot",return_value=(({ "example":group },[group]),[],None)) as snapshot:
+            self.assertFalse(m.menu(health,store,d))
+        self.assertEqual([c.args[0] for c in d.select.call_args_list],
+                         [m.TITLE,"Matching schedules","Sources and health (read only)",
+                          "Sources and health (read only)","Matching schedules",m.TITLE])
+        snapshot.assert_called_once()
+        health.toggle_merge.assert_not_called()
+
+    def test_manual_keeper_back_never_confirms_exclusion(self):
+        health,store,d=MagicMock(),MagicMock(),MagicMock()
+        group=[row("a",1),row("b",2)]
+        d.select.side_effect=[0,0,0,0,-1,-1,-1,-1]
+        with patch.object(m,"confirm_exclusions") as confirm:
+            self.assertIsNone(m.keeper_menu(health,store,d,[group],{1:{1},2:{1}},set(),{},True))
+            confirm.assert_not_called()
+
+    def test_duplicate_pause_offers_merge_only_after_confirmed_apply(self):
+        health,store,d=MagicMock(),MagicMock(),MagicMock()
+        a,b=row("a",1),row("b",2)
+        d.yesno.return_value=True
+        with patch.object(m,"snapshot",return_value=(({},[[a,b]]),[],None)), \
+             patch.object(m,"protections",return_value=({1:{1},2:{1}},set())), \
+             patch.object(m,"apply",return_value=1) as apply:
+            health.offer_merge.return_value=False
+            self.assertEqual(m.confirm_exclusions(health,store,d,[(a,b)]),"changed")
+            apply.assert_called_once()
+            self.assertIn("1 backups paused",health.offer_merge.call_args.args[1])
+            health.offer_merge.return_value=True
+            self.assertEqual(m.confirm_exclusions(health,store,d,[(a,b)]),"merge")
+            health.offer_merge.reset_mock()
+            d.yesno.return_value=False
+            self.assertIsNone(m.confirm_exclusions(health,store,d,[(a,b)]))
+            health.offer_merge.assert_not_called()
+
+    def test_duplicate_merge_exit_propagates_without_more_scan(self):
+        health,store,d=MagicMock(),MagicMock(),MagicMock()
+        health.xbmc.Player().isPlaying.return_value=False
+        group=[row("a",1),row("b",2)]
+        d.select.return_value=1
+        with patch.object(m,"snapshot",return_value=(({ "example":group },[group]),[],None)) as snapshot, \
+             patch.object(m,"protections",return_value=({1:{1},2:{1}},set())), \
+             patch.object(m,"confirm_exclusions",return_value="merge"):
+            self.assertTrue(m.menu(health,store,d))
+            snapshot.assert_called_once()
+            d.select.assert_called_once()
+
     def test_different_playback_never_stopped(self):
         health=MagicMock()
         health.rpc.side_effect=[[{"type":"video","playerid":1}],{"item":{"type":"channel","id":123}}]
@@ -505,7 +555,7 @@ class DuplicateTests(unittest.TestCase):
                 self.assertEqual(len(verified), 1)
                 self.assertEqual(warning, "Ambiguous client")
                 self.assertTrue(all(r["channel"] is None for r in rows))
-                dialog.select.return_value = 2
+                dialog.select.side_effect = [1,-1]
                 m.menu(health, store, dialog)
                 health.toggle_merge.assert_not_called()
                 store.remember_pause.assert_not_called()

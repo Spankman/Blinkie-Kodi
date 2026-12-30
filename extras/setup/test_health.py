@@ -243,6 +243,87 @@ class HealthTests(unittest.TestCase):
         m.xbmcvfs.listdir.assert_called_once()
         d.ok.assert_not_called()
 
+    def test_merge_now_calls_native_route_once_and_merge_later_does_nothing(self):
+        m=load()
+        d=MagicMock()
+        d.yesno.return_value=False
+        with patch.object(m,"merge_addon") as addon, patch.object(m,"merge_idle") as idle:
+            self.assertFalse(m.offer_merge(d,"4 backups paused."))
+            addon.assert_not_called()
+            idle.assert_not_called()
+        m.xbmc.executebuiltin.assert_not_called()
+        d.yesno.return_value=True
+        m.xbmc.Player().isPlaying.return_value=False
+        with patch.object(m,"merge_addon") as addon, patch.object(m,"merge_idle") as idle, \
+             patch.object(m,"rpc",return_value=[]):
+            self.assertTrue(m.offer_merge(d))
+            addon.assert_called_once()
+            idle.assert_called_once()
+        m.xbmc.executebuiltin.assert_called_once_with("RunPlugin(plugin://plugin.program.iptv.merge/?_=merge)")
+        self.assertEqual(d.yesno.call_args.kwargs,{"nolabel":"Merge later","yeslabel":"Merge now"})
+
+    def test_merge_never_starts_when_busy_playing_or_unsupported(self):
+        m=load()
+        d=MagicMock()
+        d.yesno.return_value=True
+        m.xbmc.Player().isPlaying.return_value=True
+        with patch.object(m,"merge_addon"),patch.object(m,"merge_idle"),patch.object(m,"rpc") as rpc:
+            self.assertFalse(m.offer_merge(d))
+            rpc.assert_not_called()
+        m.xbmc.Player().isPlaying.return_value=False
+        with patch.object(m,"merge_addon"),patch.object(m,"merge_idle"),patch.object(m,"rpc",return_value=[{"playerid":1}]):
+            self.assertFalse(m.offer_merge(d))
+        with patch.object(m,"merge_addon"),patch.object(m,"merge_idle",side_effect=RuntimeError("Busy")):
+            self.assertFalse(m.offer_merge(d))
+        with patch.object(m,"merge_addon",side_effect=RuntimeError("Wrong version")):
+            self.assertFalse(m.offer_merge(d))
+        m.xbmc.executebuiltin.assert_not_called()
+
+    def test_back_from_channel_action_to_list_then_health_then_sidebar(self):
+        m=load()
+        d,store=MagicMock(),MagicMock()
+        store.records.return_value={}
+        store.paused.return_value=[]
+        # Root -> untested -> channel -> Back -> list -> Back -> root -> Back.
+        d.select.side_effect=[3,0,-1,-1,-1]
+        m.xbmcgui.Dialog.return_value=d
+        with patch.object(m,"Store",return_value=store),patch.object(m,"channels",return_value=[channel()]):
+            m.menu()
+        self.assertEqual([c.args[0] for c in d.select.call_args_list],
+                         [m.TITLE,"Untested channels","Trackside","Untested channels",m.TITLE])
+        self.assertIn("Run IPTV Merge now",d.select.call_args_list[0].args[1])
+        self.assertEqual(d.select.call_args_list[-1].kwargs["preselect"],3)
+        m.xbmc.executebuiltin.assert_not_called()
+
+    def test_restore_loop_merge_later_returns_to_paused_list(self):
+        m=load()
+        d,store=MagicMock(),MagicMock()
+        records=[("a","finger","Example","Plex",0),("b","other","Second","Samsung",1)]
+        store.paused.side_effect=[records,records[1:]]
+        d.select.side_effect=[0,-1]
+        d.yesno.return_value=True
+        row={"slug":"a","fingerprint":"finger"}
+        with patch.object(m,"merge_rows",return_value=[row]),patch.object(m,"toggle_merge") as toggle, \
+             patch.object(m,"offer_merge",return_value=False) as offer:
+            self.assertFalse(m.restore_menu(store,d))
+            toggle.assert_called_once_with(row,True)
+            offer.assert_called_once()
+        store.forget_pause.assert_called_once_with("a")
+        self.assertEqual(d.select.call_count,2)
+
+    def test_merge_now_exits_health_menu_without_reopening(self):
+        m=load()
+        d,store=MagicMock(),MagicMock()
+        store.records.return_value={}
+        store.paused.return_value=[]
+        m.xbmcgui.Dialog.return_value=d
+        d.select.return_value=9
+        with patch.object(m,"Store",return_value=store),patch.object(m,"channels",return_value=[channel()]), \
+             patch.object(m,"offer_merge",return_value=True) as offer:
+            m.menu()
+        d.select.assert_called_once()
+        offer.assert_called_once_with(d)
+
     def test_local_http_merge_allowed_remote_refused(self):
         m = load()
         m.xbmcaddon.Addon().getAddonInfo.return_value = m.MERGE_VERSION
