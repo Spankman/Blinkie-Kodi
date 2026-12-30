@@ -286,7 +286,7 @@ def main(output, release=False, publish=False):
             require(set(archive.namelist()) == {f"{addon_id}/{name}" for name in names},
                     "Unexpected groups package members")
             manifest = ET.fromstring(archive.read(f"{addon_id}/addon.xml"))
-            require(manifest.get("id") == addon_id and manifest.get("version") == "0.4.2",
+            require(manifest.get("id") == addon_id and manifest.get("version") == "0.4.3",
                     "Incorrect groups manifest")
             integration = json.loads(archive.read(f"{addon_id}/.iptv_merge"))
             epgs = {

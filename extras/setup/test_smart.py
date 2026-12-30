@@ -87,6 +87,36 @@ class SmartTests(unittest.TestCase):
         self.assertEqual(len(next(iter(new.values()))["backups"]),2)
         self.assertEqual(next(iter(new.values()))["keeper"]["groups"],["Australia"])
 
+    def test_native_plex_preserves_groups_and_export_rules(self):
+        a,b,c=row(1),row(2),row(3,groups=("New Zealand",))
+        b["provider"]=c["provider"]="slyguy.plex.live"
+        p=[(a,[b,c],[],"")]
+        m={1:{1},2:{1},3:{2}}
+        names={1:"Australia",2:"New Zealand"}
+        self.assertEqual(smart.native_pairs(p,m,set(),names,dup,{}),[(a,b)])
+        self.assertEqual(smart.native_pairs(p,m,{2},names,dup,{}),[])
+        existing={"b":{"keeper":{"key":b["stream_key"].hex()},"backups":[]}}
+        self.assertEqual(smart.native_pairs(p,m,set(),names,dup,existing),[])
+
+    def test_auto_setting_defaults_off_and_idle_snapshot_no_tuning(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store=MagicMock();store.connect.side_effect=lambda:sqlite3.connect(Path(tmp)/"health.db")
+            self.assertFalse(smart.auto_setting(store))
+            health=MagicMock()
+            health.xbmc.Player().isPlaying.return_value=False
+            health.rpc.return_value=[]
+            health.channels.return_value=[{"channelid":1}]
+            health.identity.return_value=(1,2,"TV")
+            store.records.return_value={(1,2,"TV"):("played",123)}
+            health.status.return_value="played"
+            health.xbmcvfs.translatePath.return_value=tmp
+            self.assertTrue(smart.record_idle_snapshot(health,store))
+            with store.connect() as db:
+                self.assertIn("played",db.execute("SELECT summary FROM smart_idle_summary").fetchone()[0])
+            health.start_channel.assert_not_called()
+            health.xbmc.Player().isPlaying.return_value=True
+            self.assertFalse(smart.record_idle_snapshot(health,store))
+
     def test_register_survives_reopen_preserves_other_tables(self):
         with tempfile.TemporaryDirectory() as tmp:
             path=Path(tmp)/"test.db"

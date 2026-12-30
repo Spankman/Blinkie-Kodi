@@ -125,6 +125,13 @@ class Consolidation:
     def restore(self, key):
         with closing(self.connect()) as conn, conn:
             conn.execute("DELETE FROM smart_consolidation WHERE keeper=?",(key,))
+            # Preserve seen IDs: explicitly restored automatic copies are not
+            # approved again merely because the user later reuses this keeper.
+            if conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='smart_auto_state'").fetchone():
+                row=conn.execute("SELECT links FROM smart_auto_state WHERE id=1").fetchone()
+                if row:
+                    links={epg:m for epg,m in json.loads(row[0]).items() if m["keeper"]!=key}
+                    conn.execute("UPDATE smart_auto_state SET links=? WHERE id=1",(json.dumps(links,sort_keys=True),))
 
 
 def export_plans(proposals, membership, names, health, existing):
@@ -172,8 +179,8 @@ def export_plans(proposals, membership, names, health, existing):
 
 
 def apply_export(health,store,d,reg,ledger,dup):
-    if health.xbmcaddon.Addon(ADAPTER).getAddonInfo("version")!="0.4.2":
-        d.ok(TITLE,"Update Blinkie Country Groups to 0.4.2 before applying. Nothing changed.")
+    if health.xbmcaddon.Addon(ADAPTER).getAddonInfo("version")!="0.4.3":
+        d.ok(TITLE,"Update Blinkie Country Groups to 0.4.3 before applying. Nothing changed.")
         return False
     def fresh():
         health.merge_idle()
@@ -204,6 +211,120 @@ def apply_export(health,store,d,reg,ledger,dup):
     ledger.save(again)
     return health.offer_merge(d,"{} backup rules saved. Run IPTV Merge now? "
                               "The actual omitted count depends on fresh provider evidence.".format(count))
+
+
+def native_pairs(proposals,membership,protected,names,dup,existing):
+    # Native pause is safe only when no group transfer is needed. Never hide
+    # a member or keeper of a still active export rule.
+    reserved={m["key"] for r in existing.values() for m in [r["keeper"]]+r["backups"]}
+    pairs=[]
+    for k,backups,_,_ in proposals:
+        if not k or not k.get("stream_key"):
+            continue
+        for b in backups:
+            if not b.get("stream_key") or b["stream_key"].hex() in reserved:
+                continue
+            if "slyguy.plex.live" not in (k["provider"],b["provider"]):
+                continue
+            if dup.backup_reason(k,b,membership,protected,names) is None:
+                pairs.append((k,b))
+    return pairs
+
+
+def apply_native(health,store,d,reg,ledger,dup):
+    health.merge_idle()
+    if health.xbmc.Player().isPlaying() or health.rpc("Player.GetActivePlayers"):
+        raise RuntimeError("Stop playback before applying.")
+    (_,groups),channels,warning=dup.snapshot(health,store,d)
+    if warning:
+        raise RuntimeError(warning)
+    names={}
+    membership,protected=dup.protections(health,channels,dup.mapped_ids(groups),names)
+    proposals,updates=propose(groups,reg.preferences(),membership,protected,names,dup)
+    pairs=native_pairs(proposals,membership,protected,names,dup,ledger.rules())
+    if not pairs:
+        d.ok(TITLE,"No safe Plex or cross-provider exclusions with existing group coverage. Distinct or uncovered groups remain visible.")
+        return False
+    reg.save(updates,int(time.time()))
+    return dup.confirm_exclusions(health,store,d,pairs)=="merge"
+
+
+def auto_setting(store):
+    with closing(store.connect()) as conn,conn:
+        conn.execute("CREATE TABLE IF NOT EXISTS smart_auto_config (id INTEGER PRIMARY KEY, enabled INTEGER NOT NULL)")
+        row=conn.execute("SELECT enabled FROM smart_auto_config WHERE id=1").fetchone()
+        return bool(row and row[0])
+
+
+def toggle_auto(health,store,d):
+    enabled=auto_setting(store)
+    if enabled:
+        question="Disable incremental automatic Samsung rules? Previously auto-added copies return on the next merge. Explicitly approved rules remain."
+    else:
+        question="Automatically consolidate genuinely new Samsung copies of approved working keepers on future merges? First merge establishes a baseline; existing unknown copies stay visible. Fresh matching schedules and protection checks are still required. Disable here to restore automatic copies."
+    if not d.yesno(TITLE,question):
+        return False
+    health.merge_idle()
+    with closing(store.connect()) as conn,conn:
+        conn.execute("INSERT OR REPLACE INTO smart_auto_config VALUES (1,?)",(int(not enabled),))
+        # Start each enabled period with a fresh baseline, preserving the
+        # history of IDs already seen and clearing previous automatic links.
+        if conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='smart_auto_state'").fetchone():
+            conn.execute("UPDATE smart_auto_state SET pid=-1,links='{}' WHERE id=1")
+    return health.offer_merge(d,"Incremental mode {}. Run IPTV Merge now?".format("enabled" if not enabled else "disabled"))
+
+
+def record_idle_snapshot(health,store):
+    # No tuning, endpoint requests, guide parsing or source changes. Only
+    # summarise existing local records when Kodi is idle.
+    health.merge_idle()
+    if health.xbmc.Player().isPlaying() or health.rpc("Player.GetActivePlayers"):
+        return False
+    channels=health.channels()
+    if not channels:
+        return False
+    now=int(time.time())
+    records=store.records()
+    counts=collections.Counter(health.status(records.get(health.identity(c)),now) for c in channels)
+    try:
+        path=Path(health.xbmcvfs.translatePath("special://logpath/"))/"kodi.log"
+        errors=dict(log_counts(path))
+    except OSError:
+        errors={}
+    with closing(store.connect()) as conn,conn:
+        conn.execute("CREATE TABLE IF NOT EXISTS smart_idle_summary (id INTEGER PRIMARY KEY, checked INTEGER, summary TEXT)")
+        conn.execute("INSERT OR REPLACE INTO smart_idle_summary VALUES (1,?,?)",(now,json.dumps(dict(counts=counts,errors=errors))))
+    return True
+
+
+def show_idle_snapshot(store,d):
+    with closing(store.connect()) as conn:
+        try:
+            row=conn.execute("SELECT checked,summary FROM smart_idle_summary WHERE id=1").fetchone()
+        except Exception:
+            row=None
+    if not row:
+        d.ok(TITLE,"No idle summary yet. Leave Kodi idle for at least two minutes. No streams will be opened.")
+        return
+    summary=json.loads(row[1])
+    d.ok(TITLE,time.strftime("%d %b %H:%M",time.localtime(row[0]))+"\n"+
+         "\n".join("{}: {}".format(k,v) for k,v in sorted(summary["counts"].items()))+
+         "\nSaved evidence only. No active playback tests or confirmed dead channels.")
+
+
+def show_export_status(store,d):
+    with closing(store.connect()) as conn:
+        try:
+            row=conn.execute("SELECT checked,total,omitted,incremental FROM smart_export_status WHERE id=1").fetchone()
+        except Exception:
+            row=None
+    if not row:
+        d.ok(TITLE,"No export report yet. Run a normal IPTV Merge.")
+        return
+    checked,total,omitted,auto=row
+    d.ok(TITLE,"Samsung export at {}\n{} original entries | {} omitted | {} incremental\n"
+         "This is the adapter export, not confirmation that Kodi has refreshed its channel list.".format(
+             time.strftime("%d %b %H:%M",time.localtime(checked)),total,omitted,auto))
 
 
 def restore_export(health,d,ledger):
@@ -356,7 +477,11 @@ def menu(health, store, d):
                                   "Playback diagnostics",
                                   "Remembered keeper count",
                                   "Apply safe Samsung duplicate rules",
-                                  "Restore smart backups"], preselect=previous)
+                                  "Restore smart backups",
+                                  "Apply safe Plex / cross-provider backups",
+                                  "Automatic new Samsung copies: "+("ON" if auto_setting(store) else "OFF"),
+                                  "Background health summary",
+                                  "Last Samsung consolidation result"], preselect=previous)
         if choice < 0:
             return False
         previous = choice
@@ -367,6 +492,16 @@ def menu(health, store, d):
         elif choice == 4:
             if restore_export(health,d,Consolidation(store)):
                 return True
+        elif choice == 5:
+            if apply_native(health,store,d,reg,Consolidation(store),duplicates):
+                return True
+        elif choice == 6:
+            if toggle_auto(health,store,d):
+                return True
+        elif choice == 7:
+            show_idle_snapshot(store,d)
+        elif choice == 8:
+            show_export_status(store,d)
         elif choice == 2:
             d.ok(TITLE, "{} exact source entries linked to preferred keepers. "
                  "Never used to hide a channel without fresh evidence.".format(len(reg.preferences())))

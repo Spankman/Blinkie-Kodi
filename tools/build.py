@@ -16,17 +16,17 @@ from setup_skin import apply_setup
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "docs"
-VERSION = "0.7.1"
+VERSION = "0.7.2"
 REPOSITORY_VERSION = "0.2.1"
 REPOSITORY_URL = "https://spankman.github.io/Blinkie-Kodi/"
 REPOSITORY_INDEX = f"catalogue-{REPOSITORY_VERSION}/addons.xml"
 GROUP_INSTALLERS = tuple(
-    f"plugin.program.blinkie.{name}-0.4.2.zip"
+    f"plugin.program.blinkie.{name}-0.4.3.zip"
     for name in ("countrygroups", "au.groups", "nz.groups", "kayo.groups")
 )
 
 SETUP_ID = "script.blinkie.setup"
-SETUP_ZIP = SETUP_ID + "-0.1.19.zip"
+SETUP_ZIP = SETUP_ID + "-0.1.20.zip"
 
 def package(folder, dest):
     dest.parent.mkdir(parents=True, exist_ok=True)
@@ -61,7 +61,7 @@ def main():
         assets = metadata.find("assets")
         for screenshot in assets.findall("screenshot"):
             assets.remove(screenshot)
-        ET.SubElement(original.find("requires"), "import", addon=SETUP_ID, version="0.1.19")
+        ET.SubElement(original.find("requires"), "import", addon=SETUP_ID, version="0.1.20")
         ET.ElementTree(original).write(skin / "addon.xml", encoding="utf-8", xml_declaration=True)
         apply_skin(skin, ROOT / "artwork")
         apply_setup(skin / "xml")

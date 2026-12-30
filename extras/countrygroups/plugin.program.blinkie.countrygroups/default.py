@@ -40,13 +40,24 @@ def playlist(output, **kwargs):
             run_plugin(PROVIDER + "playlist&output=" + quote_plus(original))
             with open(original, encoding="utf-8", newline="") as source:
                 result, matched, total = transform(source.read(), index=index, country=COUNTRY, sports=True, provider=SOURCE_NAME, categories=True)
+            count=manual_count=0
             if PROVIDER == SAMSUNG:
                 try:
                     import time
-                    from smart_rules import load_rules
-                    rules, labels, hidden = load_rules()
+                    from smart_rules import load_rules, incremental_export
+                    rules, labels, hidden, context = load_rules(with_context=True)
                     if rules:
+                        manual_result,manual_count=smart_consolidate(result,rules,metadata,int(time.time()),labels,hidden)
+                        try:
+                            rules, new_count=incremental_export(result,rules,metadata,int(time.time()),labels,hidden,context)
+                            log.info("Smart Blinkie: {} incremental candidates".format(new_count))
+                        except Exception:
+                            # Upgrade/disabled automation or invalid local state:
+                            # keep the existing approved 0.7.1 rules.
+                            pass
                         result, count = smart_consolidate(result, rules, metadata, int(time.time()), labels, hidden)
+                        if count<manual_count:
+                            result,count=manual_result,manual_count
                         log.info("Smart Blinkie: {} backups omitted from this export".format(count))
                 except Exception:
                     # Missing rules, unknown Kodi state, or malformed metadata:
@@ -56,6 +67,12 @@ def playlist(output, **kwargs):
             with open(staged, "w", encoding="utf-8", newline="") as target:
                 target.write(result)
             os.replace(staged, output)
+            if PROVIDER == SAMSUNG:
+                try:
+                    from smart_rules import record_export
+                    record_export(total,count,manual_count)
+                except Exception:
+                    pass
         log.info("Blinkie country groups: {}/{} channels matched".format(matched, total))
     except Exception as exc:
         raise PluginError("Country grouping failed; existing playlist was not replaced: {}".format(exc))
