@@ -179,16 +179,56 @@ def playlist_identities(path):
     return index, collisions
 
 
-def simple_client(health):
+class ClientIdentityUnavailable(RuntimeError):
+    """Review is still safe, but exclusions require exact client provenance."""
+
+
+def simple_client(health, profile):
     addon = health.xbmcaddon.Addon("pvr.iptvsimple")
     if not re.fullmatch(r"21\.\d+\.\d+(?:[-+~].*)?", addon.getAddonInfo("version")):
-        raise RuntimeError("Stable identity lookup supports IPTV Simple Omega (21.x) only.")
-    # Kodi Omega returns addonid directly; GetClients accepts only optional limits.
+        raise ClientIdentityUnavailable("Stable identity lookup supports IPTV Simple Omega (21.x) only.")
+    # Kodi 21.2 PVR.GetClients returns addonid, clientid and instanceid.
     clients = health.rpc("PVR.GetClients")["clients"]
-    ids = [c["clientid"] for c in clients if c.get("addonid") == "pvr.iptvsimple"]
-    if len(ids) != 1:
-        raise RuntimeError("Exactly one IPTV Simple client is required for safe identity matching.")
-    return ids[0]
+    simple = [c for c in clients if c.get("addonid") == "pvr.iptvsimple"]
+    if not simple:
+        raise ClientIdentityUnavailable("Kodi reports no IPTV Simple clients.")
+    folder = Path(health.xbmcvfs.translatePath(addon.getAddonInfo("profile")))
+    expected = (profile / "playlist.m3u8").resolve()
+    http = health.slyguy_setting("http_url", "")
+    matches = []
+    for client in simple:
+        iid, cid = client.get("instanceid"), client.get("clientid")
+        if type(iid) is not int or iid < 1 or type(cid) is not int or cid < 1:
+            raise ClientIdentityUnavailable("Kodi did not provide a valid IPTV Simple instance identity.")
+        path = folder / "instance-settings-{}.xml".format(iid)
+        try:
+            if path.stat().st_size > 1024 * 1024:
+                raise ValueError("Oversized instance settings")
+            root = ET.parse(path).getroot()
+            settings = {}
+            for elem in root.findall("setting"):
+                key = elem.get("id")
+                if key in settings:
+                    raise ValueError("Duplicate instance setting")
+                settings[key] = elem.text or ""
+        except (OSError, ValueError, ET.ParseError):
+            raise ClientIdentityUnavailable("Cannot read all IPTV Simple instance settings safely.")
+        kind = settings.get("m3uPathType", "1")
+        if kind == "0":
+            source = settings.get("m3uPath", "")
+            if source and (source.startswith("special://") or source.startswith("/")):
+                if Path(health.xbmcvfs.translatePath(source)).resolve() == expected:
+                    matches.append(cid)
+        elif kind == "1" and http:
+            url = urlsplit(http)
+            if (url.scheme == "http" and url.hostname == "127.0.0.1"
+                    and not url.username and not url.password
+                    and url.path == "/" and not url.query and not url.fragment
+                    and settings.get("m3uUrl") == http + "playlist.m3u8"):
+                matches.append(cid)
+    if len(matches) != 1:
+        raise ClientIdentityUnavailable("Found {} IPTV Simple instance(s), {} matching the IPTV Merge playlist.".format(len(simple), len(matches)))
+    return matches[0]
 
 
 def match_channels(rows, channels, health, records, now, index, collisions, client):
@@ -320,11 +360,18 @@ def snapshot(health, store, d):
         index, collisions = playlist_identities(playlist)
         if playlist.stat().st_mtime_ns != stamp:
             raise RuntimeError("Playlist changed during scan. Please retry.")
-        match_channels(rows, channels, health, store.records(), now, index, collisions, simple_client(health))
+        try:
+            client = simple_client(health, profile)
+        except ClientIdentityUnavailable as exc:
+            warning = str(exc)
+        else:
+            match_channels(rows, channels, health, store.records(), now, index, collisions, client)
+            return clusters(rows, guide), channels, None
     else:
-        for row in rows:
-            row["channel"], row["health"] = None, "unmapped"
-    return clusters(rows, guide), channels
+        warning = None
+    for row in rows:
+        row["channel"], row["health"] = None, "unmapped"
+    return clusters(rows, guide), channels, warning
 
 
 def apply(health, store, pairs):
@@ -355,7 +402,9 @@ def apply(health, store, pairs):
 
 def menu(health, store, d):
     try:
-        (names, verified), channels = snapshot(health, store, d)
+        (names, verified), channels, warning = snapshot(health, store, d)
+        if warning:
+            d.ok(TITLE, warning + " Review remains available; no automatic exclusions.")
         count = sum(len(g)-1 for g in names.values())
         evidence = sum(len(g)-1 for g in verified)
         mapped = sum(r["channel"] is not None for g in verified for r in g)
@@ -391,7 +440,9 @@ def menu(health, store, d):
             lines = "\n".join("{} · #{} → #{}".format(b["name"], b["channel"].get("channelnumber"), k["channel"].get("channelnumber")) for k,b in pairs)
             if d.yesno(TITLE, "Hide {} matching-guide backup(s) on the next normal merge?\n{}\nRestore via Paused channels. No immediate merge.".format(len(pairs), lines)):
                 # Re-scan after confirmation, including favourites and memberships.
-                (_, verified2), channels2 = snapshot(health, store, d)
+                (_, verified2), channels2, warning2 = snapshot(health, store, d)
+                if warning2:
+                    raise RuntimeError("Client identity changed; review again. Nothing changed.")
                 membership2, protected2 = protections(health, channels2, relevant)
                 fresh = {(k["slug"], b["slug"], k["fingerprint"], b["fingerprint"]): (k,b)
                          for k,b in plan(verified2, membership2, protected2)}
