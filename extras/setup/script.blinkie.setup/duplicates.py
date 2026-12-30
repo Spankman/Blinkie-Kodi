@@ -5,7 +5,7 @@ import gzip
 import hashlib
 import re
 import sqlite3
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 import time
 import unicodedata
 import xml.etree.ElementTree as ET
@@ -304,17 +304,70 @@ def plan(verified, memberships, protected):
     return choices
 
 
+def native_favourite_ids(health, channels, relevant):
+    """Protect exact Kodi Omega PVR identities, not display names or group IDs."""
+    message = "Cannot safely resolve a Kodi favourite; exclusions remain disabled."
+    result = health.rpc("Favourites.GetFavourites", {"properties": ["path", "windowparameter"]})
+    if not isinstance(result.get("favourites"), list):
+        raise RuntimeError(message)
+    targets = []
+    for favourite in result["favourites"]:
+        if not isinstance(favourite, dict):
+            raise RuntimeError(message)
+        kind = favourite.get("type")
+        if kind not in ("media", "window", "script", "androidapp"):
+            raise RuntimeError(message)
+        path = favourite.get("windowparameter" if kind == "window" else "path")
+        if not isinstance(path, str) or (not path.strip() and kind != "window"):
+            raise RuntimeError(message)
+        # Non-PVR favourites (movies, plugins, apps, etc.) are unaffected.
+        # Do not treat a quoted, encoded or embedded PVR target as unrelated.
+        if "pvr:" not in unquote(path).casefold():
+            continue
+        match = re.fullmatch(
+            r"pvr://channels/(tv|radio)/(?:\*|[^/]+@-?\d+)/(?:(\d+)@)?([A-Za-z0-9.-]+)_(\d+)\.pvr",
+            path)
+        if not match:
+            raise RuntimeError(message)
+        medium, instance, addon, uid = match.groups()
+        if medium == "tv":
+            targets.append((addon, int(instance) if instance is not None else None, int(uid)))
+    if not targets:
+        return set()
+    clients = health.rpc("PVR.GetClients").get("clients")
+    if not isinstance(clients, list):
+        raise RuntimeError(message)
+    protected = set()
+    for addon, instance, uid in targets:
+        matching = []
+        for client in clients:
+            if not isinstance(client, dict):
+                raise RuntimeError(message)
+            if client.get("addonid") != addon:
+                continue
+            iid, cid = client.get("instanceid"), client.get("clientid")
+            if type(iid) is not int or iid < 0 or type(cid) is not int or cid < 0:
+                raise RuntimeError(message)
+            # Old singleton paths omit the instance; conservatively protect
+            # any matching UID across instances of that same add-on.
+            if instance is None or iid == instance:
+                matching.append(cid)
+        if not matching or (instance is not None and len(matching) != 1):
+            raise RuntimeError(message)
+        for channel in channels:
+            if channel.get("channelid") in relevant:
+                if any(type(channel.get(key)) is not int for key in ("clientid", "uniqueid")):
+                    raise RuntimeError(message)
+                if channel["clientid"] in matching and channel["uniqueid"] == uid:
+                    protected.add(channel["channelid"])
+    return protected
+
+
 def protections(health, channels, relevant):
-    """Fail closed on opaque favourites; protect any explicit favourites group."""
-    favorites = health.rpc("Favourites.GetFavourites", {"properties": ["path", "windowparameter"]})
-    if not isinstance(favorites.get("favourites"), list):
-        raise RuntimeError("Cannot verify Kodi favourites; no changes made.")
-    # Kodi favourites can refer to opaque PVR identities. Do not modify them.
-    if favorites["favourites"]:
-        raise RuntimeError("Kodi favourites exist; automatic hiding is disabled to protect them.")
+    """Keep individually identified native favourites and favourite groups."""
+    protected = native_favourite_ids(health, channels, relevant)
     result = health.rpc("PVR.GetChannelGroups", {"channeltype": "tv"})
     memberships = {cid: set() for cid in relevant}
-    protected = set()
     for group in result["channelgroups"]:
         gid, label = group["channelgroupid"], group["label"]
         members = health.rpc("PVR.GetChannels", {"channelgroupid": gid})["channels"]
