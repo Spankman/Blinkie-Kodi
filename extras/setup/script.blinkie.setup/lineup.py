@@ -12,6 +12,7 @@ import tempfile
 import time
 from pathlib import Path
 from urllib.parse import unquote
+from urllib.request import build_opener, ProxyHandler, HTTPRedirectHandler
 import xml.etree.ElementTree as ET
 
 import duplicates as dup
@@ -154,26 +155,71 @@ def stamp(path):
     return (s.st_dev,s.st_ino,s.st_size,s.st_mtime_ns,s.st_ctime_ns)
 
 
+def native_url(health):
+    """Only the exact Merge-owned loopback endpoint, never an external URL."""
+    base=health.slyguy_setting("http_url","")
+    if not base:
+        if health.slyguy_setting("http_method",True):
+            # HTTP is configured but its service has not yet published an URL.
+            raise RuntimeError("Waiting for IPTV Merge HTTP service.")
+        return ""
+    match=re.fullmatch(r"http://127\.0\.0\.1:([1-9][0-9]{0,4})/",base)
+    if not match or int(match[1])>65535:
+        raise RuntimeError("Unrecognised IPTV Merge HTTP endpoint.")
+    return base+"playlist.m3u8"
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self,*args,**kwargs):
+        raise RuntimeError("IPTV Merge endpoint redirected.")
+
+
+def fetch_native(url):
+    # Normal playlist GET, not /run_merge: Merge itself decides when to update.
+    # Bypass proxies and disallow all redirects; no channel URLs are requested.
+    opener=build_opener(ProxyHandler({}),NoRedirect())
+    with opener.open(url,timeout=120) as response:
+        if response.status!=200:
+            raise RuntimeError("IPTV Merge playlist is unavailable.")
+        raw=response.read(MAX_BYTES+1)
+    if len(raw)>MAX_BYTES:
+        raise RuntimeError("Merged playlist is too large.")
+    return raw
+
+
 def original(health):
     health.merge_idle()
     addon=health.merge_addon()
     folder=Path(health.xbmcvfs.translatePath(addon.getAddonInfo("profile")))
-    # Only the standard local file configuration; never redirect remote clients.
-    if health.slyguy_setting("http_url","") or health.slyguy_setting("output_dir","").strip():
+    # Both native modes write the standard local file. In HTTP mode request
+    # the original playlist through Merge's serialised GET to keep its lazy
+    # automatic merge schedule alive after Kodi selects our local overlay.
+    configured=health.slyguy_setting("output_dir","").strip()
+    if configured and Path(health.xbmcvfs.translatePath(configured)).resolve()!=folder.resolve():
         raise RuntimeError("Smart lineup requires the standard local IPTV Merge output.")
+    url=native_url(health)
+    served=fetch_native(url) if url else None
     path=folder/"playlist.m3u8"
     before=stamp(path)
     if before[2]>MAX_BYTES:
         raise RuntimeError("Merged playlist is too large.")
-    raw=path.read_bytes().decode("utf-8")
-    if before!=stamp(path):
+    data=path.read_bytes()
+    if before!=stamp(path) or (served is not None and served!=data):
         raise RuntimeError("Playlist changed while reading.")
+    raw=data.decode("utf-8")
+    if url:
+        # HTTP merges do not set the legacy busy property. Require a complete
+        # served file and the guide published after that playlist before use.
+        guides=[p for p in (folder/"epg.xml",folder/"epg.xml.gz") if p.is_file()]
+        if (len(guides)!=1 or guides[0].stat().st_mtime_ns<before[3]
+                or before!=stamp(path) or url!=native_url(health)):
+            raise RuntimeError("Waiting for the matching IPTV Merge guide.")
     health.merge_idle()
     return folder,path,before,raw
 
 
 def client(health,folder,store):
-    """Exactly one existing local Omega instance, never modify its settings."""
+    """Exactly one existing Omega instance, never modify its settings."""
     addon=health.xbmcaddon.Addon("pvr.iptvsimple")
     if not re.fullmatch(r"21\.\d+\.\d+(?:[-+~].*)?",addon.getAddonInfo("version")):
         raise RuntimeError("Smart lineup requires IPTV Simple 21.x.")
@@ -186,6 +232,11 @@ def client(health,folder,store):
     settings=Path(health.xbmcvfs.translatePath(addon.getAddonInfo("profile")))/("instance-settings-{}.xml".format(c["instanceid"]))
     root=ET.parse(settings).getroot()
     values={e.get("id"):e.text or "" for e in root.findall("setting")}
+    if values.get("m3uPathType")=="1":
+        url=native_url(health)
+        if not url or values.get("m3uUrl")!=url:
+            raise RuntimeError("Unrecognised IPTV Simple playlist. No change made.")
+        return c["clientid"],False
     if values.get("m3uPathType")!="0":
         raise RuntimeError("Select a local playlist in IPTV Simple.")
     current=Path(health.xbmcvfs.translatePath(values.get("m3uPath",""))).resolve()
@@ -474,6 +525,13 @@ def update(health,store,review=False,d=None,monitor=None):
             raise
 
 
+def rollback_instruction(health):
+    url=native_url(health)
+    if url:
+        return "Remote path (Internet address), M3U playlist URL:\n"+url
+    return "Local M3U playlist path:\n"+NATIVE
+
+
 def menu(health,store,d):
     while True:
         state=config(store)
@@ -495,7 +553,7 @@ def menu(health,store,d):
                         state["prepared"]=True
                         save(store,state)
                 d.ok(TITLE,"Prepared. In IPTV Simple's EXISTING instance, change only the local M3U playlist path to:\n"+
-                     SOURCE+"\nKeep the EPG and existing instance. Original path for rollback:\n"+NATIVE)
+                     SOURCE+"\nKeep the EPG and existing instance. For rollback select:\n"+rollback_instruction(health))
             elif choice==1:
                 if not state["prepared"]:
                     d.ok(TITLE,"Prepare the playlist first.")
@@ -545,6 +603,6 @@ def menu(health,store,d):
                     state.update(enabled=False,auto=False,rules={},omitted=[],last=dict(checked=int(time.time()),omitted=0,new=0))
                     atomic_write(state_path(store),raw)
                     save(store,state)
-                d.ok(TITLE,"Original copies restored in Smart lineup. To stop using the overlay entirely, set IPTV Simple's local M3U path back to:\n"+NATIVE)
+                d.ok(TITLE,"Original copies restored in Smart lineup. To stop using the overlay entirely, restore IPTV Simple's original source:\n"+rollback_instruction(health))
         except Exception as exc:
             d.ok(TITLE,"Smart lineup stopped safely. "+str(exc))
