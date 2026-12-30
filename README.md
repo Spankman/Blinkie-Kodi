@@ -402,5 +402,5 @@ protections are rechecked independently; nothing is hidden automatically.
 
 #### Monty multiscreen follow-up (development)
 - All ten categories use a single Monty dashboard with a 960×540 in-window native PVR preview and a scrollable report pane alongside it. Official Monty Vision artwork is packaged unchanged and displayed on the dashboard/report views. Sky Racing 1/2 buttons offer existing configured, unlocked TV sources only, with stable source numbers and local health labels. No new streams or subscriptions are installed. Preview-first PVR settings may be required on the device.
-- The original cartoon-trio badge has gentle optional zoom motion; Reduce cartoon motion in Skin Settings turns it off. This is motion on the approved illustration, not individual character animation.
+- Scooter, Blinkie and Chilli each have a small independently bobbing portrait cropped from the original cartoon master. Reduce cartoon motion in Skin Settings turns it off. The illustration and photo master stay unchanged; this is individual portrait motion, not articulated character animation.
 - Live provider availability, Android hardware playback and result-pane navigation remain acceptance checks. The Linux lab uses only synthetic TV fixtures, never private archive credentials.

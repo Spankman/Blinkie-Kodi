@@ -149,6 +149,14 @@ def validate_skin(archive, addon_id, release, publish):
     for name in (SHARED_LOGO, LOGO_BADGE):
         require(f"blinkie/{name}" in home_textures and media(f"blinkie/{name}") in entries,
                 f"Missing Home branding: {name}")
+    for dog in ("scooter", "blinkie", "chilli"):
+        name=f"blinkie/cartoon-{dog}.png"
+        node=next((c for c in home.findall("./controls/control[@type='image']") if c.findtext("texture")==name),None)
+        require(node is not None and media(name) in entries, f"Missing animated portrait: {dog}")
+        animation=node.find("animation")
+        require(animation is not None and animation.get("pulse")=="true" and
+                animation.get("condition")=="!Skin.HasSetting(BlinkieReduceMotion)" and animation.get("effect")=="slide",
+                f"Independent motion or opt-out missing: {dog}")
     shared = next(n for n in home.findall("./controls/control[@type='image']")
                   if n.findtext("texture") == f"blinkie/{SHARED_LOGO}")
     require(shared.find("visible") is None and shared.findtext("aspectratio") == "keep",

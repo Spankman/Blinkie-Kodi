@@ -302,6 +302,21 @@ def run():
         subprocess.run(["import","-window","root",str(home_shot)],check=True,timeout=15)
         frac=light_fraction(home_shot)
         check("home_paper_background_visible",frac>.40,round(frac,3))
+        # Capture short sequence of the real Home window, independently compare
+        # each portrait region rather than the clock or other changing controls.
+        hw,hh=map(int,subprocess.check_output(["identify","-format","%w %h",str(home_shot)],text=True).split())
+        frames=[home_shot]
+        for n in range(3):
+            time.sleep(.7)
+            frame=RESULTS/("home-motion-%d.png"%n)
+            subprocess.run(["import","-window","root",str(frame)],check=True,timeout=15)
+            frames.append(frame)
+        for i,name in enumerate(("scooter","blinkie","chilli")):
+            x=1360+158*i
+            crop_dog=f"{150*hw//1920}x{160*hh//1080}+{x*hw//1920}+{28*hh//1080}"
+            raw_frames=[subprocess.check_output(["convert",str(frame),"-crop",crop_dog,"+repage","-depth","8","rgb:-"],timeout=15) for frame in frames]
+            delta=max(sum(1 for a,b in zip(raw_frames[0],r) if abs(a-b)>20) for r in raw_frames[1:])
+            check("home_"+name+"_portrait_motion",delta>50,delta)
         rpc("Input.Right")
         current=eventually(focused,lambda value:value=="Monty Racing",seconds=15)
         check("home_remote_monty_tile",current=="Monty Racing",current)

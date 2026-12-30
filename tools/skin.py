@@ -164,11 +164,14 @@ def home(xml):
     element(root, "backgroundcolor").text = "FFFFFFFF"
     controls = element(root, "controls")
     cinematic(controls, "BlinkieHomeArtwork")
-    badge = image(controls, f"blinkie/{LOGO_BADGE}", 72, 36, 300, 169, aspectratio="keep")
-    # Motivate the original cartoon trio with a quiet, slow breathing motion.
-    # The owner master remains byte-for-byte intact.
-    element(badge, "animation", {"effect": "zoom", "start": "98", "end": "102",
-        "center": "222,120", "time": "2500", "pulse": "true", "condition": "!Skin.HasSetting(BlinkieReduceMotion)"}).text = "Conditional"
+    image(controls, f"blinkie/{LOGO_BADGE}", 72, 36, 300, 169, aspectratio="keep")
+    # Three independently moving portraits from the exact approved illustration,
+    # with low-amplitude, staggered movement and a single reduce-motion setting.
+    for i, (name, duration, delay) in enumerate((("scooter", 1800, 0), ("blinkie", 2400, 350), ("chilli", 2100, 700))):
+        dog = image(controls, f"blinkie/cartoon-{name}.png", 1370 + i*158, 48, 130, 130, aspectratio="keep")
+        element(dog, "animation", {"effect": "slide", "start": "0,0", "end": "0,-10",
+            "time": str(duration), "delay": str(delay), "pulse": "true", "tween": "sine", "easing": "inout",
+            "condition": "!Skin.HasSetting(BlinkieReduceMotion)"}).text = "Conditional"
     label(controls, "Blinkie Media Centre", 400, 52, 570, 90, "font52_title")
     label(controls, "Scooter  •  Blinkie  •  Chilli", 403, 134, 570, 56, "font32",
           color=PALETTE["BlinkieAccent"])
@@ -337,6 +340,21 @@ def rounded(source, dest, size, radius):
 def branding(skin, media):
     """Skin badge for Home, plus Blinkie add-on icon and fanart in Kodi's skin list."""
     rounded(media / LOGO, media / LOGO_BADGE, (600, 338), 36)
+    # Native UI textures: crop the existing owner-approved master, not new
+    # illustrations. Coordinate boxes are fractions of its 1670x941 canvas.
+    with Image.open(media / LOGO) as source:
+        w,h=source.size
+        for name, bounds in (("scooter",(165,245,605,650)), ("blinkie",(588,10,1042,575)),
+                             ("chilli",(1030,173,1536,659))):
+            box=tuple(round(v*(w/1670 if i%2==0 else h/941)) for i,v in enumerate(bounds))
+            head=ImageOps.fit(source.convert("RGB").crop(box),(256,256),Image.Resampling.LANCZOS)
+            mask=Image.new("L",(256,256),0)
+            ImageDraw.Draw(mask).ellipse((5,5,250,250),fill=255)
+            head.putalpha(mask)
+            portrait=Image.new("RGBA",(256,256))
+            portrait.alpha_composite(head)
+            ImageDraw.Draw(portrait).ellipse((4,4,251,251),outline=(168,134,44,255),width=3)
+            portrait.save(media / f"cartoon-{name}.png",optimize=True)
     resources = skin / "resources"
     with Image.open(media / LOGO) as art:
         square = ImageOps.fit(art.convert("RGB"), (512, 512), Image.Resampling.LANCZOS,
