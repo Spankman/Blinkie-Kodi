@@ -2,19 +2,18 @@
 The local Merge-shaped fixture is synthetic, not the actual IPTV Merge service.
 The container is network-isolated and only loopback HTTP/RPC is used.
 """
-import base64
+import codecs
 import datetime as dt
 import http.server
 import json
 import os
 from pathlib import Path
 import shutil
+import socket
 import subprocess
 import sys
 import threading
 import time
-import urllib.parse
-import urllib.request
 import xml.etree.ElementTree as ET
 import zipfile
 
@@ -26,8 +25,9 @@ ADDONS=HOME/".kodi"/"addons"
 COUNT=2171
 BASE=2084
 PORT=8097
-RPC_PORT=18080
-PASSWORD="lab-only-local"
+RPC_PORT=9090
+RPC_TIMEOUT=8
+RPC_MAX_BYTES=8*1024*1024
 groups=["Australia","Canada","New Zealand","United Kingdom","United States"]
 report={"scope":"Real Linux Kodi + native PVR, synthetic Merge-shaped local HTTP fixture; not Android or actual provider integration","checks":{}}
 
@@ -62,13 +62,43 @@ def eventually(call, pred=lambda x: bool(x), seconds=90):
     raise RuntimeError("condition timed out: "+str(last)[:700])
 
 def rpc(method,params=None):
+    # Omega's HTTP server requires a non-loopback network interface. The native
+    # JSON-RPC TCP server supports localhost in the --network none sandbox.
     payload={"jsonrpc":"2.0","id":1,"method":method}
     if params is not None: payload["params"]=params
-    req=urllib.request.Request(f"http://127.0.0.1:{RPC_PORT}/jsonrpc",data=json.dumps(payload).encode(),headers={"Content-Type":"application/json","Authorization":"Basic "+base64.b64encode(("kodi:"+PASSWORD).encode()).decode()})
-    with urllib.request.urlopen(req,timeout=8) as response:
-        data=json.load(response)
-    if "error" in data: raise RuntimeError(str(data["error"]))
-    return data["result"]
+    deadline=time.monotonic()+RPC_TIMEOUT
+    decoder=json.JSONDecoder()
+    utf8=codecs.getincrementaldecoder("utf-8")()
+    pending=""
+    received=0
+    with socket.create_connection(("127.0.0.1",RPC_PORT),timeout=RPC_TIMEOUT) as conn:
+        conn.sendall(json.dumps(payload).encode("utf-8"))
+        while True:
+            pending=pending.lstrip()
+            if pending:
+                try:
+                    data,end=decoder.raw_decode(pending)
+                except json.JSONDecodeError:
+                    pass  # A TCP chunk need not contain a complete JSON object.
+                else:
+                    pending=pending[end:]
+                    if not isinstance(data,dict) or data.get("jsonrpc")!="2.0":
+                        raise RuntimeError("Invalid native JSON-RPC message")
+                    if "id" not in data and isinstance(data.get("method"),str):
+                        continue  # Unsolicited Kodi announcement.
+                    if data.get("id")!=payload["id"]:
+                        raise RuntimeError("Unexpected native JSON-RPC response ID")
+                    if "error" in data: raise RuntimeError(str(data["error"]))
+                    if "result" not in data: raise RuntimeError("Missing JSON-RPC result")
+                    return data["result"]
+            remaining=deadline-time.monotonic()
+            if remaining<=0: raise TimeoutError("Native JSON-RPC response timed out")
+            conn.settimeout(remaining)
+            chunk=conn.recv(65536)
+            if not chunk: raise ConnectionError("Native JSON-RPC response ended early")
+            received+=len(chunk)
+            if received>RPC_MAX_BYTES: raise RuntimeError("Native JSON-RPC response exceeds limit")
+            pending+=utf8.decode(chunk)
 
 def addon_enabled(addon):
     return rpc("Addons.GetAddonDetails",{"addonid":addon,"properties":["enabled"]})["addon"]["enabled"]
@@ -106,13 +136,15 @@ def prepare():
         report[name]=ET.parse(ADDONS/name/"addon.xml").getroot().get("version")
     phase("write_synthetic_settings_and_lineup")
     write_settings(PROFILE/"guisettings.xml",{
-        "services.webserver":"true","services.webserverport":RPC_PORT,
-        "services.webserverusername":"kodi","services.webserverpassword":PASSWORD,
-        "services.webserverauthentication":"true","services.zeroconf":"false",
+        "services.webserver":"false","services.esenabled":"true",
+        "services.esallinterfaces":"false","services.zeroconf":"false",
         "lookandfeel.skin":"skin.estuary",
         "addons.unknownsources":"false","general.addonupdates":"2",
         "addons.updatemode":"0"
     },gui=True)
+    advanced=ET.Element("advancedsettings")
+    ET.SubElement(ET.SubElement(advanced,"jsonrpc"),"tcpport").text=str(RPC_PORT)
+    ET.ElementTree(advanced).write(PROFILE/"advancedsettings.xml",encoding="utf-8",xml_declaration=True)
     folder=PROFILE/"addon_data/plugin.program.iptv.merge"
     folder.mkdir(parents=True)
     guide=folder/"epg.xml"
