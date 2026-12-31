@@ -1,7 +1,12 @@
-"""Read-only private Monty dashboard. No scoring, dispatch, token storage or logging."""
+"""Read-only private Monty dashboard. No scoring, dispatch or credential logging."""
 import datetime as dt
 import hashlib
 import json
+import os
+import stat
+import tempfile
+import time
+from pathlib import Path
 import re
 import urllib.error
 import urllib.parse
@@ -30,6 +35,128 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 class Unavailable(Exception):
     pass
+
+# Public app identifier only. Never ship a private token or client secret.
+# Must be registered as a private, read-only GitHub App restricted to Monty.
+PAIRING_CLIENT_ID = ""
+DEVICE_ENDPOINT = "https://github.com/login/device/code"
+TOKEN_ENDPOINT = "https://github.com/login/oauth/access_token"
+VERIFY_URL = "https://github.com/login/device"
+
+
+def pairing_request(endpoint, fields):
+    if endpoint not in (DEVICE_ENDPOINT, TOKEN_ENDPOINT):
+        raise Unavailable("Invalid pairing endpoint")
+    req = urllib.request.Request(endpoint, data=urllib.parse.urlencode(fields).encode(),
+        headers={"Accept":"application/json","User-Agent":"Blinkie-Kodi-Monty"}, method="POST")
+    try:
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
+        with opener.open(req, timeout=15) as response:
+            raw = response.read(16385)
+        value = json.loads(raw) if len(raw) <= 16384 else None
+        if isinstance(value, dict):
+            return value
+    except (OSError, ValueError):
+        pass
+    raise Unavailable("Monty pairing service unavailable")
+
+
+def paired_credentials(data, now):
+    access, refresh = data.get("access_token"), data.get("refresh_token")
+    expires, refresh_expires = data.get("expires_in"), data.get("refresh_token_expires_in")
+    if (not isinstance(access,str) or not re.fullmatch(r"ghu_[A-Za-z0-9_]{20,255}",access)
+            or not isinstance(refresh,str) or not re.fullmatch(r"ghr_[A-Za-z0-9_]{20,255}",refresh)
+            or type(expires) is not int or not 0 < expires <= 86400
+            or type(refresh_expires) is not int or not 0 < refresh_expires <= 366*86400):
+        raise Unavailable("Monty pairing returned an invalid or non-expiring credential")
+    return {"access":access, "refresh":refresh, "expires":now+expires,
+            "refresh_expires":now+refresh_expires, "client":PAIRING_CLIENT_ID}
+
+
+def load_pairing(path):
+    try:
+        with os.fdopen(os.open(path, os.O_RDONLY | getattr(os,"O_NOFOLLOW",0)), "r") as f:
+            info = os.fstat(f.fileno())
+            if not stat.S_ISREG(info.st_mode) or info.st_mode & 0o077:
+                return None
+            data = json.loads(f.read(16384))
+        if (isinstance(data,dict) and data.get("client")==PAIRING_CLIENT_ID
+                and re.fullmatch(r"ghu_[A-Za-z0-9_]{20,255}",data.get("access",""))
+                and re.fullmatch(r"ghr_[A-Za-z0-9_]{20,255}",data.get("refresh",""))
+                and type(data.get("expires")) in (int,float)
+                and type(data.get("refresh_expires")) in (int,float)):
+            return data
+    except (OSError, ValueError, TypeError):
+        pass
+    return None
+
+
+def save_pairing(path, data):
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    fd, temp = tempfile.mkstemp(prefix=".monty-pair-",dir=path.parent)
+    try:
+        with os.fdopen(fd,"w") as f:
+            os.fchmod(f.fileno(),0o600)
+            json.dump(data,f)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(temp,path)
+    finally:
+        if os.path.exists(temp):
+            os.unlink(temp)
+
+
+def pair_token(path, gui, monitor, request=pairing_request, clock=time.time):
+    if not PAIRING_CLIENT_ID:
+        raise Unavailable("Monty phone pairing is not configured yet.")
+    cached = load_pairing(path)
+    now = clock()
+    if cached and now < cached["expires"]-120:
+        return cached["access"]
+    if cached and now < cached["refresh_expires"]-120:
+        result = request(TOKEN_ENDPOINT, {"client_id":PAIRING_CLIENT_ID,
+                    "grant_type":"refresh_token","refresh_token":cached["refresh"]})
+        if not result.get("error"):
+            data = paired_credentials(result,clock())
+            save_pairing(path,data)
+            return data["access"]
+        if result.get("error") not in ("bad_refresh_token","expired_token","invalid_grant"):
+            raise Unavailable("Could not refresh Monty pairing. Please retry later.")
+    result = request(DEVICE_ENDPOINT, {"client_id":PAIRING_CLIENT_ID})
+    code, device = result.get("user_code"), result.get("device_code")
+    interval, expires = result.get("interval"), result.get("expires_in")
+    if (result.get("verification_uri") != VERIFY_URL or not isinstance(code,str)
+            or not re.fullmatch(r"[A-Z0-9]{4}-[A-Z0-9]{4}",code)
+            or not isinstance(device,str) or not re.fullmatch(r"[A-Za-z0-9_-]{20,256}",device)
+            or type(interval) is not int or not 1 <= interval <= 60
+            or type(expires) is not int or not 1 <= expires <= 1800):
+        raise Unavailable("Invalid Monty pairing response")
+    end = clock()+expires
+    progress = gui.DialogProgress()
+    progress.create("Monty — pair this device", "On your phone open " + VERIFY_URL + " and enter " + code)
+    try:
+        while clock() < end:
+            # Poll no faster than the server's interval and stop on cancellation.
+            next_poll = min(end,clock()+interval)
+            while clock() < next_poll:
+                if progress.iscanceled() or monitor.waitForAbort(min(1,next_poll-clock())):
+                    return None
+            if clock() >= end or progress.iscanceled() or monitor.abortRequested():
+                break
+            result = request(TOKEN_ENDPOINT,{"client_id":PAIRING_CLIENT_ID,"device_code":device,
+                "grant_type":"urn:ietf:params:oauth:grant-type:device_code"})
+            if not result.get("error"):
+                data = paired_credentials(result,clock())
+                save_pairing(path,data)
+                return data["access"]
+            if result["error"] == "slow_down":
+                interval += 5
+            elif result["error"] != "authorization_pending":
+                raise Unavailable("Monty pairing was declined or expired.")
+        raise Unavailable("Monty pairing expired. Select a category to try again.")
+    finally:
+        progress.close()
+
 
 def day_now():
     return dt.datetime.now(BRISBANE).date().isoformat()
@@ -208,7 +335,7 @@ def launch():
     import xbmcaddon
     import xbmcgui
     dialog = xbmcgui.Dialog()
-    class Dashboard(xbmcgui.WindowXMLDialog):
+    class Dashboard(xbmcgui.WindowXML):
         archive = None
         mode = "menu"
         previous_mode = "menu"
@@ -285,11 +412,12 @@ def launch():
             self.last_tile = control
             try:
                 if not self.archive:
-                    token = dialog.input("Private Monty archive: read-only token",
-                                         type=xbmcgui.INPUT_ALPHANUM, option=xbmcgui.ALPHANUM_HIDE_INPUT)
+                    import xbmcvfs
+                    profile = Path(xbmcvfs.translatePath(xbmcaddon.Addon().getAddonInfo("profile")))
+                    token = pair_token(profile / "monty-pairing.json", xbmcgui, xbmc.Monitor())
                     if not token:
                         return
-                    self.archive = Archive(token.strip())
+                    self.archive = Archive(token)
                 key = control - 100
                 if self.archive.day != day_now():
                     self.archive.day = day_now()

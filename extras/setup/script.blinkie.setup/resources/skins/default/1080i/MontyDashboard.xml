@@ -1,5 +1,6 @@
 <?xml version='1.0' encoding='utf-8'?>
-<window type="dialog">
+<window>
+  <backgroundcolor>00000000</backgroundcolor>
   <defaultcontrol always="true">100</defaultcontrol>
   <coordinates />
   <controls>
@@ -8,7 +9,40 @@
       <top>0</top>
       <width>1920</width>
       <height>1080</height>
-      <texture colordiffuse="FFFFFFFF">colors/white.png</texture>
+      <texture colordiffuse="FFF2F2F2">colors/white.png</texture>
+      <visible>![PVR.IsPlayingTV + Player.HasVideo]</visible>
+    </control>
+    <control type="image">
+      <left>0</left>
+      <top>0</top>
+      <width>1920</width>
+      <height>170</height>
+      <texture colordiffuse="FFF2F2F2">colors/white.png</texture>
+      <visible>!String.IsEqual(Window.Property(MontyView),full) + PVR.IsPlayingTV + Player.HasVideo</visible>
+    </control>
+    <control type="image">
+      <left>0</left>
+      <top>170</top>
+      <width>930</width>
+      <height>540</height>
+      <texture colordiffuse="FFF2F2F2">colors/white.png</texture>
+      <visible>!String.IsEqual(Window.Property(MontyView),full) + PVR.IsPlayingTV + Player.HasVideo</visible>
+    </control>
+    <control type="image">
+      <left>1890</left>
+      <top>170</top>
+      <width>30</width>
+      <height>540</height>
+      <texture colordiffuse="FFF2F2F2">colors/white.png</texture>
+      <visible>!String.IsEqual(Window.Property(MontyView),full) + PVR.IsPlayingTV + Player.HasVideo</visible>
+    </control>
+    <control type="image">
+      <left>0</left>
+      <top>710</top>
+      <width>1920</width>
+      <height>370</height>
+      <texture colordiffuse="FFF2F2F2">colors/white.png</texture>
+      <visible>!String.IsEqual(Window.Property(MontyView),full) + PVR.IsPlayingTV + Player.HasVideo</visible>
     </control>
     <control type="label">
       <left>42</left>
@@ -478,7 +512,7 @@
       <width>960</width>
       <height>540</height>
       <texture>monty-card.png</texture>
-      <visible>!String.IsEqual(Window.Property(MontyView),full)</visible>
+      <visible>!String.IsEqual(Window.Property(MontyView),full) + ![PVR.IsPlayingTV + Player.HasVideo]</visible>
     </control>
     <control type="videowindow">
       <left>930</left>

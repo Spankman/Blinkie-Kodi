@@ -740,7 +740,34 @@ def auto_test(health, store, d, verified):
     return run_queue(health, store, d, queue, skipped, cap, seconds)
 
 
-def run_queue(health, store, d, queue, skipped, cap, seconds, observer=None, summary=True):
+def settle_pending(health, channel, progress, monitor):
+    """Give a late native tune time to resolve; stop only the exact tested channel.
+
+    A quiet timeout is inconclusive, never dead-channel evidence. Abort on other
+    playback or an unresolved busy state instead of launching overlapping tunes.
+    """
+    quiet = 0
+    for _ in range(60):
+        if progress.iscanceled() or monitor.abortRequested():
+            return False
+        pid = active_test_player(health, channel)
+        if pid is not None:
+            if health.rpc("Player.Stop", {"playerid": pid}) != "OK":
+                return False
+            quiet = 0
+        elif (health.xbmc.Player().isPlaying()
+              or health.xbmc.getCondVisibility("Player.Caching | Window.IsActive(busydialog) | Window.IsActive(busydialognocancel)")):
+            quiet = 0
+        else:
+            quiet += 1
+            if quiet >= 30:
+                return True
+        if monitor.waitForAbort(1):
+            return False
+    return False
+
+
+def run_queue(health, store, d, queue, skipped, cap, seconds, observer=None, summary=True, unattended=False):
     """Sequential bounded batch. Persist each result before moving to the next."""
     progress = health.xbmcgui.DialogProgress()
     monitor = health.xbmc.Monitor()
@@ -781,6 +808,12 @@ def run_queue(health, store, d, queue, skipped, cap, seconds, observer=None, sum
                         marker = smart.log_marker(health)
                     outcome, safe = check_playback(health, store, row["channel"], report,
                                                    monitor, progress.iscanceled, RETRY_SECONDS)
+                if unattended and outcome == "pending" and not safe:
+                    progress.update(min(99, int(100 * i / cap)),
+                                    "Waiting for slow channel to settle: " + row["name"])
+                    if settle_pending(health, row["channel"], progress, monitor):
+                        outcome, safe = "timeout", True
+                        store.save_duplicate_attempt(health.identity(row["channel"]), outcome)
                 if smart and outcome not in ("played","cancelled"):
                     smart.record_findings(store, health.identity(row["channel"]), outcome, marker)
             except Exception as exc:
@@ -811,7 +844,7 @@ def run_queue(health, store, d, queue, skipped, cap, seconds, observer=None, sum
                  remaining, skipped))
     if retries:
         health.xbmc.log("Blinkie playback: {} interrupted tunes retried".format(retries), health.xbmc.LOGINFO)
-    if halt:
+    if halt and summary:
         d.ok(TITLE, halt)
     return not bool(halt)
 
@@ -1133,7 +1166,7 @@ def ready_queue(health, store, rows, channels, pairs, now):
         old=attempts.get(key)
         cooldown=RETEST_COOLDOWN if old and old[0]=="failed" else CLEANUP_COOLDOWN
         if (cid in backups or health.status(records.get(key),now) in ("played","confirmed")
-                or (old and 0<=now-old[1]<cooldown)):
+                or (old and old[0] not in ("pending","interrupted","cancelled") and 0<=now-old[1]<cooldown)):
             skipped+=1
             continue
         row=mapped.get(cid,{"name":c["channel"],"channel":c})
@@ -1223,14 +1256,45 @@ def ready_lineup(health, store, d):
         return False
     rows,channels,pairs,_,_,_=collect_ready(health,store,d)
     queue,skipped=ready_queue(health,store,rows,channels,pairs,now)
+    def remember(row,outcome,safe):
+        source=cleanup_source(row)
+        if source:
+            store.record_cleanup_result(health.identity(row["channel"]),source,outcome,safe)
     if queue:
-        def remember(row,outcome,safe):
-            source=cleanup_source(row)
-            if source:
-                store.record_cleanup_result(health.identity(row["channel"]),source,outcome,safe)
-        if not run_queue(health,store,d,queue,skipped,len(queue),PLAYBACK_SECONDS,observer=remember,summary=False):
+        if not run_queue(health,store,d,queue,skipped,len(queue),PLAYBACK_SECONDS,observer=remember,summary=False,unattended=True):
             # Never mutate the lineup during pending, cancelled or unrelated playback.
             d.ok(TITLE,"Scan safely stopped. Progress saved; select Prepare TV lineup to resume. No new exclusions.")
+            return False
+    # Automatically revisit exact sources with a first conclusive failure.
+    # Wait only until their existing 15-minute separation requirement is met.
+    # Never reclassify an inconclusive timeout as a failed channel.
+    failures = store.cleanup_failures()
+    retry = []
+    now = time.time()
+    for row in rows:
+        channel = row.get("channel")
+        source = cleanup_source(row)
+        if not channel or not source:
+            continue
+        f = failures.get(health.identity(channel))
+        if f and f[0] == source and f[3] == 1 and 0 <= now-f[2] < CLEANUP_COOLDOWN:
+            retry.append((f[2]+RETEST_COOLDOWN, channel["channelid"], row))
+    if retry:
+        retry.sort(key=lambda x: x[0])
+        wait = health.xbmcgui.DialogProgress()
+        monitor = health.xbmc.Monitor()
+        wait.create(TITLE, "Waiting for automatic failure recheck")
+        try:
+            while time.time() < retry[-1][0]:
+                if wait.iscanceled() or monitor.waitForAbort(1):
+                    return False
+                wait.update(0, "Automatic recheck in {} seconds".format(max(0,int(retry[-1][0]-time.time()))))
+        finally:
+            wait.close()
+        queue = [(cid,row) for _,cid,row in retry]
+        if not run_queue(health,store,d,queue,0,len(queue),RETRY_SECONDS,
+                         observer=remember,summary=False,unattended=True):
+            d.ok(TITLE,"Scan stopped safely. Progress saved; resume when ready.")
             return False
     duplicates=dead=0
     applied_ids=set()
@@ -1273,7 +1337,7 @@ def ready_lineup(health, store, d):
     d.ok("Prepare TV lineup",
          "Working evidence: {} | Safe duplicate pauses: {} | Repeated failure pauses: {}. "
          "Remaining without fresh working evidence: {} ({} due now). Uncertain and unsupported sources remain visible. "
-         "A second run may be needed for failures after the 15-minute recheck interval. "
+         "Confirmed failures are automatically rechecked; inconclusive sources stay visible. "
          "All pauses are reversible. {}".format(working,duplicates,dead,unknown,due,
          "Starting normal IPTV Merge; verify the refreshed guide afterwards." if duplicates+dead else "No new exclusions."))
     if duplicates+dead:
