@@ -187,12 +187,28 @@ def prepare():
 
 def inject_synthetic_monty():
     # Inject only into the isolated extracted test copy, never the packaged code.
-    # Bypass token entry but exercise Archive.board's production hash and parser.
+    # Exercise the native QR dialog with a mock GitHub authorization endpoint,
+    # then the production hash and archive parser with synthetic results.
     addon=ADDONS/"script.blinkie.setup"/"monty.py"
     src=addon.read_text()
     fixture='''        archive = None'''
     assert src.count(fixture)==1
-    src=src.replace(fixture,'''        archive = _lab_archive()''')
+    # Preserve the real pairing path, with no network requests and no real credentials.
+    src=src.replace("request=pairing_request, clock=time.time", "request=_lab_pairing_request, clock=time.time",1)
+    src=src.replace("self.archive = Archive(token)", "self.archive = _lab_archive()",1)
+    auth='''def _lab_pairing_request(endpoint, fields):
+    global _lab_pair_started
+    if endpoint == DEVICE_ENDPOINT:
+        _lab_pair_started = time.monotonic()
+        return {"verification_uri":VERIFY_URL,"user_code":"TEST-1234",
+                "device_code":"synthetic-device-code-123456789","interval":2,"expires_in":90}
+    if time.monotonic()-_lab_pair_started < 14:
+        return {"error":"authorization_pending"}
+    return {"access_token":"ghu_"+"a"*30,"refresh_token":"ghr_"+"b"*30,
+            "expires_in":3600,"refresh_token_expires_in":86400}
+
+'''
+    src=src.replace("def pair_token(",auth+"def pair_token(",1)
     helper='''def _lab_archive():
     import io
     day = day_now()
@@ -345,6 +361,28 @@ def run():
         rgb=subprocess.check_output(["convert",str(shot),"-depth","8","rgb:-"],timeout=15)
         gold=sum(1 for i in range(0,len(rgb),3) if 150<=rgb[i]<=205 and 105<=rgb[i+1]<=170 and 40<=rgb[i+2]<=105 and rgb[i]>rgb[i+1]+15 and rgb[i+1]>rgb[i+2]+25)
         check("monty_metallic_gold_visible",gold>1000,gold)
+        rpc("Input.Select")
+        current=eventually(focused,lambda value:value=="Cancel",seconds=20)
+        check("monty_pairing_cancel_focus",current=="Cancel",current)
+        pairing_shot=RESULTS/"monty-pairing-qr.png"
+        subprocess.run(["import","-window","root",str(pairing_shot)],check=True,timeout=15)
+        qcrop=f"{518*hw//1920}x{518*hh//1080}+{332*hw//1920}+{300*hh//1080}"
+        displayed=subprocess.check_output(["convert",str(pairing_shot),"-crop",qcrop,"+repage","-resize","37x37!","-threshold","50%","-depth","8","gray:-"],timeout=15)
+        qr=ADDONS/"script.blinkie.setup"/"resources/skins/default/media/monty-pairing-qr.png"
+        reference=subprocess.check_output(["convert",str(qr),"-resize","37x37!","-threshold","50%","-depth","8","gray:-"],timeout=15)
+        match=sum(a==b for a,b in zip(displayed,reference))/len(reference)
+        check("monty_pairing_qr_pixels",match>.95,round(match,3))
+        rpc("Input.Select")
+        current=eventually(focused,lambda value:value=="RMA",seconds=20)
+        check("monty_pairing_cancel_returns",current=="RMA",current)
+        rpc("Input.Select")
+        current=eventually(focused,lambda value:value=="Cancel",seconds=20)
+        check("monty_pairing_retry_opens",current=="Cancel",current)
+        current=eventually(focused,lambda value:value=="Back to Monty categories",seconds=40)
+        check("monty_pairing_approval_opens_report",current=="Back to Monty categories",current)
+        rpc("Input.Back")
+        current=eventually(focused,lambda value:value=="RMA",seconds=15)
+        check("monty_pairing_return_to_menu",current=="RMA",current)
         rpc("Input.Right")
         current=eventually(focused,lambda value:value=="Adelaide Theory",seconds=10)
         check("monty_dashboard_remote_right",current=="Adelaide Theory",current)

@@ -6,6 +6,7 @@ import os
 import stat
 import tempfile
 import time
+import threading
 from pathlib import Path
 import re
 import urllib.error
@@ -106,7 +107,7 @@ def save_pairing(path, data):
             os.unlink(temp)
 
 
-def pair_token(path, gui, monitor, request=pairing_request, clock=time.time):
+def pair_token(path, gui, monitor, request=pairing_request, clock=time.time, present=None):
     if not PAIRING_CLIENT_ID:
         raise Unavailable("Monty phone pairing is not configured yet.")
     cached = load_pairing(path)
@@ -132,30 +133,88 @@ def pair_token(path, gui, monitor, request=pairing_request, clock=time.time):
             or type(expires) is not int or not 1 <= expires <= 1800):
         raise Unavailable("Invalid Monty pairing response")
     end = clock()+expires
-    progress = gui.DialogProgress()
-    progress.create("Monty — pair this device", "On your phone open " + VERIFY_URL + " and enter " + code)
-    try:
+
+    def poll(cancelled):
+        delay = interval
         while clock() < end:
-            # Poll no faster than the server's interval and stop on cancellation.
-            next_poll = min(end,clock()+interval)
+            next_poll = min(end,clock()+delay)
             while clock() < next_poll:
-                if progress.iscanceled() or monitor.waitForAbort(min(1,next_poll-clock())):
+                if cancelled() or monitor.waitForAbort(max(0,min(1,next_poll-clock()))):
                     return None
-            if clock() >= end or progress.iscanceled() or monitor.abortRequested():
+            if cancelled() or monitor.abortRequested():
+                return None
+            if clock() >= end:
                 break
             result = request(TOKEN_ENDPOINT,{"client_id":PAIRING_CLIENT_ID,"device_code":device,
                 "grant_type":"urn:ietf:params:oauth:grant-type:device_code"})
+            if cancelled() or monitor.abortRequested():
+                return None
             if not result.get("error"):
                 data = paired_credentials(result,clock())
                 save_pairing(path,data)
                 return data["access"]
             if result["error"] == "slow_down":
-                interval += 5
+                delay += 5
             elif result["error"] != "authorization_pending":
                 raise Unavailable("Monty pairing was declined or expired.")
         raise Unavailable("Monty pairing expired. Select a category to try again.")
+
+    if present is not None:
+        return present(code, poll)
+    # Keep a text-only fallback for callers that cannot render the QR dialog.
+    progress = gui.DialogProgress()
+    progress.create("Monty — pair this device", "On your phone open " + VERIFY_URL + " and enter " + code)
+    try:
+        return poll(progress.iscanceled)
     finally:
         progress.close()
+
+
+def qr_pairing(gui, addon_path, code, poll):
+    """Native modal QR dialog; polling never blocks the remote-control UI."""
+    cancelled = threading.Event()
+    result = {}
+    class PairingDialog(gui.WindowXMLDialog):
+        worker = None
+
+        def onInit(self):
+            self.getControl(201).setLabel(code)
+            self.setFocusId(202)
+            if self.worker is None:
+                self.worker = threading.Thread(target=self.run_poll,daemon=True)
+                self.worker.start()
+
+        def run_poll(self):
+            try:
+                result["token"] = poll(cancelled.is_set)
+            except Exception as exc:
+                result["error"] = exc
+            finally:
+                if not cancelled.is_set():
+                    self.close()
+
+        def cancel_pairing(self):
+            cancelled.set()
+            self.close()
+
+        def onClick(self, control):
+            if control == 202:
+                self.cancel_pairing()
+
+        def onAction(self, action):
+            if action.getId() in (9,10,92):
+                self.cancel_pairing()
+
+    window = PairingDialog("MontyPairing.xml",addon_path,"default","1080i")
+    try:
+        window.doModal()
+    finally:
+        cancelled.set()
+        if window.worker is not None:
+            window.worker.join(timeout=17)
+    if "error" in result:
+        raise result["error"]
+    return result.get("token")
 
 
 def day_now():
@@ -415,7 +474,8 @@ def launch():
                 if not self.archive or self.paired:
                     import xbmcvfs
                     profile = Path(xbmcvfs.translatePath(xbmcaddon.Addon().getAddonInfo("profile")))
-                    token = pair_token(profile / "monty-pairing.json", xbmcgui, xbmc.Monitor())
+                    token = pair_token(profile / "monty-pairing.json", xbmcgui, xbmc.Monitor(),
+                                       present=lambda code,poll: qr_pairing(xbmcgui, xbmcaddon.Addon().getAddonInfo("path"),code,poll))
                     if not token:
                         return
                     self.archive = Archive(token)
