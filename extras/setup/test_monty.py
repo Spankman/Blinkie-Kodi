@@ -6,6 +6,8 @@ import io
 import json
 from pathlib import Path
 import unittest
+import tempfile
+from unittest.mock import MagicMock, patch
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).parent / "script.blinkie.setup"
@@ -68,6 +70,35 @@ class TestMonty(unittest.TestCase):
         text=m.assessment_text(a,dt.datetime(2026,1,2,tzinfo=dt.timezone.utc))
         self.assertIn("EXPIRED",text)
         self.assertNotIn("[COLOR",text)
+
+    def test_pairing_persists_and_refreshes_without_remote_entry(self):
+        now=1000
+        credentials={"access_token":"ghu_"+"a"*30,"refresh_token":"ghr_"+"b"*30,
+                     "expires_in":3600,"refresh_token_expires_in":86400}
+        with tempfile.TemporaryDirectory() as tmp, patch.object(m,"PAIRING_CLIENT_ID","synthetic-public-id"):
+            p=Path(tmp)/"pair.json"
+            m.save_pairing(p,m.paired_credentials(credentials,now))
+            request=MagicMock(return_value=credentials)
+            self.assertEqual(m.pair_token(p,MagicMock(),MagicMock(),request,lambda:now),"ghu_"+"a"*30)
+            request.assert_not_called()
+            self.assertEqual(m.pair_token(p,MagicMock(),MagicMock(),request,lambda:now+3600),"ghu_"+"a"*30)
+            self.assertEqual(request.call_args.args[1]["grant_type"],"refresh_token")
+            self.assertNotIn("client_secret",request.call_args.args[1])
+            self.assertEqual(p.stat().st_mode & 0o777,0o600)
+
+    def test_pairing_rejects_pat_and_nonexpiring_token(self):
+        with self.assertRaises(m.Unavailable):
+            m.paired_credentials({"access_token":"ghp_"+"a"*30},1000)
+
+    def test_dashboard_native_video_has_no_opaque_backing(self):
+        root=ET.parse(ROOT/"resources/skins/default/1080i/MontyDashboard.xml").getroot()
+        self.assertNotEqual(root.get("type"),"dialog")
+        self.assertEqual(root.findtext("backgroundcolor"),"00000000")
+        images=root.findall("./controls/control[@type='image']")
+        full=next(i for i in images if i.findtext("width")=="1920" and i.findtext("height")=="1080")
+        self.assertIn("![PVR.IsPlayingTV + Player.HasVideo]",full.findtext("visible"))
+        card=next(i for i in images if i.findtext("left")=="930" and i.findtext("top")=="170")
+        self.assertIn("![PVR.IsPlayingTV + Player.HasVideo]",card.findtext("visible"))
 
     def test_dashboard_all_tiles_and_focus(self):
         root=ET.parse(ROOT/"resources/skins/default/1080i/MontyDashboard.xml")

@@ -378,6 +378,56 @@ class DuplicateTests(unittest.TestCase):
         self.assertIn("Not tested: 0",d.ok.call_args.args[1])
         health.toggle_merge.assert_not_called()
 
+    def test_unattended_pending_settles_and_moves_on(self):
+        health,store,d=MagicMock(),MagicMock(),MagicMock()
+        health.xbmcgui.DialogProgress().iscanceled.return_value=False
+        health.xbmc.Monitor().abortRequested.return_value=False
+        health.status.return_value="played"
+        a,b=row("a",1,state="untested"),row("b",2,state="untested")
+        observer=MagicMock()
+        with patch.object(m,"check_playback",side_effect=[("pending",False),("played",True)]) as check, \
+             patch.object(m,"settle_pending",return_value=True) as settle:
+            self.assertTrue(m.run_queue(health,store,d,[(0,a),(1,b)],0,2,10,
+                             observer=observer,summary=False,unattended=True))
+            settle.assert_called_once()
+            self.assertEqual(check.call_count,2)
+            self.assertEqual(observer.call_args_list[0].args,(a,"timeout",True))
+            d.ok.assert_not_called()
+
+    def test_unattended_still_stops_on_unresolved_tune(self):
+        health,store,d=MagicMock(),MagicMock(),MagicMock()
+        health.xbmcgui.DialogProgress().iscanceled.return_value=False
+        health.xbmc.Monitor().abortRequested.return_value=False
+        a,b=row("a",1,state="untested"),row("b",2,state="untested")
+        with patch.object(m,"check_playback",return_value=("pending",False)) as check, \
+             patch.object(m,"settle_pending",return_value=False):
+            self.assertFalse(m.run_queue(health,store,d,[(0,a),(1,b)],0,2,10,
+                             summary=False,unattended=True))
+            check.assert_called_once()
+            d.ok.assert_not_called()
+
+    def test_pending_and_interrupted_channels_eligible_on_resume(self):
+        health,store=MagicMock(),MagicMock()
+        health.identity.side_effect=lambda c:c["channelid"]
+        health.status.return_value="untested"
+        store.records.return_value={}
+        store.duplicate_attempts.return_value={1:("pending",100),2:("interrupted",100),3:("timeout",100)}
+        channels=[{"channelid":i,"channel":str(i)} for i in range(1,4)]
+        queued,skipped=m.ready_queue(health,store,[],channels,[],200)
+        self.assertEqual({i for i,_ in queued},{1,2})
+        self.assertEqual(skipped,1)
+
+    def test_checkpoint_survives_cooldown(self):
+        health,store=MagicMock(),MagicMock()
+        health.identity.side_effect=lambda c:c["channelid"]
+        health.status.return_value="untested"
+        store.records.return_value={}
+        store.duplicate_attempts.return_value={1:("timeout",100)}
+        channels=[{"channelid":i,"channel":str(i)} for i in (1,2)]
+        q,skipped=m.ready_queue(health,store,[],channels,[],1000000,{1:("","timeout")})
+        self.assertEqual([i for i,_ in q],[2])
+        self.assertEqual(skipped,1)
+
     def test_batch_counts_pending_and_untested(self):
         health,store,d=MagicMock(),MagicMock(),MagicMock()
         health.xbmc.Player().isPlaying.return_value=False

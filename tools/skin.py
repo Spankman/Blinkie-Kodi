@@ -73,7 +73,7 @@ NATIVE_ART_SETTING = "BlinkieUseKodiFanart"
 PAPER_PLAYBACK = ("[!Player.HasMedia | [Skin.HasSetting(BlinkieLiveTVPreview) + PVR.IsPlayingTV + Player.HasVideo + "
                   "[Window.IsActive(TVChannels) | Window.IsActive(TVGuide)]]]")
 PAPER = ("!Skin.HasSetting(BlinkieUseKodiFanart) + " + PAPER_PLAYBACK + " + !Slideshow.IsActive + "
-         "!Window.IsActive(Home) + !Window.IsActive(1170) + !System.HasActiveModalDialog")
+         "!Window.IsActive(Home) + !Window.IsActive(1170)")
 
 
 
@@ -155,13 +155,13 @@ def cinematic(parent, variable_name, native=False):
     overlay = element(group, "control", {"type": "image"})
     element(overlay, "include").text = "FullScreenDimensions"
     # Backdrops are already dark on the menu side; keep the dogs visible.
-    element(overlay, "texture", {"colordiffuse": "DBFFFFFF" if native else "00FFFFFF"}).text = "colors/white.png"
+    element(overlay, "texture", {"colordiffuse": "DBF2F2F2" if native else "00FFFFFF"}).text = "colors/white.png"
 
 
 def home(xml):
     root = ET.Element("window")
     element(root, "defaultcontrol").text = str(HOME_TILE)
-    element(root, "backgroundcolor").text = "FFFFFFFF"
+    element(root, "backgroundcolor").text = "FFF2F2F2"
     controls = element(root, "controls")
     cinematic(controls, "BlinkieHomeArtwork")
     image(controls, f"blinkie/{LOGO_BADGE}", 72, 36, 300, 169, aspectratio="keep")
@@ -377,17 +377,17 @@ def apply_skin(skin: Path, artwork: Path):
     variable(includes, "BlinkieWallpaper", f"blinkie/{WALLPAPER}")
     for name, value in PALETTE.items():
         variable(includes, name, value)
-    # Light browsing canvas and dark ink; retain the original dark playback
-    # and modal-dialog treatment to avoid washing out the video preview/OSD.
+    # Native playback remains dark; browsing and modal controls use light surfaces.
+    light_ui = "[" + PAPER + " | System.HasActiveModalDialog]"
     for name, light, dark in (
         ("BlinkieInk", "FF101010", "FFF0F0F0"),
-        ("BlinkieMutedInk", "FF6B6B6B", "FFA0A0A0"),
-        ("BlinkieDisabledInk", "FF949494", "40FFFFFF"),
-        ("BlinkiePaperBackground", "FFF5F5F5", PALETTE["BlinkieBackground"]),
+        ("BlinkieMutedInk", "FF4F4F4F", "FFA0A0A0"),
+        ("BlinkieDisabledInk", "FF757575", "40FFFFFF"),
+        ("BlinkiePaperBackground", "FFF2F2F2", PALETTE["BlinkieBackground"]),
         ("BlinkiePaperSecondary", "33D9D9D9", PALETTE["BlinkieSecondary"]),
     ):
         item = element(includes, "variable", {"name": name})
-        element(item, "value", {"condition": PAPER}).text = light
+        element(item, "value", {"condition": light_ui}).text = light
         element(item, "value").text = dark
     for name, light, dark in (
         ("BlinkieBarTexture", "blinkie/paper-bar.png", "frame/InfoBar.png"),
@@ -396,11 +396,17 @@ def apply_skin(skin: Path, artwork: Path):
         ("BlinkieSettingsFocusTile", "blinkie/tile-focus.png", "colors/grey.png"),
         ("BlinkieGuidePanel", "blinkie/paper-panel.png", "dialogs/dialog-bg-nobo.png"),
         ("BlinkiePaperFocusTint", "FFFFFFFF", PALETTE["BlinkieAccent"]),
-        ("BlinkiePaperRowFocus", "FFF2E8CD", PALETTE["BlinkieAccent"]),
+        ("BlinkiePaperRowFocus", "FFE2D4B0", PALETTE["BlinkieAccent"]),
+        ("BlinkieButtonTexture", "blinkie/tile.png", "buttons/button-nofo.png"),
+        ("BlinkieButtonFocusTexture", "blinkie/tile-focus.png", "buttons/button-fo.png"),
+        ("BlinkieDialogButtonTexture", "blinkie/tile.png", "buttons/dialogbutton-nofo.png"),
+        ("BlinkieDialogButtonFocusTexture", "blinkie/tile-focus.png", "buttons/dialogbutton-fo.png"),
+        ("BlinkieSidePanel", "blinkie/paper-panel.png", "lists/panel-mediamenu.png"),
+        ("BlinkieCardPanel", "blinkie/paper-panel.png", "dialogs/dialog-bg-nobo.png"),
         ("BlinkieEpgCell", "blinkie/paper-panel.png", "$INFO[ListItem.Property(GenreType),windows/pvr/epg-genres/,.png]"),
     ):
         item = element(includes,"variable",{"name":name})
-        element(item,"value",{"condition":PAPER}).text=light
+        element(item,"value",{"condition":light_ui}).text=light
         element(item,"value").text=dark
     category_variables(includes)
     background = includes.find("./include[@name='DefaultBackground']/definition")
@@ -434,7 +440,25 @@ def apply_skin(skin: Path, artwork: Path):
                 if node.get(attr) in palette:
                     node.set(attr, f"$VAR[{palette[node.get(attr)]}]")
                     changed = True
-            if node.tag == "texture" and node.text == "lists/focus.png":
+            surfaces = {"buttons/button-nofo.png":"BlinkieButtonTexture",
+                        "buttons/button-fo.png":"BlinkieButtonFocusTexture",
+                        "buttons/dialogbutton-nofo.png":"BlinkieDialogButtonTexture",
+                        "buttons/dialogbutton-fo.png":"BlinkieDialogButtonFocusTexture",
+                        "lists/panel-mediamenu.png":"BlinkieSidePanel",
+                        "dialogs/dialog-bg-nobo.png":"BlinkieCardPanel"}
+            if node.tag in ("texturefocus","texturenofocus","alttexturefocus","alttexturenofocus","texture") and node.text in surfaces:
+                original = node.text
+                # Leave the specialized replacements below intact.
+                if original != "dialogs/dialog-bg-nobo.png" or path.name not in ("Includes.xml","MyPVRGuide.xml"):
+                    node.text = "$VAR[" + surfaces[original] + "]"
+                    if "button" in original:
+                        node.set("border","26")
+                        if "-fo." in original:
+                            node.set("colordiffuse","$VAR[BlinkiePaperFocusTint]")
+                    if original == "lists/panel-mediamenu.png":
+                        node.attrib.pop("border",None)
+                    changed = True
+            if node.tag in ("texture","texturefocus","alttexturefocus") and node.text == "lists/focus.png":
                 node.set("colordiffuse","$VAR[BlinkiePaperRowFocus]")
                 changed = True
             # Only recolour UI ink (not poster art, channel logos or video).
@@ -443,11 +467,32 @@ def apply_skin(skin: Path, artwork: Path):
             if node.tag in {"textcolor", "focusedcolor", "disabledcolor"} and node.text in ink:
                 node.text = f"$VAR[{ink[node.text]}]"
                 changed = True
+            if node.get("colordiffuse") == "dialog_tint":
+                node.set("colordiffuse","FFF2F2F2")
+                changed = True
             if node.tag == "texture" and (node.text or "").startswith("icons/") and not (node.text or "").startswith("icons/pvr/"):
                 if node.get("colordiffuse") in (None, "white", "grey", "lightgrey"):
                     node.set("colordiffuse", "$VAR[BlinkieInk]")
                     changed = True
         if path.name == "Includes.xml":
+            dialog = root.find("./include[@name='DialogBackgroundCommons']")
+            if dialog is not None:
+                for t in dialog.iter("texture"):
+                    if t.get("colordiffuse") == "dialog_tint":
+                        t.set("colordiffuse","FFF2F2F2")
+                    elif t.text == "colors/white70.png":
+                        t.text = "colors/white.png"
+                        t.set("colordiffuse","FFE2D4B0")
+                for c in dialog.iter("control"):
+                    if c.get("type") == "label":
+                        color = c.find("textcolor")
+                        if color is None:
+                            color = element(c,"textcolor")
+                        color.text = "FF101010"
+                        shadow = c.find("shadowcolor")
+                        if shadow is not None:
+                            c.remove(shadow)
+                changed=True
             for name, texture, var in (
                 ("TopBar", "frame/InfoBar.png", "BlinkieBarTexture"),
                 ("BottomBar", "frame/InfoBar.png", "BlinkieBarTexture"),
@@ -470,6 +515,12 @@ def apply_skin(skin: Path, artwork: Path):
                     if t.text=="$INFO[ListItem.Icon]":
                         t.set("colordiffuse",PALETTE["BlinkieAccent"])
                         changed=True
+        if path.name in ("View_54_InfoWall.xml","View_500_Wall.xml"):
+            for t in root.iter("texture"):
+                if t.text == "colors/grey.png" and t.get("colordiffuse") == "$VAR[BlinkieAccent]":
+                    t.text = "colors/white.png"
+                    t.set("colordiffuse","$VAR[BlinkiePaperRowFocus]")
+                    changed=True
         if path.name == "MyPVRGuide.xml":
             for t in root.iter("texture"):
                 if t.text == "dialogs/dialog-bg-nobo.png":

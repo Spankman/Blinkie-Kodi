@@ -179,7 +179,7 @@ def radial(size, centre, radii, blur):
 
 def base_canvas(photo):
     """Clean paper canvas with the photograph reserved for the right showcase."""
-    return Image.new("RGB", SCREEN, (255, 255, 255))
+    return Image.new("RGB", SCREEN, (242, 242, 242))
 
 def home_backdrop(photo):
     canvas = base_canvas(photo)
@@ -263,7 +263,7 @@ def tile(focused):
     size, r = 104, 22
     im = Image.new("RGBA", (size * 4, size * 4), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    fill = (255, 253, 247, 255) if focused else (255, 255, 255, 255)
+    fill = (226, 212, 176, 255) if focused else (247, 247, 247, 255)
     edge = (168, 134, 44, 255) if focused else (217, 217, 217, 255)
     d.rounded_rectangle((4, 4, size * 4 - 5, size * 4 - 5), radius=r * 4, fill=fill,
                         outline=edge, width=12 if focused else 5)
@@ -327,10 +327,10 @@ def monty_dashboard_media(media: Path, official_logo: Path):
 def paper_media(media):
     # Neutral opaque panels replace Estuary's dark shaded containers when
     # browsing; original textures are still used for video and modal dialogs.
-    bar=Image.new("RGBA",(64,64),(255,255,255,255))
+    bar=Image.new("RGBA",(64,64),(242,242,242,255))
     ImageDraw.Draw(bar).line((0,63,63,63),fill=(217,217,217,255),width=2)
     bar.save(media/"paper-bar.png")
-    panel=Image.new("RGBA",(64,64),(255,255,255,255))
+    panel=Image.new("RGBA",(64,64),(242,242,242,255))
     ImageDraw.Draw(panel).rectangle((0,0,63,63),outline=(217,217,217,255),width=1)
     panel.save(media/"paper-panel.png")
 
