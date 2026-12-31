@@ -82,6 +82,10 @@ class Store:
                 source_key TEXT NOT NULL, first INTEGER NOT NULL, last INTEGER NOT NULL,
                 count INTEGER NOT NULL,
                 PRIMARY KEY (client, uid, name))""")
+            conn.execute("""CREATE TABLE IF NOT EXISTS ready_checkpoint (
+                client INTEGER NOT NULL, uid INTEGER NOT NULL, name TEXT NOT NULL,
+                source_key TEXT NOT NULL, state TEXT NOT NULL,
+                PRIMARY KEY (client, uid, name))""")
             conn.commit()
             return conn
         except Exception:
@@ -126,6 +130,22 @@ class Store:
         now = int(time.time() if now is None else now)
         with closing(self.connect()) as conn, conn:
             conn.execute("INSERT OR REPLACE INTO duplicate_tests VALUES (?,?,?,?,?)", (*key, state, now))
+
+    def ready_checkpoint(self):
+        with closing(self.connect()) as conn:
+            return {(client,uid,name):(source,state) for client,uid,name,source,state in conn.execute(
+                "SELECT client,uid,name,source_key,state FROM ready_checkpoint")}
+
+    def save_ready_checkpoint(self,key,source,state):
+        if not key or state not in ("played","audio","signal","timeout","failed"):
+            return
+        with closing(self.connect()) as conn, conn:
+            conn.execute("INSERT OR REPLACE INTO ready_checkpoint VALUES (?,?,?,?,?)",
+                         (*key,source or "",state))
+
+    def clear_ready_checkpoint(self):
+        with closing(self.connect()) as conn, conn:
+            conn.execute("DELETE FROM ready_checkpoint")
 
     def cleanup_failures(self):
         with closing(self.connect()) as conn:

@@ -56,6 +56,18 @@ class HealthTests(unittest.TestCase):
             self.assertEqual(store.duplicate_attempts()[a],("played",200))
             self.assertEqual(store.records(),{})
 
+    def test_ready_checkpoint_survives_restart_until_completed(self):
+        m=load()
+        with tempfile.TemporaryDirectory() as folder:
+            path=Path(folder)/"health.db"
+            a=m.identity(channel())
+            store=m.Store(path)
+            store.save_ready_checkpoint(a,"source-a","timeout")
+            store.save_ready_checkpoint(a,"source-a","pending")
+            self.assertEqual(m.Store(path).ready_checkpoint(),{a:("source-a","timeout")})
+            m.Store(path).clear_ready_checkpoint()
+            self.assertEqual(m.Store(path).ready_checkpoint(),{})
+
     def test_cleanup_failure_history_is_exact_spaced_and_reset_on_video(self):
         m=load()
         with tempfile.TemporaryDirectory() as folder:

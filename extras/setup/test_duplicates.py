@@ -417,6 +417,17 @@ class DuplicateTests(unittest.TestCase):
         self.assertEqual({i for i,_ in queued},{1,2})
         self.assertEqual(skipped,1)
 
+    def test_checkpoint_survives_cooldown(self):
+        health,store=MagicMock(),MagicMock()
+        health.identity.side_effect=lambda c:c["channelid"]
+        health.status.return_value="untested"
+        store.records.return_value={}
+        store.duplicate_attempts.return_value={1:("timeout",100)}
+        channels=[{"channelid":i,"channel":str(i)} for i in (1,2)]
+        q,skipped=m.ready_queue(health,store,[],channels,[],1000000,{1:("","timeout")})
+        self.assertEqual([i for i,_ in q],[2])
+        self.assertEqual(skipped,1)
+
     def test_batch_counts_pending_and_untested(self):
         health,store,d=MagicMock(),MagicMock(),MagicMock()
         health.xbmc.Player().isPlaying.return_value=False

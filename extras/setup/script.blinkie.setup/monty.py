@@ -337,6 +337,7 @@ def launch():
     dialog = xbmcgui.Dialog()
     class Dashboard(xbmcgui.WindowXML):
         archive = None
+        paired = False
         mode = "menu"
         previous_mode = "menu"
         last_tile = 100
@@ -411,13 +412,14 @@ def launch():
                 return
             self.last_tile = control
             try:
-                if not self.archive:
+                if not self.archive or self.paired:
                     import xbmcvfs
                     profile = Path(xbmcvfs.translatePath(xbmcaddon.Addon().getAddonInfo("profile")))
                     token = pair_token(profile / "monty-pairing.json", xbmcgui, xbmc.Monitor())
                     if not token:
                         return
                     self.archive = Archive(token)
+                    self.paired = True
                 key = control - 100
                 if self.archive.day != day_now():
                     self.archive.day = day_now()

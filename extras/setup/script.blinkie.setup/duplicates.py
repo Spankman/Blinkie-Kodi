@@ -1154,7 +1154,7 @@ def cleanup_source(row):
     return None
 
 
-def ready_queue(health, store, rows, channels, pairs, now):
+def ready_queue(health, store, rows, channels, pairs, now, checkpoint=None):
     """One queue for all due visible channels; omit only proven redundant copies."""
     mapped={r["channel"]["channelid"]:r for r in rows if r.get("channel")}
     backups={b["channel"]["channelid"] for _,b in pairs}
@@ -1164,8 +1164,11 @@ def ready_queue(health, store, rows, channels, pairs, now):
         cid=c["channelid"]
         key=health.identity(c)
         old=attempts.get(key)
+        source=cleanup_source(mapped.get(cid,{})) or ""
+        saved=(checkpoint or {}).get(key)
         cooldown=RETEST_COOLDOWN if old and old[0]=="failed" else CLEANUP_COOLDOWN
         if (cid in backups or health.status(records.get(key),now) in ("played","confirmed")
+                or (saved and saved[0]==source)
                 or (old and old[0] not in ("pending","interrupted","cancelled") and 0<=now-old[1]<cooldown)):
             skipped+=1
             continue
@@ -1255,11 +1258,13 @@ def ready_lineup(health, store, d):
         d.ok(TITLE,"A tune may still be pending. Wait 15 seconds before resuming.")
         return False
     rows,channels,pairs,_,_,_=collect_ready(health,store,d)
-    queue,skipped=ready_queue(health,store,rows,channels,pairs,now)
+    queue,skipped=ready_queue(health,store,rows,channels,pairs,now,store.ready_checkpoint())
     def remember(row,outcome,safe):
         source=cleanup_source(row)
         if source:
             store.record_cleanup_result(health.identity(row["channel"]),source,outcome,safe)
+        if safe:
+            store.save_ready_checkpoint(health.identity(row["channel"]),source,outcome)
     if queue:
         if not run_queue(health,store,d,queue,skipped,len(queue),PLAYBACK_SECONDS,observer=remember,summary=False,unattended=True):
             # Never mutate the lineup during pending, cancelled or unrelated playback.
@@ -1340,6 +1345,7 @@ def ready_lineup(health, store, d):
          "Confirmed failures are automatically rechecked; inconclusive sources stay visible. "
          "All pauses are reversible. {}".format(working,duplicates,dead,unknown,due,
          "Starting normal IPTV Merge; verify the refreshed guide afterwards." if duplicates+dead else "No new exclusions."))
+    store.clear_ready_checkpoint()
     if duplicates+dead:
         health.launch_merge()
         return True
