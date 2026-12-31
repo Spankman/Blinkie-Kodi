@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <window>
   <backgroundcolor>00000000</backgroundcolor>
-  <defaultcontrol always="true">100</defaultcontrol>
+  <defaultcontrol always="false">100</defaultcontrol>
   <coordinates />
   <controls>
     <control type="image">

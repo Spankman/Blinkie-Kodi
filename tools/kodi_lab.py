@@ -380,6 +380,8 @@ def run():
         check("monty_pairing_retry_opens",current=="Cancel",current)
         current=eventually(focused,lambda value:value=="Back to Monty categories",seconds=40)
         check("monty_pairing_approval_opens_report",current=="Back to Monty categories",current)
+        time.sleep(2)
+        check("monty_pairing_report_focus_stable",focused()=="Back to Monty categories",focused())
         rpc("Input.Back")
         current=eventually(focused,lambda value:value=="RMA",seconds=15)
         check("monty_pairing_return_to_menu",current=="RMA",current)

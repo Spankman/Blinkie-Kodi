@@ -400,6 +400,7 @@ def launch():
         mode = "menu"
         previous_mode = "menu"
         last_tile = 100
+        initialized = False
 
         def change_view(self, mode, focus):
             self.mode = mode
@@ -408,17 +409,24 @@ def launch():
                 # A property-driven visibility change is applied on the next
                 # GUI render. Focusing a newly-visible control before that tick
                 # leaves the remote with no selected control.
-                for _ in range(8):
+                stable = 0
+                for _ in range(16):
                     xbmc.sleep(100)
                     try:
-                        self.setFocusId(focus)
                         if self.getFocusId() == focus:
-                            break
+                            stable += 1
+                            if stable >= 3:
+                                break
+                        else:
+                            stable = 0
+                            self.setFocusId(focus)
                     except RuntimeError:
-                        pass
+                        stable = 0
 
         def onInit(self):
-            self.change_view("menu", 100)
+            if not self.initialized:
+                self.initialized = True
+                self.change_view("menu", 100)
 
         def onAction(self, action):
             if action.getId() in (9, 10, 92):
@@ -478,6 +486,7 @@ def launch():
                                        present=lambda code,poll: qr_pairing(xbmcgui, xbmcaddon.Addon().getAddonInfo("path"),code,poll))
                     if not token:
                         return
+                    self.change_view("menu", self.last_tile)
                     self.archive = Archive(token)
                     self.paired = True
                 key = control - 100
