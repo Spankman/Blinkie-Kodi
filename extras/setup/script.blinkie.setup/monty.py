@@ -38,7 +38,7 @@ class Unavailable(Exception):
 
 # Public app identifier only. Never ship a private token or client secret.
 # Must be registered as a private, read-only GitHub App restricted to Monty.
-PAIRING_CLIENT_ID = ""
+PAIRING_CLIENT_ID = "Iv23liBYsQZQySOHYVfs"
 DEVICE_ENDPOINT = "https://github.com/login/device/code"
 TOKEN_ENDPOINT = "https://github.com/login/oauth/access_token"
 VERIFY_URL = "https://github.com/login/device"
