@@ -86,6 +86,41 @@ class TestMonty(unittest.TestCase):
             self.assertNotIn("client_secret",request.call_args.args[1])
             self.assertEqual(p.stat().st_mode & 0o777,0o600)
 
+    def test_pairing_presenter_gets_short_code_and_polls(self):
+        now=[1000.0]
+        monitor=MagicMock()
+        monitor.abortRequested.return_value=False
+        def wait(seconds):
+            now[0]+=seconds
+            return False
+        monitor.waitForAbort.side_effect=wait
+        device={"verification_uri":m.VERIFY_URL,"user_code":"TEST-1234",
+                "device_code":"synthetic-device-code-123456789","interval":5,"expires_in":90}
+        creds={"access_token":"ghu_"+"a"*30,"refresh_token":"ghr_"+"b"*30,
+               "expires_in":3600,"refresh_token_expires_in":86400}
+        request=MagicMock(side_effect=[device,{"error":"authorization_pending"},creds])
+        def present(code,poll):
+            self.assertEqual(code,"TEST-1234")
+            return poll(lambda:False)
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/"pair.json"
+            self.assertEqual(m.pair_token(path,MagicMock(),monitor,request,lambda:now[0],present),
+                             creds["access_token"])
+            self.assertEqual(now[0],1010)
+            self.assertEqual(m.load_pairing(path)["access"],creds["access_token"])
+            self.assertEqual(request.call_count,3)
+
+    def test_pairing_cancel_never_saves_credentials(self):
+        device={"verification_uri":m.VERIFY_URL,"user_code":"TEST-1234",
+                "device_code":"synthetic-device-code-123456789","interval":5,"expires_in":90}
+        request=MagicMock(return_value=device)
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/"pair.json"
+            self.assertIsNone(m.pair_token(path,MagicMock(),MagicMock(),request,lambda:1000,
+                                           lambda code,poll:poll(lambda:True)))
+            self.assertFalse(path.exists())
+            request.assert_called_once()
+
     def test_pairing_rejects_pat_and_nonexpiring_token(self):
         with self.assertRaises(m.Unavailable):
             m.paired_credentials({"access_token":"ghp_"+"a"*30},1000)

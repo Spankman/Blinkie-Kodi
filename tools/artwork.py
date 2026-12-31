@@ -315,10 +315,59 @@ def monty_glyph(index):
         for x,y in ((40,155),(124,40),(208,100)):rect((x,y,x+64,282),14)
     return im.resize((80,80),Image.Resampling.LANCZOS)
 
+# QR Model 2, error correction M, generated from exactly
+# https://github.com/login/device. Fixed matrix avoids a runtime QR dependency
+# or sending pairing data to a third-party QR service.
+MONTY_QR = """11111110100101110010001111111
+10000010010010010000101000001
+10111010101101000100001011101
+10111010010000011110001011101
+10111010010100011010001011101
+10000010101101101110101000001
+11111110101010101010101111111
+00000000000101000001100000000
+10100011001101011010100100101
+10101001101100001101111100011
+11111111011111101001101111101
+01100000011100111010110011000
+00001010111001100000101100001
+10011000011101100001101100011
+01011111110110010101011110001
+01000100100111000001101100000
+11001011001001011000111000001
+01101001101010001001001100111
+11010111100011101101000011001
+00000001110100111010101010000
+11110111000101101000111111010
+00000000111001100010100011101
+11111110101100010000101010001
+10000010011011001001100010011
+10111010010101011001111111000
+10111010001011011101110011110
+10111010100111110110010010011
+10000010011111110010100111000
+11111110110000111000100011001""".splitlines()
+
+
+def monty_qr_image():
+    size = len(MONTY_QR)
+    # Four white modules of quiet zone on each edge; integer pixel geometry.
+    scale = 16
+    image = Image.new("RGB",((size+8)*scale,)*2,"white")
+    draw = ImageDraw.Draw(image)
+    for y,row in enumerate(MONTY_QR):
+        for x,bit in enumerate(row):
+            if bit == "1":
+                left,top = (x+4)*scale,(y+4)*scale
+                draw.rectangle((left,top,left+scale-1,top+scale-1),fill="black")
+    return image
+
+
 def monty_dashboard_media(media: Path, official_logo: Path):
     """Self-contained dashboard textures, independent of active Kodi skin."""
     media.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(official_logo, media / "monty-vision-official.jpg")
+    monty_qr_image().save(media / "monty-pairing-qr.png")
     tile(False).save(media / "monty-card.png")
     tile(True).save(media / "monty-card-focus.png")
     for index in range(10):

@@ -224,8 +224,9 @@ def validate_setup_package(package):
                "smart.py", "lineup.py", "monty.py", "racing_sources.py")
     expected = {f"{SETUP_ID}/{name}" for name in
                 ("addon.xml", *modules, "resources/blinkie-live-tv-back.xml",
-                 "resources/skins/default/1080i/MontyDashboard.xml")}
-    media = ("monty-card.png", "monty-card-focus.png", *(f"monty-icon-{i}.png" for i in range(10)))
+                 "resources/skins/default/1080i/MontyDashboard.xml",
+                 "resources/skins/default/1080i/MontyPairing.xml")}
+    media = ("monty-pairing-qr.png", "monty-card.png", "monty-card-focus.png", *(f"monty-icon-{i}.png" for i in range(10)))
     expected.update(f"{SETUP_ID}/resources/skins/default/media/{name}" for name in media)
     logo_path = f"{SETUP_ID}/resources/skins/default/media/monty-vision-official.jpg"
     expected.add(logo_path)
@@ -236,6 +237,12 @@ def validate_setup_package(package):
         with Image.open(BytesIO(package.read(f"{SETUP_ID}/resources/skins/default/media/{name}"))) as image:
             require(image.format == "PNG", "Monty dashboard texture must be PNG")
             image.verify()
+    pairing = ET.fromstring(package.read(f"{SETUP_ID}/resources/skins/default/1080i/MontyPairing.xml"))
+    require(pairing.find("./controls/control[@type='image'][texture='monty-pairing-qr.png']") is not None,
+            "Monty pairing QR missing")
+    require(pairing.find("./controls/control[@type='label'][@id='201']") is not None and
+            pairing.find("./controls/control[@type='button'][@id='202']") is not None,
+            "Monty pairing code or cancel control missing")
     menu = ET.fromstring(package.read(f"{SETUP_ID}/resources/skins/default/1080i/MontyDashboard.xml"))
     buttons = controls(menu)
     require({str(i) for i in range(100,110)} <= set(buttons), "Monty dashboard must contain ten navigable tiles")
