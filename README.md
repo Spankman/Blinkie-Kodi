@@ -7,6 +7,75 @@ around Blinkie, Scooter and Chilli, under the Monty Vision badge. It changes
 how Kodi looks and includes an optional first-run Live TV setup. Existing
 add-ons, libraries and TV configuration are not replaced.
 
+## The Blinkie story — chronological version history
+
+Blinkie began as Ferg's personal Kodi skin project: a comfortable TV-first media centre, with his actual dogs as the artwork, rather than a generic add-on bundle. It grew through real feedback on an Android TV box into a live-TV organiser, channel-health toolkit and read-only Monty Racing viewer. The following history is based on the project's [delivery register](../../issues/1), commits, pull requests and retained README release notes. Dates refer to Brisbane local dates where known. A merged change is not necessarily a published ZIP; experimental candidates are identified separately.
+
+### November–December 2026 — the artwork and the original three-theme concept
+
+- **Early design / three-theme prototype** ([#2](../../pull/2), [preview commit](../../commit/bd2b0ec1c03999b212933eac742ddf4887530d97)): Monty Racing, Blinkie and Helios Gate were originally envisaged as three coordinated themes. The Kodi 21.2 Estuary base was deliberately retained for native navigation and compatibility. Owner-supplied backgrounds, saved theme selection, configurable shortcuts, remote navigation and a shared Monty Vision badge were developed. Missing approved logo assets and TV acceptance blocked the early preview's release gate. The surviving records do not establish an independent published 0.1.x skin, so no release is claimed for it.
+- **0.2.0 — first established live baseline.** The three-theme preview evolved into the first live skin recorded by subsequent PRs. The separately versioned repository 0.2.1 served its catalogue; its catalogue endpoint and the exact 0.2.0 rollback were retained during later work. The original concepts included a dark gold Monty identity, Blinkie artwork and black/electric-blue Helios styling. This was a baseline, not evidence that every theme had passed Android acceptance.
+- **0.3.0 — cinematic Home and personal destinations** ([#3](../../pull/3), 30 November): full-screen cross-fading artwork, translucent rounded icon tiles, category-aware native backgrounds, optional Kodi fanart, assignable add-on destinations, automatic and custom shortcut labels, and native Favourites. The build preserved existing IDs and saved preferences; release was gated on approved category artwork and device validation.
+- **0.3.1 — integrated owner-test candidate** ([#4](../../pull/4), [#5](../../pull/5)): all eight supplied originals were byte-verified, 24 category backdrops compiled, approved logos retained, and the native viewing hub added without extra Kodi dependencies. A three-theme candidate was packaged with the 0.2.0 rollback. The two historical PRs remained open rather than being merged individually into main; this is recorded as a candidate, not a confirmed independent live release.
+- **0.3.2 — artwork consolidation candidate** ([commit](../../commit/093775bf2d2f042d66a06082ccd01bdd0f784b64)): consolidated the approved artwork on the 0.3.1 integration branch. No independent live deployment is established by that commit.
+- **0.4.0 — Blinkie becomes the sole skin identity** ([#6](../../pull/6), 4 December): simplified the three-theme concept to the dogs and retained the shared Monty Vision badge. Category-specific photos and metallic-gold icons made navigation more personal; the tiles moved left so Scooter, Blinkie and Chilli stayed visible. The first configurable shortcut opened a compatible installed add-on by default, and Home offered a native viewing hub. Monty Racing and Helios Gate were no longer separate themes; Monty returned much later as an integrated screen, not another skin.
+
+### 29 December — from a skin to an organised live-TV centre
+
+- **0.4.1** ([#7](../../pull/7)): optional native live-video preview in TV Channels and TV Guide, with PVR playback conditions so normal movie and episode behavior was unchanged. The owner could browse channels without losing the current picture.
+- **0.4.2** ([#8](../../pull/8)): Android feedback showed that stock OSD buttons opened small programme/channel popups. The calendar and remote buttons now opened the full EPG or Channels when preview was enabled; stock behavior remained when disabled. The separate live-TV-only Back shortcut did not alter movies or episodes.
+- **Companion country and sport adapters** ([#9](../../pull/9), [#10](../../pull/10)): added automatic country labels and Horse Racing/AFL group membership to eligible official provider playlists without replacing existing channel names, IDs, logos, programme references or playback paths. Existing user groups and native Favourites were preserved. Access to paid services still required authorised subscriptions.
+- **0.4.3** ([#11](../../pull/11)): an optional first-run wizard offered recommended, all-free or customised provider setup via the existing repository and IPTV Merge integration. It skipped failed installations, preserved pre-existing PVR profiles, enabled live preview, offered the limited Back keymap and integrated the local companion packages into the normal repository. Kodi required explicit approval of external repositories. Native Favourites was a shortcut, not a fabricated PVR group.
+- **0.4.4** ([#12](../../pull/12)): larger clickable previews in both channels and guide, with full-screen continuation. Preview-first tuning and native playback controls were refined. Available channel logos, names, provider and country labels were exposed without renaming stations; ambiguous names were deliberately left without invented origin information.
+- **0.4.5** ([#13](../../pull/13)): introduced provider expansion for already-configured installations, using supported installed export integrations. The four adapters reached 0.4.1 and standardised genre aliases while retaining source data. An unverified LG source was not added.
+- **0.4.6** ([#14](../../pull/14)): combined free-provider discovery, installation and sequential verified merges, avoiding existing registrations and stopping when a merge could not be confirmed. A separate optional subscription-app menu allowed installation without automatically logging in, subscribing, purchasing, or claiming unavailable premium channels.
+- **0.4.7** ([#15](../../pull/15)): after the owner experienced a large, unstable lineup, Channel Health began with observed playback, explicit single-channel tests, Working/Unavailable/Untested lists, a racing list, and reversible native visibility overrides. Orphan EPG pruning reduced merged guide output. No automatic bulk testing or deletion existed yet.
+
+### 30 December — duplicate channels, resilience and Smart Blinkie
+
+- **0.4.8** ([#16](../../pull/16)): fixed the native IPTV Merge guide-pruning setting type mismatch. Read the SlyGuy settings correctly, used the supported settings route, verified persistence and allowed the standard localhost endpoint. No external Merge hosts were enabled.
+- **0.4.9** ([#17](../../pull/17)): first opt-in duplicate audit for Samsung/Plex. Exact names alone were not enough: substantial matching schedules were required. Small confirmed batches of reversible backup exclusions required recent working evidence plus consistent identity and group coverage; custom groups and favourites were protected.
+- **0.5.0** ([#18](../../pull/18)): replaced unreliable displayed channel-number matching with stable IPTV Simple identity from the exact final playlist. Ambiguous matches, collisions and unsupported configurations remained review-only.
+- **0.5.1** ([#19](../../pull/19)): repaired Kodi Omega JSON-RPC's unsupported PVR client parameter, which had caused the duplicate scanner to stop with Invalid params.
+- **0.5.2** ([#20](../../pull/20)): recognised the correct IPTV Merge PVR client among multiple IPTV Simple instances using the supported configuration. Unclear matches disabled exclusions rather than guessing.
+- **0.5.3** ([#21](../../pull/21)): made individual native PVR favourites protection precise; unrelated movie/music favourites no longer blocked safe duplicate reviews. Unresolved PVR favourites still blocked uncertain exclusions.
+- **0.5.4** ([#22](../../pull/22)): added guided tests of exact duplicate copies, manual keeper selection, per-copy protection explanations and stronger safe group coverage. Exclusions remained explicit and reversible.
+- **0.5.5** ([#23](../../pull/23)): corrected live-video detection after an audio-playing channel was wrongly timing out. Native AV-start and termination state, a sustained playback check, bounded loading and safe stop handling replaced dependence on a progressing live clock.
+- **0.5.6** ([#24](../../pull/24)): adopted the owner's requested labelled HD-first preference (HD, then FHD, SD, unlabelled) and stopped trying a matching group once a copy worked. Retained all identity, schedule, group and favourite protections.
+- **0.5.7** ([#25](../../pull/25)): allowed verified cross-provider duplicate exclusions where the backup's only extra group was its own provider label. Distinct regional/custom groups and uncertain copies stayed visible.
+- **0.5.8** ([#26](../../pull/26)): improved nested Back behavior and menu organisation. Added explicit Merge now/Merge later following pause, restore or guide changes; only Merge now invokes the native action, and it checks safety first.
+- **0.5.9** ([#27](../../pull/27)): improved guide scalability after a 2,171-channel scan timed out. XMLTV is streamed, timestamp parsing cached, progress shown and a bounded short-lived scan cache reused only with matching evidence. The synthetic guide test processed 729,456 entries in 2.59 seconds on its test machine; this is not an Android timing guarantee.
+- **0.6.0** ([#28](../../pull/28)): added resumable sequential cleanup, initially bounded to 100 combined checks or 50 duplicate checks. Completed checks survived cancellation; transient interruptions could safely recover once. Unavailable-channel and duplicate review used reversible native pauses and a separate merge request. Tests could not establish permanent channel death.
+- **0.7.0 — Smart Blinkie, stage one** ([#29](../../pull/29)): durable preferred-keeper register, advisory lineup and group-consolidation preview, local bounded diagnostics, and hosted metadata-only catalogue audit. Stage one was report-only: no stream tests or mutations. The audit identified possible duplicates, not proven identical feeds.
+- **0.7.1** ([#30](../../pull/30)): opt-in same-source Samsung backup consolidation at adapter export, requiring fresh matching guide, exact identity, working keeper and protected groups before unioning group memberships and omitting approved copies. Missing evidence restored original entries.
+- **0.7.2** ([#31](../../pull/31)): opt-in recognition of genuinely new matching Samsung copies after a baseline and already-approved keeper; protected previously restored or uncertain entries. Safe Plex/cross-provider native pauses were allowed only where group coverage was established. Idle summaries used existing playback evidence rather than invisibly opening streams.
+- **0.7.3** ([#32](../../pull/32)): introduced a reversible local Smart Plex/Samsung playlist overlay. It did not patch upstream add-ons or write to provider/PVR databases; it preserved the original M3U and EPG and required explicit selection of the existing PVR instance's local overlay. Unsupported or stale evidence fell back to originals.
+- **0.7.4** ([#33](../../pull/33)): owner-device feedback confirmed normal Merge output used the localhost HTTP source. Accepted that exact configured loopback endpoint in addition to standard local output, without allowing arbitrary remote endpoints. Preserved normal automatic refresh and a clear rollback path.
+- **Real-Kodi test lab** ([#34](../../pull/34), development): added an isolated Kodi/PVR runtime test using synthetic channels so package, rendering and regression problems could be found before the owner installed them. The standalone draft is not a separately published version; later integrated releases used the lab. It does not impersonate the owner's Android hardware or live provider accounts.
+
+### 31 December — the light redesign and Monty Racing integration
+
+- **0.8.0** ([#35](../../pull/35), [#36](../../pull/36)): a major redesign based on the owner's established Smart Tipping Slip style: muted gold, light paper cards, dark legible text and a two-column Home screen, retaining the approved dogs and category artwork. The single Monty dashboard offered RMA, Adelaide Theory, Place Only, Single Race, Best Bets, Sweet Spot, Roughies, Suggested Exotics, Black Book and Scorecard. The Monty logo remained visible, alongside independently animated dog portraits. Native Sky Racing 1/2 preview occupied a large part of the screen using the user's configured authorised sources. Read-only published Monty data was date- and integrity-checked; no race-analysis dispatch or paid data request was added. TV Channels preview increased to 640×360, and one-step resumable lineup preparation could reversibly filter verified duplicates or repeat failures. Native Guide preview was retained.
+- **0.8.1** ([#37](../../pull/37)): addressed owner-reported contrast and playback problems, moved private access to restricted GitHub device pairing rather than asking for a long token on the TV, and improved the resumable scan. The connection remained read-only and independently revocable. Video, navigation and synthetic PVR were checked separately from live Android playback.
+- **0.8.2** ([#38](../../pull/38)): added the QR pairing screen with the official public GitHub device URL, large short code, Monty badge, cancellation and automatic return to the requested report. The fixed QR contains no private data or credentials; it was independently decoded and tested in the synthetic runtime.
+
+### 1 January 2027 — Monty slips and the final Home polish
+
+- **0.8.3** ([#39](../../pull/39); setup 0.1.26): replaced raw text dumps with native Kodi Smart Tipping Slip cards, readable rows, pagination, scorecards and the live racing pane; not simply an image pasted onto a screen. Strengthened contrast and bold control typography, retained working QR pairing. RMA refreshes the existing published slips only; it cannot run paid workflows. Scorecards distinguish daily and single-race published results. The next scheduled Australian race is selected using published data.
+- **0.8.4** ([#40](../../pull/40)): gave Place Only blue top/bottom rules, Adelaide Theory green, main selections and scorecard maroon, and Black Book charcoal. Reduced unnecessary countdown updates. Introduced labelled published-ranked alternative fill-ins for otherwise incomplete single-race cards; **this historical behavior was superseded by the Monty-only policy in setup 0.1.32**.
+- **0.8.5** ([#41](../../pull/41), [#42](../../pull/42)): corrected below-threshold roughie display and added confidence arrows and the in-slip Next Race button, so the viewer did not need to return to Home between races. Race navigation advanced by scheduled time even when a race was delayed, while preserving the existing Sky preview. Full-ranking fallback belonged to this historical version and was subsequently removed.
+- **0.8.6** ([#43](../../pull/43)): compared published V6/V7 selections from compatible snapshots, selected between eligible published alternatives and simplified crowded labels while retaining price-validity warnings and model performance reporting. This did not alter Monty's models or create new paid captures.
+- **0.8.7** ([#44](../../pull/44)): native results tickets with readable scorecard totals and separate daily/category views, small V6/V7 source subtext, confidence fixes, Brisbane race-date safeguards and jockey silk graphics sourced from approved published data. Stale or wrong-day records were not treated as today's race. Physical display and data availability still depended on the device and available publications.
+- **0.8.8** ([#45](../../pull/45)): added Home appearance personalisation with exactly ten curated light palettes, matched text/accent contrast, live preview, Apply/Cancel and Restore default. Preserved existing art, animations, channel settings and slip category accents. Dark/infinite custom schemes were intentionally excluded at the owner's request.
+- **0.8.9** ([#46](../../pull/46); setup remained 0.1.31 for that skin release): renamed the appearance tile to **Appearance**, gave it the same bold typography as the other menu buttons and a metallic-gold paintbrush. Every large focus card below the artwork uses the exact focused small tile label and icon, including renamed shortcuts and Monty Racing, without baked-in mismatched category text. All ten palettes and reset, existing animations and channel-scan behavior were preserved. Package validation, 165 setup tests and 99 real Linux Kodi runtime checks passed, including all 18 Home tiles; the live 0.8.9 ZIP was downloaded and verified. The actual Android screen remained an owner acceptance check.
+- **Setup 0.1.32, skin unchanged at 0.8.9** ([#47](../../pull/47)): Claude aligned the viewer with Monty's published slips: corrected Place Only value display, restored published confidence arrows, showed published exotic chance/value, preserved the first published exotic for a race, displayed pair-with horses, repaired the Best Bets/RMA board lookup and refined silks. The owner's decisive rule now is that every displayed tip comes from Monty's published slip, with no locally invented picks, ranked fill-ins or exotic combinations. An empty category stays explicit. The companion remains read-only. The PR records 169 setup tests and a comparison with published slips across 12 days; Android acceptance is separate. This change also established [HANDOVER.md](HANDOVER.md) so ChatGPT and Claude can coordinate and preserve each other's work.
+
+### Where the project stands
+
+The main branch as of this documentation update builds skin **0.8.9**, Live TV Setup **0.1.32**, repository **0.2.1**, and group adapters **0.4.3**. These are separate version sequences, not competing skin versions. Check the live repository catalogue for the currently available installation; merging a PR does not by itself prove the live catalogue was updated. Existing favourites, approved artwork, local channel records and user settings should be preserved across normal upgrades. Unverified channel sources, live stream availability, Android remote behavior and provider login/geographic restrictions are still matters for device acceptance; the lab only uses synthetic fixtures.
+
+The original version-specific technical notes below remain available as a historical record, not as instructions to downgrade to an obsolete release. Later policies and features supersede earlier experiments.
+
 ## Quick start: fresh Kodi 21.2 Omega
 
 1. Install official Kodi from your device's app store or https://kodi.tv/download/.
@@ -24,8 +93,8 @@ If you already have IPTV Merge or a PVR profile, the wizard will not reconfigure
   Blinkie for Movies, Live TV and Settings, Scooter for TV Shows and Add-ons,
   Chilli for Sports and Music, the illustrated trio for Favourites, and the
   approved master for Home.
-- **Gold icons** on every tile, and a gold emblem with the category name on
-  each backdrop.
+- **Gold icons** on every tile; the large focus card mirrors the exact label and
+  icon of the selected tile, including custom shortcut names.
 - **The Crew shortcut.** The first tile opens The Crew automatically if it is
   installed (`plugin.video.thecrew`). Change it any time in
   **Edit Shortcuts → Shortcut 1**; **Use default destination** brings The Crew back.
@@ -97,7 +166,9 @@ merges. Check custom group persistence after the next automatic merge.
 
 1. Back up Kodi userdata. Leave Estuary installed so you can switch back.
 2. **Settings → Add-ons → Install from zip file** and pick
-   `skin.blinkie-0.4.4.zip` (install `script.blinkie.setup-0.1.1.zip` first if testing outside the repository). Allow Unknown sources if Kodi asks.
+   the versioned `skin.blinkie` ZIP you intend to test (install its matching
+   `script.blinkie.setup` dependency first if testing outside the repository).
+   Allow Unknown sources if Kodi asks.
 3. Accept the skin change.
 
 If an earlier Blinkie version is installed, this installs over it as an update.
@@ -113,8 +184,8 @@ feel → Skin → Blinkie Media Centre → Uninstall**.
 Add the source `https://spankman.github.io/Blinkie-Kodi/`, install the
 `repository.blinkie` ZIP from it, then install **Blinkie Media Centre** from
 **Install from repository → Blinkie Repository → Look and feel → Skin**.
-Repository 0.2.1 is unchanged, so existing installs see 0.4.4 as an update
-once it is published.
+Repository 0.2.1 remains the existing catalogue endpoint, so existing installs
+see newer builds as normal updates once they are published.
 
 ## Build
 
@@ -130,6 +201,11 @@ All category backdrops, icons and tile textures are generated from the two
 approved Blinkie masters by `tools/artwork.py`; nothing is hand-edited.
 Labels use Poppins Bold (SIL OFL, `artwork/fonts/`).
 
+
+## Historical technical release notes
+
+These original notes describe the behavior at the named versions; consult the
+chronological history above for changes that superseded them.
 
 ### Expanding an existing Live TV installation (0.4.6)
 

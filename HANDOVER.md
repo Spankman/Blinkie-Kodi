@@ -15,6 +15,14 @@ Copy this for each entry:
 
 ---
 
+## 1 January 2027: Detailed version-by-version README history (ChatGPT)
+
+- Pull request: documentation-only; no skin, setup or repository version bump.
+- Ferg requested an intricate history of every recorded version. README now follows the early three-theme prototypes, live baseline, all numbered skin versions through 0.8.9 and setup 0.1.32, with PR references, rationale, limitations and superseded behavior. Kept the original technical notes and corrected stale installation references.
+- Files: `README.md`, `HANDOVER.md`.
+- Checked against the delivery register, PR history, version-related commits, current build metadata and existing README. No executable changes; no new runtime or Android tests claimed.
+- Do not merge without Ferg's yes. Keep the chronology current in future releases; record candidates separately from verified live deployments. No private data or credentials included.
+
 ## 1 January 2027: Monty screens now match Monty's slips (Claude)
 
 **Pull request:** #47. **Version:** Live TV Setup add-on 0.1.32. The skin version is unchanged. Not published until Ferg says yes.
