@@ -1014,7 +1014,7 @@
     <control type="label" id="150">
       <left>60</left>
       <top>348</top>
-      <width>220</width>
+      <width>170</width>
       <height>46</height>
       <font>font27</font>
       <label />
@@ -1023,9 +1023,9 @@
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table)</visible>
     </control>
     <control type="label" id="151">
-      <left>337</left>
+      <left>285</left>
       <top>348</top>
-      <width>268</width>
+      <width>320</width>
       <height>46</height>
       <font>font32_title</font>
       <label />
@@ -1074,7 +1074,7 @@
     <control type="label" id="154">
       <left>60</left>
       <top>456</top>
-      <width>220</width>
+      <width>170</width>
       <height>46</height>
       <font>font27</font>
       <label />
@@ -1083,9 +1083,9 @@
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table)</visible>
     </control>
     <control type="label" id="155">
-      <left>337</left>
+      <left>285</left>
       <top>456</top>
-      <width>268</width>
+      <width>320</width>
       <height>46</height>
       <font>font32_title</font>
       <label />
@@ -1126,7 +1126,7 @@
     <control type="label" id="158">
       <left>60</left>
       <top>564</top>
-      <width>220</width>
+      <width>170</width>
       <height>46</height>
       <font>font27</font>
       <label />
@@ -1135,9 +1135,9 @@
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table)</visible>
     </control>
     <control type="label" id="159">
-      <left>337</left>
+      <left>285</left>
       <top>564</top>
-      <width>268</width>
+      <width>320</width>
       <height>46</height>
       <font>font32_title</font>
       <label />
@@ -1186,7 +1186,7 @@
     <control type="label" id="162">
       <left>60</left>
       <top>672</top>
-      <width>220</width>
+      <width>170</width>
       <height>46</height>
       <font>font27</font>
       <label />
@@ -1195,9 +1195,9 @@
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table)</visible>
     </control>
     <control type="label" id="163">
-      <left>337</left>
+      <left>285</left>
       <top>672</top>
-      <width>268</width>
+      <width>320</width>
       <height>46</height>
       <font>font32_title</font>
       <label />
@@ -1238,7 +1238,7 @@
     <control type="label" id="166">
       <left>60</left>
       <top>780</top>
-      <width>220</width>
+      <width>170</width>
       <height>46</height>
       <font>font27</font>
       <label />
@@ -1247,9 +1247,9 @@
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table)</visible>
     </control>
     <control type="label" id="167">
-      <left>337</left>
+      <left>285</left>
       <top>780</top>
-      <width>268</width>
+      <width>320</width>
       <height>46</height>
       <font>font32_title</font>
       <label />
@@ -1546,7 +1546,7 @@
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true) + !String.IsEmpty(Window.Property(MontySilk33))</visible>
     </control>
     <control type="image">
-      <left>281</left>
+      <left>231</left>
       <top>343</top>
       <width>50</width>
       <height>54</height>
@@ -1555,7 +1555,7 @@
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + !String.IsEmpty(Window.Property(MontySilk00))</visible>
     </control>
     <control type="image">
-      <left>281</left>
+      <left>231</left>
       <top>451</top>
       <width>50</width>
       <height>54</height>
@@ -1564,7 +1564,7 @@
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + !String.IsEmpty(Window.Property(MontySilk10))</visible>
     </control>
     <control type="image">
-      <left>281</left>
+      <left>231</left>
       <top>559</top>
       <width>50</width>
       <height>54</height>
@@ -1573,7 +1573,7 @@
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + !String.IsEmpty(Window.Property(MontySilk20))</visible>
     </control>
     <control type="image">
-      <left>281</left>
+      <left>231</left>
       <top>667</top>
       <width>50</width>
       <height>54</height>
@@ -1582,7 +1582,7 @@
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + !String.IsEmpty(Window.Property(MontySilk30))</visible>
     </control>
     <control type="image">
-      <left>281</left>
+      <left>231</left>
       <top>775</top>
       <width>50</width>
       <height>54</height>
