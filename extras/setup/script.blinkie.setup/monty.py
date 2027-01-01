@@ -19,13 +19,13 @@ BRISBANE = dt.timezone(dt.timedelta(hours=10))
 MAX_BYTES = 8 * 1024 * 1024
 TILES = (
     ("RMA", "Refresh today’s published slips"),
-    ("Adelaide Theory", "Daily qualifying selections"),
-    ("Place Only", "Place selections"),
+    ("Adelaide Theory", "Today’s qualifying selections"),
+    ("Place Only", "Today’s best place selections"),
     ("Next Race", "Next scheduled race"),
-    ("Best Bets", "Top selections"),
-    ("Sweet Spot", "Published selections"),
-    ("Roughies", "Value selections"),
-    ("Suggested Exotics", "Quinellas, trifectas and first fours"),
+    ("Best Bets", "Today’s top selections"),
+    ("Sweet Spot", "Today’s published selections"),
+    ("Roughies", "Today’s value selections"),
+    ("Suggested Exotics", "Today’s best quinellas, trifectas and first fours"),
     ("Black Book", "Today’s tracked runners"),
     ("Scorecard", "Monty's performance"),
 )
@@ -414,6 +414,33 @@ def slip_accent(key):
     return {1: "green", 2: "blue", 8: "charcoal"}.get(key, "maroon")
 
 
+def confidence_arrow(category, entry, rank_only=False):
+    """Render the existing Monty confidence notation; never invent a tier."""
+    tier = str(entry.get("qualification") or entry.get("classification") or "").strip().upper()
+    if tier in ("STANDARD", "OFFICIAL", "QUALIFIED"):
+        return "↑"
+    if category == "roughie":
+        if not (rank_only or tier in ("RELAXED", "PROVISIONAL", "LOWER CONFIDENCE")):
+            return ""
+        try:
+            ev = entry.get("numerical_expected_value")
+            if ev is None:
+                ev = float(entry.get("probability", entry.get("model_probability"))) * float(entry.get("odds")) - 1
+            ev = float(ev)
+            if not -10000 < ev < 10000 or abs(ev) < 1e-10:
+                return ""
+            return "→" if ev > 0 else "↓"
+        except (ValueError, TypeError):
+            return ""
+    if rank_only or tier in ("RELAXED", "PROVISIONAL", "LOWER CONFIDENCE"):
+        return "→"
+    return ""
+
+
+def arrow_label(label, arrow):
+    return arrow + "  " + label if arrow else label
+
+
 def roughie_odds(p):
     try:
         return isinstance(p, dict) and 10 <= float(p.get("odds")) < 10000
@@ -454,12 +481,14 @@ def single_race_slip(archive, race, now=None):
     blank = ("No published selection", "Not qualified or not published")
     unavailable = ("Unavailable", "Published ledger could not be read")
     cards = [blank, blank, blank, blank]
+    arrows = ["", "", "", ""]
     used = set()
     if a.get("status") == "SCORED":
         selections = a.get("selections", [])
         if a.get("bet_type") == "WIN" and len(selections) == 1:
             p = selections[0]
             cards[0] = (_pick_text(p), _price_note(a.get("prices_expire_at"), now))
+            arrows[0] = confidence_arrow("best", a)
             used.add(str(p.get("number")))
     elif a:
         cards[0] = ("No published win selection", clean(a.get("status")))
@@ -478,6 +507,7 @@ def single_race_slip(archive, race, now=None):
             if len(primaries) == 1 and str(primaries[0].get("number")) not in used:
                 q = primaries[0]
                 cards[1] = (_pick_text(q), clean(p.get("qualification")) + "  |  " + _price_note(p.get("price_valid_until"), now))
+                arrows[1] = confidence_arrow("sweet", p)
                 used.add(str(q.get("number")))
     # Prefer the race assessment's own published roughie. A daily qualified
     # roughie for the exact race is an explicitly labelled fallback.
@@ -485,6 +515,7 @@ def single_race_slip(archive, race, now=None):
     p = next((p for p in roughies if roughie_odds(p) and str(p.get("number")) not in used), None)
     if p:
         cards[2] = (_pick_text(p), "Race assessment  |  " + _price_note(a.get("prices_expire_at"), now))
+        arrows[2] = confidence_arrow("roughie", p)
         used.add(str(p.get("number")))
     else:
         ledger = optional("daily-roughies/{}.json", "monty.daily-roughies-ledger.v1")
@@ -494,6 +525,7 @@ def single_race_slip(archive, race, now=None):
             p = _latest_for_race(ledger.get("picks", []), race, "V6")
             if roughie_odds(p) and str(p.get("number")) not in used:
                 cards[2] = (_pick_text(p), clean(p.get("qualification")) + "  |  " + _price_note(p.get("price_valid_until"), now))
+                arrows[2] = confidence_arrow("roughie", p)
                 used.add(str(p.get("number")))
     slips = optional("slips/{}.json", "monty.slip-runs.v1")
     if slips is None:
@@ -510,6 +542,7 @@ def single_race_slip(archive, race, now=None):
             numbers = " – ".join(clean(q["number"]) for q in p["legs"])
             cards[3] = (clean(p["kind"]).replace("_", " ").title() + "  |  " + numbers,
                         "Published exotic  |  Historical / unverified quote")
+            arrows[3] = confidence_arrow("exotic", p)
     # No new calculation of model probabilities, no provider request, and no
     # official pick/settlement record is created. Distinguish published rank
     # references from genuinely published category qualifiers.
@@ -522,6 +555,7 @@ def single_race_slip(archive, race, now=None):
             q = remaining(4, 10)
             if q:
                 cards[1] = (_pick_text(q), "Rank-only / relaxed  |  " + quote)
+                arrows[1] = confidence_arrow("sweet", q, rank_only=True)
                 used.add(str(q["number"]))
             else:
                 cards[1] = ("No $4–$10 ranked runner", "No qualifying alternative in published ranks")
@@ -529,6 +563,7 @@ def single_race_slip(archive, race, now=None):
             q = remaining(10, 9999)
             if q:
                 cards[2] = (_pick_text(q), "Rank-only / relaxed  |  " + quote)
+                arrows[2] = confidence_arrow("roughie", q, rank_only=True)
                 used.add(str(q["number"]))
             else:
                 # The compact index may show only four runners. Retrieve the
@@ -543,6 +578,7 @@ def single_race_slip(archive, race, now=None):
                     pass
                 if q:
                     cards[2] = (_pick_text(q), "Full V6 rank / relaxed  |  " + quote)
+                    arrows[2] = confidence_arrow("roughie", q, rank_only=True)
                     used.add(str(q["number"]))
                 else:
                     cards[2] = ("No qualifying roughie", "No $10+ runner in published field" if full_available
@@ -562,18 +598,24 @@ def single_race_slip(archive, race, now=None):
                 kind = {2: "Quinella", 3: "Boxed trifecta", 4: "Boxed first four"}[len(legs)]
                 cards[3] = (kind + "  |  " + " – ".join(clean(q["number"]) for q in legs),
                             "Rank-only option; not official, recheck prices")
-    return title, subtitle, cards
+                arrows[3] = confidence_arrow("exotic", {}, rank_only=True)
+    return title, subtitle, [(arrow_label(value, arrows[i]), note) for i,(value,note) in enumerate(cards)]
 
-def next_race(archive, now=None):
+def next_race(archive, now=None, after=None):
     now = now or dt.datetime.now(dt.timezone.utc)
     o = archive.ledger("index/{}.json".format(archive.day), "monty.race_index.v1")
     choices = []
+    cutoff = _utc(after.get("scheduled_start")) if after else None
+    previous = (cutoff, clean(after.get("meeting")), clean(after.get("race"))) if cutoff and cutoff > now else None
     for r in o.get("races", {}).values():
         if not isinstance(r, dict) or r.get("country", "AU") != "AU":
             continue
         start = _utc(r.get("scheduled_start"))
         if start and start > now and r.get("meeting") and r.get("race"):
-            choices.append((start, clean(r["meeting"]), clean(r["race"]), r))
+            key = (start, clean(r["meeting"]), clean(r["race"]))
+            if previous and (key <= previous or key[1:] == previous[1:]):
+                continue
+            choices.append((*key, r))
     return min(choices, key=lambda x:x[:3])[3] if choices else None
 
 def next_race_label(r, now=None):
@@ -640,7 +682,7 @@ def slip_rows(archive,key):
     if key==1:
         o=archive.ledger("owner-system/{}.json".format(day),"monty.owner-system-ledger.v1")
         for p in _dedup(o.get("picks",[])):
-            rows.append((_label_race(p),_horse(p),_price_value(p.get("odds")),clean(p.get("model_version"))))
+            rows.append((_label_race(p),arrow_label(_horse(p),confidence_arrow("adelaide",p)),_price_value(p.get("odds")),clean(p.get("model_version"))))
     elif key in (2,7,8):
         field={2:"best_place",7:"best_exotics",8:"black_book"}[key]
         records=_dedup([dict(p,run_no=g["run_no"]) for g in _runs(archive) for p in g.get(field,[]) if isinstance(p,dict)])
@@ -649,7 +691,7 @@ def slip_rows(archive,key):
                 legs=p.get("legs",[])
                 numbers=" – ".join(clean(q.get("number")) for q in legs if isinstance(q,dict))
                 names=" · ".join(_horse(q) for q in legs if isinstance(q,dict))
-                rows.append((_label_race(p),clean(p.get("kind")).title(),numbers,names or "Published exotic"))
+                rows.append((_label_race(p),arrow_label(clean(p.get("kind")).title(),confidence_arrow("exotic",p)),numbers,names or "Published exotic"))
             else:
                 note="Tracked runner today"
                 if key==2:
@@ -658,7 +700,7 @@ def slip_rows(archive,key):
                     if type(chance) in (int,float) and 0<=chance<=1:bits.append(format(chance*100,".0f")+"% top-3")
                     if type(value) in (int,float):bits.append("value "+format(value*100,"+.0f")+"%")
                     note=" · ".join(bits) or "Estimated place quote"
-                rows.append((_label_race(p),_horse(p),_price_value(p.get("place_price") if key==2 else p.get("odds")),note))
+                rows.append((_label_race(p),arrow_label(_horse(p),confidence_arrow("place" if key==2 else "blackbook",p)),_price_value(p.get("place_price") if key==2 else p.get("odds")),note))
         if key==8:
             notice="Today's published tracked runners only"
         elif key==2:
@@ -678,7 +720,8 @@ def slip_rows(archive,key):
             elif meeting and race:
                 m=re.fullmatch(r"#([0-9]+)\s+(.+?)\s+\$([0-9]+(?:\.[0-9]+)?)(?:\s+.*)?",line)
                 if m:
-                    rows.append((meeting+" "+race,m.group(1)+". "+clean(m.group(2)),_price_value(m.group(3)),clean(qualifier)))
+                    tier=next((t for t in ("RELAXED","PROVISIONAL","STANDARD","OFFICIAL","QUALIFIED") if re.search(r"\b"+t+r"\b",qualifier.upper())), "")
+                    rows.append((meeting+" "+race,arrow_label(m.group(1)+". "+clean(m.group(2)),confidence_arrow("best",{"qualification":tier})),_price_value(m.group(3)),clean(qualifier)))
                     race=None
         if not rows:
             raise Unavailable("Verified Best Bets board has no supported selection rows")
@@ -687,12 +730,12 @@ def slip_rows(archive,key):
         for p in _dedup(o.get("picks",[])):
             q=[x for x in p.get("selections",[]) if str(x.get("number"))==str(p.get("primary_number"))]
             if len(q)==1:
-                rows.append((_label_race(p),_horse(q[0]),_price_value(q[0].get("odds")),clean(p.get("model"))+" · "+clean(p.get("qualification"))))
+                rows.append((_label_race(p),arrow_label(_horse(q[0]),confidence_arrow("sweet",p)),_price_value(q[0].get("odds")),clean(p.get("model"))+" · "+clean(p.get("qualification"))))
     elif key==6:
         o=archive.ledger("daily-roughies/{}.json".format(day),"monty.daily-roughies-ledger.v1")
         for p in _dedup(o.get("picks",[])):
             if roughie_odds(p):
-                rows.append((_label_race(p),_horse(p),_price_value(p.get("odds")),clean(p.get("model_version"))+" · "+clean(p.get("qualification"))))
+                rows.append((_label_race(p),arrow_label(_horse(p),confidence_arrow("roughie",p)),_price_value(p.get("odds")),clean(p.get("model_version"))+" · "+clean(p.get("qualification"))))
     else:
         raise Unavailable("No structured published slip")
     return TILES[key][0]+" — "+day,notice,rows
@@ -793,6 +836,7 @@ def launch():
         mode = "menu"
         previous_mode = "menu"
         last_tile = 100
+        current_race = None
         initialized = False
         pages = []
         page = 0
@@ -898,6 +942,24 @@ def launch():
             except Exception:
                 dialog.ok("Monty Racing", "Could not open the configured racing channel.")
 
+        def show_single_race(self, after=None, focus=129):
+            if self.archive.day != day_now():
+                self.archive.day = day_now()
+            race=next_race(self.archive, after=after)
+            if not race:
+                raise Unavailable("No upcoming race in today's published Monty index")
+            title, subtitle, cards = single_race_slip(self.archive, race)
+            self.getControl(120).setLabel(title)
+            self.clearProperty("MontySheet")
+            self.setProperty("MontySingle", "true")
+            self.setProperty("MontyAccent",slip_accent(3))
+            self.getControl(130).setLabel(subtitle)
+            for i, (value, note) in enumerate(cards):
+                self.getControl(131 + i * 2).setLabel(value)
+                self.getControl(132 + i * 2).setLabel(note)
+            self.current_race = race
+            self.change_view("result", focus)
+
         def onClick(self, control):
             if control in (110, 111):
                 self.source(control - 109)
@@ -919,8 +981,17 @@ def launch():
             if control in (125,126):
                 self.show_page(self.page+(-1 if control==125 else 1))
                 return
-            if control == 122:
+            if control in (122,129):
                 self.change_view("menu", self.last_tile)
+                return
+            if control == 127:
+                if self.mode == "result" and self.last_tile == 103 and self.archive:
+                    try:
+                        self.show_single_race(after=self.current_race, focus=127)
+                    except Unavailable as exc:
+                        dialog.ok("Monty Racing", str(exc))
+                    except Exception:
+                        dialog.ok("Monty Racing", "Could not display the next published race. No substitute generated.")
                 return
             if not 100 <= control < 110:
                 return
@@ -953,19 +1024,7 @@ def launch():
                     self.change_view("menu",100)
                     return
                 if key == 3:
-                    race=next_race(self.archive)
-                    if not race:
-                        raise Unavailable("No upcoming race in today's published Monty index")
-                    title, subtitle, cards = single_race_slip(self.archive, race)
-                    self.getControl(120).setLabel(title)
-                    self.clearProperty("MontySheet")
-                    self.setProperty("MontySingle", "true")
-                    self.setProperty("MontyAccent",slip_accent(3))
-                    self.getControl(130).setLabel(subtitle)
-                    for i, (value, note) in enumerate(cards):
-                        self.getControl(131 + i * 2).setLabel(value)
-                        self.getControl(132 + i * 2).setLabel(note)
-                    self.change_view("result", 122)
+                    self.show_single_race()
                     return
                 if key == 9:
                     yesterday = (dt.date.fromisoformat(self.archive.day) - dt.timedelta(days=1)).isoformat()

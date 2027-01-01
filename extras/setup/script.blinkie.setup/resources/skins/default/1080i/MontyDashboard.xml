@@ -144,7 +144,7 @@
       <width>390</width>
       <height>49</height>
       <font>font20_title</font>
-      <label>Daily qualifying selections</label>
+      <label>Today’s qualifying selections</label>
       <textcolor>FF484848</textcolor>
       <aligny>center</aligny>
       <scroll>true</scroll>
@@ -186,7 +186,7 @@
       <width>390</width>
       <height>49</height>
       <font>font20_title</font>
-      <label>Place selections</label>
+      <label>Today’s best place selections</label>
       <textcolor>FF484848</textcolor>
       <aligny>center</aligny>
       <scroll>true</scroll>
@@ -270,7 +270,7 @@
       <width>390</width>
       <height>49</height>
       <font>font20_title</font>
-      <label>Top selections</label>
+      <label>Today’s top selections</label>
       <textcolor>FF484848</textcolor>
       <aligny>center</aligny>
       <scroll>true</scroll>
@@ -312,7 +312,7 @@
       <width>390</width>
       <height>49</height>
       <font>font20_title</font>
-      <label>Published selections</label>
+      <label>Today’s published selections</label>
       <textcolor>FF484848</textcolor>
       <aligny>center</aligny>
       <scroll>true</scroll>
@@ -354,7 +354,7 @@
       <width>390</width>
       <height>49</height>
       <font>font20_title</font>
-      <label>Value selections</label>
+      <label>Today’s value selections</label>
       <textcolor>FF484848</textcolor>
       <aligny>center</aligny>
       <scroll>true</scroll>
@@ -394,12 +394,24 @@
       <left>510</left>
       <top>780</top>
       <width>390</width>
-      <height>49</height>
+      <height>25</height>
       <font>font20_title</font>
-      <label>Quinellas, trifectas and first fours</label>
+      <label>Today’s best quinellas, trifectas</label>
       <textcolor>FF484848</textcolor>
       <aligny>center</aligny>
-      <scroll>true</scroll>
+      <scroll>false</scroll>
+      <visible>!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)</visible>
+    </control>
+    <control type="label">
+      <left>510</left>
+      <top>805</top>
+      <width>390</width>
+      <height>25</height>
+      <font>font20_title</font>
+      <label>and first fours</label>
+      <textcolor>FF484848</textcolor>
+      <aligny>center</aligny>
+      <scroll>false</scroll>
       <visible>!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)</visible>
     </control>
     <control type="button" id="108">
@@ -562,7 +574,8 @@
       <visible>!String.IsEqual(Window.Property(MontyView),full)</visible>
       <texturefocus border="26">monty-card-focus.png</texturefocus>
       <texturenofocus border="26">monty-card.png</texturenofocus>
-      <onleft condition="String.IsEqual(Window.Property(MontyView),result)">122</onleft>
+      <onleft condition="String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true)">127</onleft>
+      <onleft condition="String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontySingle),true)">122</onleft>
     </control>
     <control type="button" id="111">
       <left>1420</left>
@@ -601,7 +614,8 @@
       <visible>!String.IsEqual(Window.Property(MontyView),full)</visible>
       <texturefocus border="26">monty-card-focus.png</texturefocus>
       <texturenofocus border="26">monty-card.png</texturenofocus>
-      <onleft condition="String.IsEqual(Window.Property(MontyView),result)">122</onleft>
+      <onleft condition="String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true)">127</onleft>
+      <onleft condition="String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontySingle),true)">122</onleft>
     </control>
     <control type="button" id="113">
       <left>1420</left>
@@ -1385,7 +1399,7 @@
       <ondown condition="!String.IsEqual(Window.Property(MontySingle),true) + String.IsEmpty(Window.Property(MontySheet))">123</ondown>
       <onleft condition="!String.IsEqual(Window.Property(MontySingle),true) + String.IsEmpty(Window.Property(MontySheet))">123</onleft>
       <onright>110</onright>
-      <visible>String.IsEqual(Window.Property(MontyView),result)</visible>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontySingle),true)</visible>
       <texturefocus border="26">monty-card-focus.png</texturefocus>
       <texturenofocus border="26">monty-card.png</texturenofocus>
       <onup condition="String.IsEqual(Window.Property(MontySingle),true)">122</onup>
@@ -1394,6 +1408,44 @@
       <onup condition="String.IsEqual(Window.Property(MontySheet),table)">125</onup>
       <ondown condition="String.IsEqual(Window.Property(MontySheet),table)">125</ondown>
       <onleft condition="String.IsEqual(Window.Property(MontySheet),table)">125</onleft>
+    </control>
+    <control type="button" id="129">
+      <left>42</left>
+      <top>953</top>
+      <width>500</width>
+      <height>72</height>
+      <font>font32_title</font>
+      <label>Back to Monty categories</label>
+      <textcolor>FF101010</textcolor>
+      <focusedcolor>FF101010</focusedcolor>
+      <align>center</align>
+      <aligny>center</aligny>
+      <onup>129</onup>
+      <ondown>129</ondown>
+      <onleft>129</onleft>
+      <onright>127</onright>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true)</visible>
+      <texturefocus border="26">monty-card-focus.png</texturefocus>
+      <texturenofocus border="26">monty-card.png</texturenofocus>
+    </control>
+    <control type="button" id="127">
+      <left>554</left>
+      <top>953</top>
+      <width>348</width>
+      <height>72</height>
+      <font>font32_title</font>
+      <label>Next Race</label>
+      <textcolor>FF101010</textcolor>
+      <focusedcolor>FF101010</focusedcolor>
+      <align>center</align>
+      <aligny>center</aligny>
+      <onup>127</onup>
+      <ondown>127</ondown>
+      <onleft>129</onleft>
+      <onright>110</onright>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true)</visible>
+      <texturefocus border="26">monty-card-focus.png</texturefocus>
+      <texturenofocus border="26">monty-card.png</texturenofocus>
     </control>
     <control type="videowindow">
       <left>0</left>

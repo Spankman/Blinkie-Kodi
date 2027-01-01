@@ -146,7 +146,7 @@ class TestMonty(unittest.TestCase):
         title, subtitle, cards=m.single_race_slip(ar,race,dt.datetime.fromisoformat(DAY+"T03:00:00+00:00"))
         self.assertEqual(title,"Fixture Park  |  Race 3")
         self.assertIn("V6",subtitle)
-        self.assertEqual([c[0] for c in cards],["#2  Newest  |  $3.50","#4  Sweet horse  |  $6.50",
+        self.assertEqual([c[0] for c in cards],["→  #2  Newest  |  $3.50","↑  #4  Sweet horse  |  $6.50",
                                                 "#8  Published roughie  |  $15.00","Quinella  |  2 – 4"])
         self.assertTrue(all("Historical" in c[1] for c in cards))
 
@@ -179,12 +179,25 @@ class TestMonty(unittest.TestCase):
         self.assertIn("Rank-only / relaxed",cards[1][1])
         self.assertEqual(cards[2][0],"No qualifying roughie")
         self.assertIn("No $10+",cards[2][1])
-        self.assertEqual(cards[3][0],"Boxed trifecta  |  2 – 8 – 6")
+        self.assertEqual(cards[3][0],"→  Boxed trifecta  |  2 – 8 – 6")
         self.assertIn("not official",cards[3][1])
         a["ranked"].append(runner(7,14))
         _,_,cards=m.single_race_slip(archive,race)
         self.assertIn("#7",cards[2][0])
         self.assertIn("Rank-only / relaxed",cards[2][1])
+
+    def test_confidence_arrows_follow_published_tiers_and_point_ev(self):
+        self.assertEqual(m.confidence_arrow("sweet",{"qualification":"STANDARD"}),"↑")
+        self.assertEqual(m.confidence_arrow("sweet",{"qualification":"RELAXED"}),"→")
+        self.assertEqual(m.confidence_arrow("roughie",{"qualification":"STANDARD"}),"↑")
+        self.assertEqual(m.confidence_arrow("roughie",{"qualification":"RELAXED","numerical_expected_value":.1}),"→")
+        self.assertEqual(m.confidence_arrow("roughie",{"qualification":"RELAXED","numerical_expected_value":-.1}),"↓")
+        self.assertEqual(m.confidence_arrow("roughie",{"probability":.06,"odds":15},rank_only=True),"↓")
+        self.assertEqual(m.confidence_arrow("roughie",{"probability":.10,"odds":10},rank_only=True),"")
+        self.assertEqual(m.confidence_arrow("roughie",{"odds":15},rank_only=True),"")
+        self.assertEqual(m.confidence_arrow("place",{"value":.1}),"")
+        self.assertEqual(m.confidence_arrow("best",{"classification":"PROVISIONAL"}),"→")
+        self.assertEqual(m.confidence_arrow("blackbook",{}),"")
 
     def test_full_ranked_roughie_checksum_and_same_run(self):
         race={"meeting":"Fixture","race":"4","scheduled_start":DAY+"T03:00:00Z"}
@@ -230,6 +243,13 @@ class TestMonty(unittest.TestCase):
             "later":{"meeting":"Later","race":"4","scheduled_start":DAY+"T01:03:00Z"}}}
         r=m.next_race(a,now)
         self.assertEqual(m.next_race_label(r,now),"Fixture R3  ·  02:00")
+        later=m.next_race(a,now,after=r)
+        self.assertEqual(later["race"],"4")
+        self.assertIsNone(m.next_race(a,now,after=later))
+        self.assertEqual(m.next_race(a,now+dt.timedelta(minutes=2),after=r),later)
+        a.ledger.return_value["races"]["tie"]={"meeting":"Yard","race":"2","scheduled_start":DAY+"T01:02:00Z"}
+        self.assertEqual(m.next_race(a,now,after=r)["meeting"],"Yard")
+        self.assertEqual(m.next_race(a,now+dt.timedelta(minutes=2),after=r),later)
 
     def test_scorecard_period_uses_official_simple_rows(self):
         a=MagicMock(day=DAY)
@@ -278,7 +298,9 @@ class TestMonty(unittest.TestCase):
         root=ET.parse(ROOT/"resources/skins/default/1080i/MontyDashboard.xml")
         buttons=root.findall(".//control[@type='button']")
         ids={b.get("id") for b in buttons}
-        self.assertEqual(len(ids),18)
+        self.assertEqual(len(ids),20)
+        self.assertEqual(root.find(".//control[@id='127']").findtext("label"),"Next Race")
+        self.assertEqual(root.find(".//control[@id='129']").findtext("onright"),"127")
         categories=[b for b in buttons if 100 <= int(b.get("id")) < 110]
         self.assertEqual([b.findtext("label") for b in categories],[t[0] for t in m.TILES])
         ids.update(c.get("id") for c in root.findall(".//control") if c.get("id"))
