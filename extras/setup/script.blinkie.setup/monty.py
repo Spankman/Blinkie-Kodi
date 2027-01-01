@@ -1019,6 +1019,7 @@ def launch():
             self.setProperty("MontyAccent",getattr(self,"score_accent","maroon") if self.last_tile==109 else slip_accent(self.last_tile-100))
             self.setProperty("MontyScore","true" if headers==("Category","V6","V7") else "false")
             self.setProperty("MontyResults","true" if headers==("Meeting","Selection","Result") else "false")
+            self.setProperty("MontyResultsSummary","true" if headers==("","Official totals","") else "false")
             self.getControl(120).setLabel(title)
             self.getControl(140).setLabel(subtitle)
             for j,value in enumerate(headers):
@@ -1028,6 +1029,12 @@ def launch():
                 for j,value in enumerate(row[:4]):
                     self.getControl(150+i*4+j).setLabel(value)
                 self.getControl(180+i).setLabel(row[4] if len(row)>4 else "")
+                if headers==("Meeting","Selection","Result"):
+                    for j,value in enumerate(row[:4]):
+                        self.getControl(300+i*4+j).setLabel(("Paid "+value) if j==3 and value and value!="Related selection" else value)
+                if headers==("","Official totals",""):
+                    self.getControl(320+i*2).setLabel(row[1])
+                    self.getControl(321+i*2).setLabel(row[3])
             identities=[]
             for i in range(5):
                 row=rows[i] if i<len(rows) else ("","","","")
