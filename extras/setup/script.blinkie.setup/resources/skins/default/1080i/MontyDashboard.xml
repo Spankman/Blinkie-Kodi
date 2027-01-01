@@ -144,7 +144,7 @@
       <width>390</width>
       <height>49</height>
       <font>font20_title</font>
-      <label>Daily qualifying selections</label>
+      <label>Today’s qualifying selections</label>
       <textcolor>FF484848</textcolor>
       <aligny>center</aligny>
       <scroll>true</scroll>
@@ -186,7 +186,7 @@
       <width>390</width>
       <height>49</height>
       <font>font20_title</font>
-      <label>Place selections</label>
+      <label>Today’s best place selections</label>
       <textcolor>FF484848</textcolor>
       <aligny>center</aligny>
       <scroll>true</scroll>
@@ -270,7 +270,7 @@
       <width>390</width>
       <height>49</height>
       <font>font20_title</font>
-      <label>Top selections</label>
+      <label>Today’s top selections</label>
       <textcolor>FF484848</textcolor>
       <aligny>center</aligny>
       <scroll>true</scroll>
@@ -312,7 +312,7 @@
       <width>390</width>
       <height>49</height>
       <font>font20_title</font>
-      <label>Published selections</label>
+      <label>Today’s published selections</label>
       <textcolor>FF484848</textcolor>
       <aligny>center</aligny>
       <scroll>true</scroll>
@@ -354,7 +354,7 @@
       <width>390</width>
       <height>49</height>
       <font>font20_title</font>
-      <label>Value selections</label>
+      <label>Today’s value selections</label>
       <textcolor>FF484848</textcolor>
       <aligny>center</aligny>
       <scroll>true</scroll>
@@ -394,12 +394,24 @@
       <left>510</left>
       <top>780</top>
       <width>390</width>
-      <height>49</height>
+      <height>25</height>
       <font>font20_title</font>
-      <label>Quinellas, trifectas and first fours</label>
+      <label>Today’s best quinellas, trifectas</label>
       <textcolor>FF484848</textcolor>
       <aligny>center</aligny>
-      <scroll>true</scroll>
+      <scroll>false</scroll>
+      <visible>!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)</visible>
+    </control>
+    <control type="label">
+      <left>510</left>
+      <top>805</top>
+      <width>390</width>
+      <height>25</height>
+      <font>font20_title</font>
+      <label>and first fours</label>
+      <textcolor>FF484848</textcolor>
+      <aligny>center</aligny>
+      <scroll>false</scroll>
       <visible>!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)</visible>
     </control>
     <control type="button" id="108">
