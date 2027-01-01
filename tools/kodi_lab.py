@@ -395,6 +395,54 @@ def run():
             raw_frames=[subprocess.check_output(["convert",str(frame),"-crop",crop_dog,"+repage","-depth","8","rgb:-"],timeout=15) for frame in frames]
             delta=max(sum(1 for a,b in zip(raw_frames[0],r) if abs(a-b)>20) for r in raw_frames[1:])
             check("home_"+name+"_portrait_motion",delta>50,delta)
+        # Home tile, preview, persisted dark palette, Monty inheritance, reset.
+        rpc("Input.Up")
+        rpc("Input.Right")
+        current=eventually(focused,lambda value:value=="Personalise Appearance",seconds=15)
+        check("appearance_home_tile",current=="Personalise Appearance",current)
+        rpc("Input.Select")
+        current=eventually(focused,lambda value:value=="Soft grey",seconds=15)
+        check("appearance_dialog_open",current=="Soft grey",current)
+        for direction in ("Down","Down","Right","Right"):
+            rpc("Input."+direction)
+        check("appearance_black_preset",focused()=="Black",focused())
+        rpc("Input.Select")
+        subprocess.run(["import","-window","root",str(RESULTS/"appearance-preview.png")],check=True,timeout=15)
+        for direction in ("Down","Down","Down","Left"):
+            rpc("Input."+direction)
+        check("appearance_apply_focus",focused()=="Apply",focused())
+        rpc("Input.Select")
+        current=eventually(focused,lambda value:value=="Personalise Appearance",seconds=15)
+        check("appearance_return_home",current=="Personalise Appearance",current)
+        time.sleep(2)
+        dark_home=RESULTS/"appearance-dark-home.png"
+        subprocess.run(["import","-window","root",str(dark_home)],check=True,timeout=15)
+        check("appearance_dark_home_visible",light_fraction(dark_home)<.25,light_fraction(dark_home))
+        rpc("Input.Down")
+        rpc("Input.Right")
+        check("appearance_monty_focus",focused()=="Monty Racing",focused())
+        rpc("Input.Select")
+        eventually(focused,lambda value:value=="RMA",seconds=25)
+        dark_monty=RESULTS/"appearance-dark-monty.png"
+        subprocess.run(["import","-window","root",str(dark_monty)],check=True,timeout=15)
+        check("appearance_dark_monty_visible",light_fraction(dark_monty)<.20,light_fraction(dark_monty))
+        rpc("Input.Back")
+        eventually(focused,lambda value:value=="Monty Racing",seconds=15)
+        for direction in ("Left","Up","Right"):
+            rpc("Input."+direction)
+        rpc("Input.Select")
+        eventually(focused,lambda value:value=="Soft grey",seconds=15)
+        for direction in ("Down","Down","Down","Down","Down"):
+            rpc("Input."+direction)
+        check("appearance_restore_default_focus",focused()=="Restore default",focused())
+        rpc("Input.Select")
+        rpc("Input.Right")
+        rpc("Input.Select")
+        eventually(focused,lambda value:value=="Personalise Appearance",seconds=15)
+        # Return to default Home focus before the rest of the regression.
+        if focused()=="Personalise Appearance":
+            rpc("Input.Down")
+        check("appearance_reset_home_focus",focused()=="Home",focused())
         rpc("Input.Right")
         current=eventually(focused,lambda value:value=="Monty Racing",seconds=15)
         check("home_remote_monty_tile",current=="Monty Racing",current)
