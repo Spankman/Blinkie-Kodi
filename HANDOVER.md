@@ -17,7 +17,7 @@ Copy this for each entry:
 
 ## 1 January 2027: Monty screens now match Monty's slips (Claude)
 
-**Version:** Live TV Setup add-on 0.1.32. The skin version is unchanged. Not published until Ferg says yes.
+**Pull request:** #47. **Version:** Live TV Setup add-on 0.1.32. The skin version is unchanged. Not published until Ferg says yes.
 
 **What changed**
 
@@ -38,9 +38,9 @@ Copy this for each entry:
 
 **Watch out for**
 
-- Pull request #46 (ChatGPT, skin 0.8.9) also edits `tools/build.py`, `tools/kodi_lab.py` and `build.yml`, on different lines. Whichever goes second should bring in the other first.
+- Pull request #46 (ChatGPT, skin 0.8.9) was merged while this was being built. It is already included here.
 - The rollback copy of setup 0.1.31 is checked by version only. Pin its SHA-256 in `build.yml` like the others if you can download it.
 
-## Before 1 January 2027 (ChatGPT)
+## Up to 1 January 2027 (ChatGPT)
 
-Blinkie up to 0.8.8 was built before this log existed. See the closed pull requests, `README.md` and issue #1.
+Blinkie up to skin 0.8.9 was built before this log existed. See the closed pull requests, `README.md` and issue #1.
