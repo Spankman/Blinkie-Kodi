@@ -228,7 +228,7 @@ def safe_path(path, day):
                "daily-roughies/{}.json", "owner-system/{}.json", "slips/{}.json",
                "scorecards/{}.json")
     return path in {p.format(day) for p in allowed} or bool(re.fullmatch(
-        r"runs/" + re.escape(day) + r"/[A-Za-z0-9_-]+/(?:day-board|traditional-best-bets)\.txt", path))
+        r"runs/" + re.escape(day) + r"/[A-Za-z0-9_-]+/(?:(?:day-board|traditional-best-bets)\.txt|forecast\.json)", path))
 
 def clean(value):
     # Prevent remote data from becoming Kodi markup or control codes.
@@ -295,6 +295,41 @@ class Archive:
         if hashlib.sha256(data).hexdigest() != digest:
             raise Unavailable("Board hash mismatch; refresh after publication")
         return data
+
+    def full_ranked(self, race, assessment):
+        """Read only full forecast hash-bound to the same indexed V6 run."""
+        run = assessment.get("run_id")
+        if not isinstance(run, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", run):
+            raise Unavailable("No matching published run")
+        index = self.ledger("daily/{}/latest.json".format(self.day), "monty.private-result-index.v1")
+        path = "runs/{}/{}/forecast.json".format(self.day, run)
+        digest = index.get("forecast_sha256")
+        if (index.get("status") != "COMPLETED_ASSESSMENTS" or index.get("run_id") != run
+                or index.get("forecast_path") != path or not isinstance(digest, str)
+                or not re.fullmatch(r"[0-9a-f]{64}", digest)):
+            raise Unavailable("Matching full forecast not published")
+        raw = self.read(path)
+        if hashlib.sha256(raw).hexdigest() != digest:
+            raise Unavailable("Forecast hash mismatch")
+        try:
+            obj = json.loads(raw)
+            if (obj.get("schema") != "monty.operations.v1" or obj.get("date") != self.day
+                    or obj.get("run_id") != run or obj.get("status") != "COMPLETED_ASSESSMENTS"):
+                raise ValueError()
+            matches = [r for r in obj.get("races", []) if isinstance(r, dict) and _race_matches(r, race)
+                       and r.get("country") == "AU" and r.get("scheduled_start") == race.get("scheduled_start")]
+            if len(matches) != 1:
+                raise ValueError()
+            r = matches[0]
+            v = r.get("models", {}).get("V6", {})
+            if v.get("status") != "SCORED" or v.get("model_version") != "V6" or not isinstance(v.get("ranked_runners"), list):
+                raise ValueError()
+            # Exclude all explicit scratchings from the same race snapshot.
+            scratched = {str(p.get("number")) for p in r.get("scratchings", []) if isinstance(p, dict)}
+            return valid_ranked({"ranked":[p for p in v["ranked_runners"] if isinstance(p, dict)
+                                           and str(p.get("number")) not in scratched]})
+        except (ValueError, TypeError, AttributeError):
+            raise Unavailable("Unrecognised full forecast") from None
 
     def board(self, name):
         data = self.board_bytes(name)
@@ -379,6 +414,13 @@ def slip_accent(key):
     return {1: "green", 2: "blue", 8: "charcoal"}.get(key, "maroon")
 
 
+def roughie_odds(p):
+    try:
+        return isinstance(p, dict) and 10 <= float(p.get("odds")) < 10000
+    except (TypeError, ValueError):
+        return False
+
+
 def valid_ranked(assessment):
     """Published V6 order only; exclude invalid/explicitly scratched runners."""
     result, seen = [], set()
@@ -440,7 +482,7 @@ def single_race_slip(archive, race, now=None):
     # Prefer the race assessment's own published roughie. A daily qualified
     # roughie for the exact race is an explicitly labelled fallback.
     roughies = a.get("roughies", []) if a.get("status") == "SCORED" else []
-    p = next((p for p in roughies if isinstance(p, dict) and str(p.get("number")) not in used), None)
+    p = next((p for p in roughies if roughie_odds(p) and str(p.get("number")) not in used), None)
     if p:
         cards[2] = (_pick_text(p), "Race assessment  |  " + _price_note(a.get("prices_expire_at"), now))
         used.add(str(p.get("number")))
@@ -450,7 +492,7 @@ def single_race_slip(archive, race, now=None):
             cards[2] = unavailable
         else:
             p = _latest_for_race(ledger.get("picks", []), race, "V6")
-            if p and str(p.get("number")) not in used:
+            if roughie_odds(p) and str(p.get("number")) not in used:
                 cards[2] = (_pick_text(p), clean(p.get("qualification")) + "  |  " + _price_note(p.get("price_valid_until"), now))
                 used.add(str(p.get("number")))
     slips = optional("slips/{}.json", "monty.slip-runs.v1")
@@ -489,11 +531,22 @@ def single_race_slip(archive, race, now=None):
                 cards[2] = (_pick_text(q), "Rank-only / relaxed  |  " + quote)
                 used.add(str(q["number"]))
             else:
-                q = next((q for q in ranked if str(q["number"]) not in used), None)
+                # The compact index may show only four runners. Retrieve the
+                # exact same run's checksum-verified full ranking on demand.
+                full_available = False
+                try:
+                    full = archive.full_ranked(race, a)
+                    if isinstance(full, list):
+                        full_available = True
+                        q = next((q for q in full if roughie_odds(q) and str(q["number"]) not in used), None)
+                except Unavailable:
+                    pass
                 if q:
-                    cards[2] = (_pick_text(q), "Rank-only alternate below $10; not a roughie")
+                    cards[2] = (_pick_text(q), "Full V6 rank / relaxed  |  " + quote)
+                    used.add(str(q["number"]))
                 else:
-                    cards[2] = ("No ranked outsider available", "Published rankings are limited")
+                    cards[2] = ("No qualifying roughie", "No $10+ runner in published field" if full_available
+                                else "No $10+ runner in available ranks")
         if cards[3] in (blank, unavailable):
             primary = a.get("selections", [])[0]
             candidates = [q for q in ranked if str(q["number"]) != str(primary.get("number"))]
@@ -638,7 +691,8 @@ def slip_rows(archive,key):
     elif key==6:
         o=archive.ledger("daily-roughies/{}.json".format(day),"monty.daily-roughies-ledger.v1")
         for p in _dedup(o.get("picks",[])):
-            rows.append((_label_race(p),_horse(p),_price_value(p.get("odds")),clean(p.get("model_version"))+" · "+clean(p.get("qualification"))))
+            if roughie_odds(p):
+                rows.append((_label_race(p),_horse(p),_price_value(p.get("odds")),clean(p.get("model_version"))+" · "+clean(p.get("qualification"))))
     else:
         raise Unavailable("No structured published slip")
     return TILES[key][0]+" — "+day,notice,rows
