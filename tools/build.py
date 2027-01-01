@@ -27,7 +27,7 @@ GROUP_INSTALLERS = tuple(
 )
 
 SETUP_ID = "script.blinkie.setup"
-SETUP_ZIP = SETUP_ID + "-0.1.31.zip"
+SETUP_ZIP = SETUP_ID + "-0.1.32.zip"
 
 def package(folder, dest):
     dest.parent.mkdir(parents=True, exist_ok=True)
