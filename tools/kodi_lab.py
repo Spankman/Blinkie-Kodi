@@ -232,7 +232,7 @@ def inject_synthetic_monty():
     race2["assessments"] = [dict(assessment,race="4",scheduled_start=race2["scheduled_start"],selections=[runner("5","Fixture Next",5.5)],
                                  ranked=[runner("5","Fixture Next",5.5),runner("6","Fixture Alternate",7.0),runner("8","Fixture Roughie",15)])]
     # Both engines share the same snapshot; the challenger has a stronger
-    # probability and should win the TV card without a model label.
+    # probability and should win the TV card with V7 in the subtext.
     challenger=dict(runner("9","Fixture Challenger",3.8),probability=.44)
     race2["assessments"].append(dict(race2["assessments"][0],model="V7",classification="RESEARCH ONLY",
         selections=[challenger],ranked=[challenger,runner("5","Fixture Next",5.5),runner("6","Fixture Alternate",7.0),runner("8","Fixture Roughie",15)]))
@@ -253,6 +253,10 @@ def inject_synthetic_monty():
                "daily-roughies/"+day+".json":{"schema":"monty.daily-roughies-ledger.v1","picks":[horse]},
                "scorecards/cumulative.json":{"schema":"monty.scorecard-rollup.v1","simple":{"periods":{"daily/"+day:{"daily":{"V6":score,"V7":score},"individual":{"V6":score,"V7":score}}}}},
                "owner-system/"+day+".json":{"schema":"monty.owner-system-ledger.v1","picks":[dict(race,number="2",horse="Fixture Best",odds=3.5,model_version="V6")]}}
+    words="LIGHT BLUE, BLACK SLEEVES, CERISE ARMBANDS AND CAP"
+    ledgers["silks/"+day+".json"]={"schema":"monty.silks.v1","date":day,"races":{"fixture park|3":{"2":["Fixture Best",words],"4":["Fixture Sweet","RED, WHITE SLEEVES"]},"fixture park|4":{"9":["Fixture Challenger","GREEN, WHITE CAP"],"8":["Fixture Roughie",words]}}}
+    date=dt.date.fromisoformat(day)
+    ticket=("MONTY RACING\\nRESULTS TICKET\\nSWEET SPOT & ROUGHIES\\n"+f"{date:%A} {date.day} {date:%B %Y}"+"\\n\\nSWEET SPOT · $4–$10\\nFixture Park R3 → — 4. Fixture Sweet $6.50 · WON · paid $6.50\\n\\n1 won · 0 placed · from 1\\nIN MONTY WE TRUST").encode()
     class Fixture:
         def open(self, request, timeout):
             path = request.full_url.split("/contents/",1)[1].split("?",1)[0]
@@ -262,6 +266,8 @@ def inject_synthetic_monty():
                 return io.BytesIO(boards[path.rsplit("/",1)[1]])
             if path == root+"forecast.json":
                 return io.BytesIO(forecast_bytes)
+            if path == "results/"+day+".txt":
+                return io.BytesIO(ticket)
             if path in ledgers:
                 return io.BytesIO(json.dumps(ledgers[path]).encode())
             raise OSError("Synthetic lab only")

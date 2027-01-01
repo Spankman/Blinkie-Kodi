@@ -226,7 +226,7 @@ def safe_path(path, day):
         return True
     allowed = ("daily/{}/latest.json", "index/{}.json", "sweet-spot/{}.json",
                "daily-roughies/{}.json", "owner-system/{}.json", "slips/{}.json",
-               "scorecards/{}.json")
+               "scorecards/{}.json", "silks/{}.json", "results/{}.txt", "results/{}-place.txt", "results/{}-at.txt")
     return path in {p.format(day) for p in allowed} or bool(re.fullmatch(
         r"runs/" + re.escape(day) + r"/[A-Za-z0-9_-]+/(?:(?:day-board|traditional-best-bets)\.txt|forecast\.json)", path))
 
@@ -423,8 +423,6 @@ def confidence_arrow(category, entry, rank_only=False):
     if tier in ("STANDARD", "OFFICIAL", "QUALIFIED"):
         return "↑"
     if category == "roughie":
-        if not (rank_only or tier in ("RELAXED", "PROVISIONAL", "LOWER CONFIDENCE")):
-            return ""
         try:
             ev = entry.get("numerical_expected_value")
             if ev is None:
@@ -498,7 +496,7 @@ def _assessment_pair(race):
     return latest
 
 
-def single_race_slip(archive, race, now=None):
+def single_race_slip(archive, race, now=None, identities=None):
     """Compare published model selections, not race outcomes or recomputed forecasts."""
     now = now or dt.datetime.now(dt.timezone.utc)
     assessments = _assessment_pair(race)
@@ -562,8 +560,10 @@ def single_race_slip(archive, race, now=None):
     def put(i, candidate, category):
         p,a,source,rank_only=candidate
         quote=_price_note(source.get("price_valid_until") or a.get("prices_expire_at"),now)
-        cards[i]=(_pick_text(p), ("Ranked alternative  |  " if rank_only else "")+quote)
-        arrows[i]=confidence_arrow(category,source,rank_only=rank_only)
+        cards[i]=(_pick_text(p), model_note(a, ("Ranked alternative  |  " if rank_only else "")+quote))
+        arrows[i]=confidence_arrow(category,dict(p, **source),rank_only=rank_only)
+        if identities is not None:
+            identities[i]=[p]
         used.add(str(p["number"]))
 
     best=choose([record(a["selections"][0],a,a) for a in active
@@ -640,7 +640,9 @@ def single_race_slip(archive, race, now=None):
     p=max(candidates,key=exotic_score,default=None)
     if p:
         numbers=" – ".join(clean(q["number"]) for q in p["legs"])
-        cards[3]=(clean(p["kind"]).replace("_"," ").title()+"  |  "+numbers,"Published exotic  |  Historical / unverified quote")
+        cards[3]=(clean(p["kind"]).replace("_"," ").title()+"  |  "+numbers,model_note(p,"Published exotic  |  Historical / unverified quote"))
+        if identities is not None:
+            identities[3]=p["legs"]
         arrows[3]=confidence_arrow("exotic",p)
     elif best:
         primary,a,_,_=best
@@ -656,9 +658,22 @@ def single_race_slip(archive, race, now=None):
                 else:
                     break
             kind={2:"Quinella",3:"Boxed trifecta",4:"Boxed first four"}[len(legs)]
-            cards[3]=(kind+"  |  "+" – ".join(clean(q["number"]) for q in legs),"Ranked alternative  |  Check prices")
+            cards[3]=(kind+"  |  "+" – ".join(clean(q["number"]) for q in legs),model_note(a,"Ranked alternative  |  Check prices"))
+            if identities is not None:
+                identities[3]=legs
             arrows[3]=confidence_arrow("exotic",{},rank_only=True)
     return title,subtitle,[(arrow_label(value,arrows[i]), note) for i,(value,note) in enumerate(cards)]
+
+# Owner-confirmed incorrect meeting in the published 1 January card.
+# Date-scoped only: no permanent venue blacklist.
+REPORTED_INVALID_MEETINGS = {"2027-01-01": {"gatton"}}
+
+def race_on_day(r, day):
+    start=_utc(r.get("scheduled_start"))
+    return (start is not None and start.astimezone(BRISBANE).date().isoformat()==day
+            and (not r.get("date") or r["date"]==day)
+            and str(r.get("meeting","")).strip().casefold() not in REPORTED_INVALID_MEETINGS.get(day,set())
+            and str(r.get("status","")).upper() not in ("ABANDONED","CANCELLED","CANCELED"))
 
 def next_race(archive, now=None, after=None):
     now = now or dt.datetime.now(dt.timezone.utc)
@@ -667,7 +682,7 @@ def next_race(archive, now=None, after=None):
     cutoff = _utc(after.get("scheduled_start")) if after else None
     previous = (cutoff, clean(after.get("meeting")), clean(after.get("race"))) if cutoff and cutoff > now else None
     for r in o.get("races", {}).values():
-        if not isinstance(r, dict) or r.get("country", "AU") != "AU":
+        if not isinstance(r, dict) or r.get("country", "AU") != "AU" or not race_on_day(r,archive.day):
             continue
         start = _utc(r.get("scheduled_start"))
         if start and start > now and r.get("meeting") and r.get("race"):
@@ -734,6 +749,10 @@ def _dedup(rows):
             result[k]=(run,p)
     return [p for _,p in result.values()]
 
+def model_note(p,note=""):
+    model=next((p.get(k) for k in ("model","model_version","engine") if p.get(k) in ("V6","V7")),None)
+    return "  |  ".join(x for x in (model,note) if x)
+
 def slip_rows(archive,key):
     day=archive.day
     notice="Published selections · historical prices — recheck"
@@ -741,7 +760,7 @@ def slip_rows(archive,key):
     if key==1:
         o=archive.ledger("owner-system/{}.json".format(day),"monty.owner-system-ledger.v1")
         for p in _dedup(o.get("picks",[])):
-            rows.append((_label_race(p),arrow_label(_horse(p),confidence_arrow("adelaide",p)),_price_value(p.get("odds")),""))
+            rows.append((_label_race(p),arrow_label(_horse(p),confidence_arrow("adelaide",p)),_price_value(p.get("odds")),model_note(p)))
     elif key in (2,7,8):
         field={2:"best_place",7:"best_exotics",8:"black_book"}[key]
         records=_dedup([dict(p,run_no=g["run_no"]) for g in _runs(archive) for p in g.get(field,[]) if isinstance(p,dict)])
@@ -750,7 +769,7 @@ def slip_rows(archive,key):
                 legs=p.get("legs",[])
                 numbers=" – ".join(clean(q.get("number")) for q in legs if isinstance(q,dict))
                 names=" · ".join(_horse(q) for q in legs if isinstance(q,dict))
-                rows.append((_label_race(p),arrow_label(clean(p.get("kind")).title(),confidence_arrow("exotic",p)),numbers,names or "Published exotic"))
+                rows.append((_label_race(p),arrow_label(clean(p.get("kind")).title(),confidence_arrow("exotic",p)),numbers,model_note(p,names or "Published exotic")))
             else:
                 note="Tracked runner today"
                 if key==2:
@@ -759,7 +778,7 @@ def slip_rows(archive,key):
                     if type(chance) in (int,float) and 0<=chance<=1:bits.append(format(chance*100,".0f")+"% top-3")
                     if type(value) in (int,float):bits.append("value "+format(value*100,"+.0f")+"%")
                     note=" · ".join(bits) or "Estimated place quote"
-                rows.append((_label_race(p),arrow_label(_horse(p),confidence_arrow("place" if key==2 else "blackbook",p)),_price_value(p.get("place_price") if key==2 else p.get("odds")),note))
+                rows.append((_label_race(p),arrow_label(_horse(p),confidence_arrow("place" if key==2 else "blackbook",p)),_price_value(p.get("place_price") if key==2 else p.get("odds")),model_note(p,note)))
         if key==8:
             notice="Today's published tracked runners only"
         elif key==2:
@@ -780,7 +799,7 @@ def slip_rows(archive,key):
                 m=re.fullmatch(r"#([0-9]+)\s+(.+?)\s+\$([0-9]+(?:\.[0-9]+)?)(?:\s+.*)?",line)
                 if m:
                     tier=next((t for t in ("RELAXED","PROVISIONAL","STANDARD","OFFICIAL","QUALIFIED") if re.search(r"\b"+t+r"\b",qualifier.upper())), "")
-                    rows.append((meeting+" "+race,arrow_label(m.group(1)+". "+clean(m.group(2)),confidence_arrow("best",{"qualification":tier})),_price_value(m.group(3)),""))
+                    rows.append((meeting+" "+race,arrow_label(m.group(1)+". "+clean(m.group(2)),confidence_arrow("best",{"qualification":tier})),_price_value(m.group(3)),model_note({"model":next((v for v in ("V6","V7") if re.search(r"\b"+v+r"\b",qualifier)),None)})))
                     race=None
         if not rows:
             raise Unavailable("Verified Best Bets board has no supported selection rows")
@@ -789,14 +808,15 @@ def slip_rows(archive,key):
         for p in _dedup(o.get("picks",[])):
             q=[x for x in p.get("selections",[]) if str(x.get("number"))==str(p.get("primary_number"))]
             if len(q)==1:
-                rows.append((_label_race(p),arrow_label(_horse(q[0]),confidence_arrow("sweet",p)),_price_value(q[0].get("odds")),""))
+                rows.append((_label_race(p),arrow_label(_horse(q[0]),confidence_arrow("sweet",p)),_price_value(q[0].get("odds")),model_note(p)))
     elif key==6:
         o=archive.ledger("daily-roughies/{}.json".format(day),"monty.daily-roughies-ledger.v1")
         for p in _dedup(o.get("picks",[])):
             if roughie_odds(p):
-                rows.append((_label_race(p),arrow_label(_horse(p),confidence_arrow("roughie",p)),_price_value(p.get("odds")),""))
+                rows.append((_label_race(p),arrow_label(_horse(p),confidence_arrow("roughie",p)),_price_value(p.get("odds")),model_note(p)))
     else:
         raise Unavailable("No structured published slip")
+    rows=[r for r in rows if r[0].rsplit(" R",1)[0].casefold() not in REPORTED_INVALID_MEETINGS.get(day,set())]
     return TILES[key][0]+" — "+day,notice,rows
 
 SCORE_ROWS=(("best_bets","Best Bets"),("roughies","Roughies"),("quinellas","Quinellas"),
@@ -811,6 +831,60 @@ def _score_cell(row):
     rate=row.get("strike_rate")
     pct=format(rate*100,".1f")+"%" if type(rate) in (int,float) and 0<=rate<=1 else "—"
     return "{}/{} · {}".format(w,s,pct), "{} selections".format(n)
+
+def result_ticket_pages(archive, suffix=""):
+    if suffix not in ("","-place","-at"):
+        raise Unavailable("Unsupported results ticket")
+    try:
+        raw=archive.read("results/"+archive.day+suffix+".txt").decode("utf-8")
+    except UnicodeError:
+        raise Unavailable("Unreadable results ticket") from None
+    lines=raw.splitlines()
+    day=dt.date.fromisoformat(archive.day)
+    expected=f"{day:%A} {day.day} {day:%B %Y}"
+    if len(lines)<5 or lines[:2]!=["MONTY RACING","RESULTS TICKET"] or lines[3]!=expected:
+        raise Unavailable("Wrong-date or unrecognised published results ticket")
+    sections=[]
+    heading=None
+    rows=[]
+    summary=None
+    previous=""
+    for line in lines[4:]:
+        if not line.strip() or line.strip()=="IN MONTY WE TRUST":
+            continue
+        if re.match(r"^\d+ (?:won|placed)\b",line):
+            summary=line
+            continue
+        m=re.match(r"^(.+? R\d+)(?: ([↑→↓]|AT))? — (.+?) · (.+)$",line)
+        if m:
+            meeting,arrow,selection,result=m.groups()
+            previous=meeting
+            result,sep,paid=result.partition(" · paid ")
+            rows.append((clean(meeting),arrow_label(clean(selection),arrow if arrow in ("↑","→","↓") else ""),clean(result),clean(paid) if sep else ""))
+        elif line.startswith("    ") and previous:
+            selection,sep,result=line.strip().partition(" · ")
+            rows.append((clean(previous),clean(selection),clean(result) if sep else "", "Related selection"))
+        elif line==line.upper() and not line.startswith(" "):
+            if heading:
+                sections.append((heading,rows))
+            heading=clean(line)
+            rows=[]
+            previous=""
+        elif heading:
+            rows.append(("",clean(line),"",""))
+    if heading:
+        sections.append((heading,rows))
+    pages=[]
+    for section,rows in sections:
+        for i in range(0,len(rows),5):
+            pages.append(("Results ticket · "+clean(lines[2]),archive.day+" · "+section,rows[i:i+5],("Meeting","Selection","Result")))
+    if summary:
+        bits=summary.split(" · ")
+        sr=[("",clean(bits[i]),"",clean(bits[i+1]) if i+1<len(bits) else "") for i in range(0,len(bits),2)]
+        pages.extend(("Results ticket · Summary",archive.day+" · "+clean(lines[2]),sr[i:i+5],("","Official totals","")) for i in range(0,len(sr),5))
+    if not pages:
+        raise Unavailable("No published results rows")
+    return pages
 
 def scorecard_pages(archive, period):
     o=archive.ledger("scorecards/cumulative.json","monty.scorecard-rollup.v1")
@@ -902,13 +976,50 @@ def launch():
         stop_poll = None
         ticker = None
 
+        def silk_image(self, archive, meeting, race, p):
+            # Private data stays in memory; only colour-rendered PNGs on disk.
+            try:
+                import monty_silks
+                import xbmcvfs
+                cache=getattr(self,"silk_cache",{})
+                if archive.day not in cache:
+                    cache={archive.day:{}}
+                    self.silk_cache=cache
+                    cache[archive.day]=archive.ledger("silks/"+archive.day+".json","monty.silks.v1").get("races",{})
+                words=monty_silks.find(cache[archive.day],meeting,race,p.get("number"),p.get("horse"))
+                if not words:
+                    return ""
+                folder=Path(xbmcvfs.translatePath(xbmcaddon.Addon().getAddonInfo("profile")))/"monty-silks"
+                folder.mkdir(parents=True,exist_ok=True)
+                name=folder/(hashlib.sha256(("v1:"+words).encode()).hexdigest()+".png")
+                if not name.exists():
+                    png=monty_silks.jacket(words)
+                    if not png:return ""
+                    name.write_bytes(png)
+                return str(name)
+            except Exception:
+                return ""
+
+        def set_silks(self, rows, archive):
+            # Clear stale graphics before changing race/page.
+            any_image=False
+            for i in range(5):
+                meeting,race,picks=rows[i] if i<len(rows) else ("","",[])
+                for j in range(4):
+                    image=self.silk_image(archive,meeting,race,picks[j]) if j<len(picks) else ""
+                    self.setProperty("MontySilk{}{}".format(i,j),image)
+                    any_image=any_image or bool(image)
+            self.setProperty("MontySilkCredit","Silks: Krok Odds" if any_image else "")
+
         def show_page(self, number):
             self.page = max(0,min(number,len(self.pages)-1))
             title,subtitle,rows,headers=self.pages[self.page]
             self.clearProperty("MontySingle")
             self.setProperty("MontySheet","table")
-            self.setProperty("MontyAccent",slip_accent(self.last_tile-100))
-            self.setProperty("MontyScore","true" if self.last_tile==109 else "false")
+            self.setProperty("MontyAccent",getattr(self,"score_accent","maroon") if self.last_tile==109 else slip_accent(self.last_tile-100))
+            self.setProperty("MontyScore","true" if headers==("Category","V6","V7") else "false")
+            self.setProperty("MontyResults","true" if headers==("Meeting","Selection","Result") else "false")
+            self.setProperty("MontyResultsSummary","true" if headers==("","Official totals","") else "false")
             self.getControl(120).setLabel(title)
             self.getControl(140).setLabel(subtitle)
             for j,value in enumerate(headers):
@@ -918,6 +1029,20 @@ def launch():
                 for j,value in enumerate(row[:4]):
                     self.getControl(150+i*4+j).setLabel(value)
                 self.getControl(180+i).setLabel(row[4] if len(row)>4 else "")
+                if headers==("Meeting","Selection","Result"):
+                    for j,value in enumerate(row[:4]):
+                        self.getControl(300+i*4+j).setLabel(("Paid "+value) if j==3 and value and value!="Related selection" else value)
+                if headers==("","Official totals",""):
+                    self.getControl(320+i*2).setLabel(row[1])
+                    self.getControl(321+i*2).setLabel(row[3])
+            identities=[]
+            for i in range(5):
+                row=rows[i] if i<len(rows) else ("","","","")
+                meet=re.fullmatch(r"(.+) R(\d+)",row[0])
+                horse=re.match(r"(?:[↑→↓]\s+)?(?:\+\s+)?(\d+)\. (.+?)(?: \$[0-9].*)?$",row[1])
+                identities.append((meet[1],meet[2],[{"number":horse[1],"horse":horse[2]}]) if meet and horse else ("","",[]))
+                self.setProperty("MontyResultColor"+str(i),"FF26723D" if row[2].startswith("WON") else "FF343434")
+            self.set_silks(identities,getattr(self,"page_archive",self.archive))
             self.setProperty("MontyPageCount",str(len(self.pages)))
             self.getControl(128).setLabel("Page {} of {}".format(self.page+1,len(self.pages)))
             self.change_view("result",122)
@@ -1007,7 +1132,9 @@ def launch():
             race=next_race(self.archive, after=after)
             if not race:
                 raise Unavailable("No upcoming race in today's published Monty index")
-            title, subtitle, cards = single_race_slip(self.archive, race)
+            identities={}
+            title, subtitle, cards = single_race_slip(self.archive, race, identities=identities)
+            self.set_silks([(race["meeting"],race["race"],identities.get(i,[])) for i in range(4)],self.archive)
             self.getControl(120).setLabel(title)
             self.clearProperty("MontySheet")
             self.setProperty("MontySingle", "true")
@@ -1085,16 +1212,22 @@ def launch():
                 if key == 3:
                     self.show_single_race()
                     return
+                self.page_archive=self.archive
                 if key == 9:
                     yesterday = (dt.date.fromisoformat(self.archive.day) - dt.timedelta(days=1)).isoformat()
                     selected = dialog.select("Published scorecard", ["Today — " + self.archive.day,
-                                              "Previous day — " + yesterday, "Cumulative"])
+                                              "Previous day — " + yesterday, "Cumulative model performance",
+                                              "Previous day — Place Only", "Previous day — Adelaide Theory",
+                                              "Today — Place Only", "Today — Adelaide Theory"])
                     if selected < 0:
                         return
-                    period=("daily/"+self.archive.day,"daily/"+yesterday,"lifetime")[selected]
-                    subtitle,pages=scorecard_pages(self.archive,period)
-                    self.pages=[("Scorecard · "+title, ("Cumulative" if selected==2 else period[6:])+" | "+subtitle,
-                                 rows, ("Category","V6","V7")) for title,rows in pages]
+                    self.score_accent={3:"blue",4:"green",5:"blue",6:"green"}.get(selected,"maroon")
+                    if selected==2:
+                        subtitle,pages=scorecard_pages(self.archive,"lifetime")
+                        self.pages=[("Scorecard · "+title,"Cumulative | "+subtitle,rows,("Category","V6","V7")) for title,rows in pages]
+                    else:
+                        self.page_archive=self.archive if selected in (0,5,6) else Archive(self.archive._token,yesterday)
+                        self.pages=result_ticket_pages(self.page_archive,{3:"-place",4:"-at",5:"-place",6:"-at"}.get(selected,""))
                     self.show_page(0)
                     return
                 title,subtitle,rows=slip_rows(self.archive,key)

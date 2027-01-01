@@ -221,7 +221,7 @@ def validate_setup_package(package):
     # Explicit allowlist: the runtime depends on Monty as well as the
     # pre-existing setup modules. Never accept arbitrary new packaged files.
     modules = ("default.py", "channelinfo.py", "health.py", "duplicates.py",
-               "smart.py", "lineup.py", "monty.py", "racing_sources.py")
+               "smart.py", "lineup.py", "monty.py", "monty_silks.py", "racing_sources.py")
     expected = {f"{SETUP_ID}/{name}" for name in
                 ("addon.xml", *modules, "resources/blinkie-live-tv-back.xml",
                  "resources/skins/default/1080i/MontyDashboard.xml",

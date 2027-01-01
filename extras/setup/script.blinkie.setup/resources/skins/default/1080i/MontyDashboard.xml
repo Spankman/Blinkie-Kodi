@@ -706,9 +706,9 @@
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true)</visible>
     </control>
     <control type="label" id="131">
-      <left>65</left>
+      <left>130</left>
       <top>333</top>
-      <width>810</width>
+      <width>745</width>
       <height>51</height>
       <font>font32_title</font>
       <label />
@@ -749,9 +749,9 @@
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true)</visible>
     </control>
     <control type="label" id="133">
-      <left>65</left>
+      <left>130</left>
       <top>495</top>
-      <width>810</width>
+      <width>745</width>
       <height>51</height>
       <font>font32_title</font>
       <label />
@@ -792,9 +792,9 @@
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true)</visible>
     </control>
     <control type="label" id="135">
-      <left>65</left>
+      <left>130</left>
       <top>657</top>
-      <width>810</width>
+      <width>745</width>
       <height>51</height>
       <font>font32_title</font>
       <label />
@@ -981,7 +981,7 @@
       <font>font32_title</font>
       <label />
       <textcolor>FF101010</textcolor>
-      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table)</visible>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + !String.IsEqual(Window.Property(MontyResults),true) + !String.IsEqual(Window.Property(MontyResultsSummary),true)</visible>
     </control>
     <control type="label" id="142">
       <left>285</left>
@@ -991,7 +991,7 @@
       <font>font32_title</font>
       <label />
       <textcolor>FF101010</textcolor>
-      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table)</visible>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + !String.IsEqual(Window.Property(MontyResults),true) + !String.IsEqual(Window.Property(MontyResultsSummary),true)</visible>
     </control>
     <control type="label" id="143">
       <left>615</left>
@@ -1001,7 +1001,7 @@
       <font>font32_title</font>
       <label />
       <textcolor>FF101010</textcolor>
-      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table)</visible>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + !String.IsEqual(Window.Property(MontyResults),true) + !String.IsEqual(Window.Property(MontyResultsSummary),true)</visible>
     </control>
     <control type="image">
       <left>57</left>
@@ -1014,13 +1014,13 @@
     <control type="label" id="150">
       <left>60</left>
       <top>348</top>
-      <width>220</width>
+      <width>170</width>
       <height>46</height>
       <font>font27</font>
       <label />
       <textcolor>FF202020</textcolor>
       <scroll>true</scroll>
-      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table)</visible>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + !String.IsEqual(Window.Property(MontyResults),true) + !String.IsEqual(Window.Property(MontyResultsSummary),true)</visible>
     </control>
     <control type="label" id="151">
       <left>285</left>
@@ -1031,7 +1031,7 @@
       <label />
       <textcolor>FF101010</textcolor>
       <scroll>true</scroll>
-      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table)</visible>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + !String.IsEqual(Window.Property(MontyResults),true) + !String.IsEqual(Window.Property(MontyResultsSummary),true)</visible>
     </control>
     <control type="label" id="152">
       <left>615</left>
@@ -1040,9 +1040,9 @@
       <height>46</height>
       <font>font32_title</font>
       <label />
-      <textcolor>FF242424</textcolor>
+      <textcolor>$INFO[Window.Property(MontyResultColor0)]</textcolor>
       <scroll>true</scroll>
-      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table)</visible>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + !String.IsEqual(Window.Property(MontyResults),true) + !String.IsEqual(Window.Property(MontyResultsSummary),true)</visible>
     </control>
     <control type="label" id="153">
       <left>285</left>
@@ -1053,7 +1053,7 @@
       <label />
       <textcolor>FF484848</textcolor>
       <scroll>true</scroll>
-      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table)</visible>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + !String.IsEqual(Window.Property(MontyResults),true) + !String.IsEqual(Window.Property(MontyResultsSummary),true)</visible>
     </control>
     <control type="image">
       <left>42</left>
@@ -1074,13 +1074,13 @@
     <control type="label" id="154">
       <left>60</left>
       <top>456</top>
-      <width>220</width>
+      <width>170</width>
       <height>46</height>
       <font>font27</font>
       <label />
       <textcolor>FF202020</textcolor>
       <scroll>true</scroll>
-      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table)</visible>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + !String.IsEqual(Window.Property(MontyResults),true) + !String.IsEqual(Window.Property(MontyResultsSummary),true)</visible>
     </control>
     <control type="label" id="155">
       <left>285</left>
@@ -1091,7 +1091,7 @@
       <label />
       <textcolor>FF101010</textcolor>
       <scroll>true</scroll>
-      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table)</visible>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + !String.IsEqual(Window.Property(MontyResults),true) + !String.IsEqual(Window.Property(MontyResultsSummary),true)</visible>
     </control>
     <control type="label" id="156">
       <left>615</left>
@@ -1100,9 +1100,9 @@
       <height>46</height>
       <font>font32_title</font>
       <label />
-      <textcolor>FF242424</textcolor>
+      <textcolor>$INFO[Window.Property(MontyResultColor1)]</textcolor>
       <scroll>true</scroll>
-      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table)</visible>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + !String.IsEqual(Window.Property(MontyResults),true) + !String.IsEqual(Window.Property(MontyResultsSummary),true)</visible>
     </control>
     <control type="label" id="157">
       <left>285</left>
@@ -1113,7 +1113,7 @@
       <label />
       <textcolor>FF484848</textcolor>
       <scroll>true</scroll>
-      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table)</visible>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + !String.IsEqual(Window.Property(MontyResults),true) + !String.IsEqual(Window.Property(MontyResultsSummary),true)</visible>
     </control>
     <control type="image">
       <left>57</left>
@@ -1126,13 +1126,13 @@
     <control type="label" id="158">
       <left>60</left>
       <top>564</top>
-      <width>220</width>
+      <width>170</width>
       <height>46</height>
       <font>font27</font>
       <label />
       <textcolor>FF202020</textcolor>
       <scroll>true</scroll>
-      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table)</visible>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + !String.IsEqual(Window.Property(MontyResults),true) + !String.IsEqual(Window.Property(MontyResultsSummary),true)</visible>
     </control>
     <control type="label" id="159">
       <left>285</left>
@@ -1143,7 +1143,7 @@
       <label />
       <textcolor>FF101010</textcolor>
       <scroll>true</scroll>
-      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table)</visible>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + !String.IsEqual(Window.Property(MontyResults),true) + !String.IsEqual(Window.Property(MontyResultsSummary),true)</visible>
     </control>
     <control type="label" id="160">
       <left>615</left>
@@ -1152,9 +1152,9 @@
       <height>46</height>
       <font>font32_title</font>
       <label />
-      <textcolor>FF242424</textcolor>
+      <textcolor>$INFO[Window.Property(MontyResultColor2)]</textcolor>
       <scroll>true</scroll>
-      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table)</visible>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + !String.IsEqual(Window.Property(MontyResults),true) + !String.IsEqual(Window.Property(MontyResultsSummary),true)</visible>
     </control>
     <control type="label" id="161">
       <left>285</left>
@@ -1165,7 +1165,7 @@
       <label />
       <textcolor>FF484848</textcolor>
       <scroll>true</scroll>
-      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table)</visible>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + !String.IsEqual(Window.Property(MontyResults),true) + !String.IsEqual(Window.Property(MontyResultsSummary),true)</visible>
     </control>
     <control type="image">
       <left>42</left>
@@ -1186,13 +1186,13 @@
     <control type="label" id="162">
       <left>60</left>
       <top>672</top>
-      <width>220</width>
+      <width>170</width>
       <height>46</height>
       <font>font27</font>
       <label />
       <textcolor>FF202020</textcolor>
       <scroll>true</scroll>
-      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table)</visible>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + !String.IsEqual(Window.Property(MontyResults),true) + !String.IsEqual(Window.Property(MontyResultsSummary),true)</visible>
     </control>
     <control type="label" id="163">
       <left>285</left>
@@ -1203,7 +1203,7 @@
       <label />
       <textcolor>FF101010</textcolor>
       <scroll>true</scroll>
-      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table)</visible>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + !String.IsEqual(Window.Property(MontyResults),true) + !String.IsEqual(Window.Property(MontyResultsSummary),true)</visible>
     </control>
     <control type="label" id="164">
       <left>615</left>
@@ -1212,9 +1212,9 @@
       <height>46</height>
       <font>font32_title</font>
       <label />
-      <textcolor>FF242424</textcolor>
+      <textcolor>$INFO[Window.Property(MontyResultColor3)]</textcolor>
       <scroll>true</scroll>
-      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table)</visible>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + !String.IsEqual(Window.Property(MontyResults),true) + !String.IsEqual(Window.Property(MontyResultsSummary),true)</visible>
     </control>
     <control type="label" id="165">
       <left>285</left>
@@ -1225,7 +1225,7 @@
       <label />
       <textcolor>FF484848</textcolor>
       <scroll>true</scroll>
-      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table)</visible>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + !String.IsEqual(Window.Property(MontyResults),true) + !String.IsEqual(Window.Property(MontyResultsSummary),true)</visible>
     </control>
     <control type="image">
       <left>57</left>
@@ -1238,13 +1238,13 @@
     <control type="label" id="166">
       <left>60</left>
       <top>780</top>
-      <width>220</width>
+      <width>170</width>
       <height>46</height>
       <font>font27</font>
       <label />
       <textcolor>FF202020</textcolor>
       <scroll>true</scroll>
-      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table)</visible>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + !String.IsEqual(Window.Property(MontyResults),true) + !String.IsEqual(Window.Property(MontyResultsSummary),true)</visible>
     </control>
     <control type="label" id="167">
       <left>285</left>
@@ -1255,7 +1255,7 @@
       <label />
       <textcolor>FF101010</textcolor>
       <scroll>true</scroll>
-      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table)</visible>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + !String.IsEqual(Window.Property(MontyResults),true) + !String.IsEqual(Window.Property(MontyResultsSummary),true)</visible>
     </control>
     <control type="label" id="168">
       <left>615</left>
@@ -1264,9 +1264,9 @@
       <height>46</height>
       <font>font32_title</font>
       <label />
-      <textcolor>FF242424</textcolor>
+      <textcolor>$INFO[Window.Property(MontyResultColor4)]</textcolor>
       <scroll>true</scroll>
-      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table)</visible>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + !String.IsEqual(Window.Property(MontyResults),true) + !String.IsEqual(Window.Property(MontyResultsSummary),true)</visible>
     </control>
     <control type="label" id="169">
       <left>285</left>
@@ -1277,7 +1277,7 @@
       <label />
       <textcolor>FF484848</textcolor>
       <scroll>true</scroll>
-      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table)</visible>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + !String.IsEqual(Window.Property(MontyResults),true) + !String.IsEqual(Window.Property(MontyResultsSummary),true)</visible>
     </control>
     <control type="button" id="125">
       <left>42</left>
@@ -1481,6 +1481,565 @@
       <onleft>124</onleft>
       <onright>124</onright>
       <visible>String.IsEqual(Window.Property(MontyView),full)</visible>
+    </control>
+    <control type="image">
+      <left>65</left>
+      <top>330</top>
+      <width>55</width>
+      <height>58</height>
+      <aspectratio>keep</aspectratio>
+      <texture>$INFO[Window.Property(MontySilk00)]</texture>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true) + !String.IsEmpty(Window.Property(MontySilk00))</visible>
+    </control>
+    <control type="image">
+      <left>65</left>
+      <top>492</top>
+      <width>55</width>
+      <height>58</height>
+      <aspectratio>keep</aspectratio>
+      <texture>$INFO[Window.Property(MontySilk10)]</texture>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true) + !String.IsEmpty(Window.Property(MontySilk10))</visible>
+    </control>
+    <control type="image">
+      <left>65</left>
+      <top>654</top>
+      <width>55</width>
+      <height>58</height>
+      <aspectratio>keep</aspectratio>
+      <texture>$INFO[Window.Property(MontySilk20)]</texture>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true) + !String.IsEmpty(Window.Property(MontySilk20))</visible>
+    </control>
+    <control type="image">
+      <left>650</left>
+      <top>775</top>
+      <width>46</width>
+      <height>46</height>
+      <aspectratio>keep</aspectratio>
+      <texture>$INFO[Window.Property(MontySilk30)]</texture>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true) + !String.IsEmpty(Window.Property(MontySilk30))</visible>
+    </control>
+    <control type="image">
+      <left>704</left>
+      <top>775</top>
+      <width>46</width>
+      <height>46</height>
+      <aspectratio>keep</aspectratio>
+      <texture>$INFO[Window.Property(MontySilk31)]</texture>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true) + !String.IsEmpty(Window.Property(MontySilk31))</visible>
+    </control>
+    <control type="image">
+      <left>758</left>
+      <top>775</top>
+      <width>46</width>
+      <height>46</height>
+      <aspectratio>keep</aspectratio>
+      <texture>$INFO[Window.Property(MontySilk32)]</texture>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true) + !String.IsEmpty(Window.Property(MontySilk32))</visible>
+    </control>
+    <control type="image">
+      <left>812</left>
+      <top>775</top>
+      <width>46</width>
+      <height>46</height>
+      <aspectratio>keep</aspectratio>
+      <texture>$INFO[Window.Property(MontySilk33)]</texture>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true) + !String.IsEmpty(Window.Property(MontySilk33))</visible>
+    </control>
+    <control type="image">
+      <left>231</left>
+      <top>343</top>
+      <width>50</width>
+      <height>54</height>
+      <aspectratio>keep</aspectratio>
+      <texture>$INFO[Window.Property(MontySilk00)]</texture>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + !String.IsEqual(Window.Property(MontyResults),true) + !String.IsEmpty(Window.Property(MontySilk00)) + !String.IsEqual(Window.Property(MontyResultsSummary),true)</visible>
+    </control>
+    <control type="image">
+      <left>231</left>
+      <top>451</top>
+      <width>50</width>
+      <height>54</height>
+      <aspectratio>keep</aspectratio>
+      <texture>$INFO[Window.Property(MontySilk10)]</texture>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + !String.IsEqual(Window.Property(MontyResults),true) + !String.IsEmpty(Window.Property(MontySilk10)) + !String.IsEqual(Window.Property(MontyResultsSummary),true)</visible>
+    </control>
+    <control type="image">
+      <left>231</left>
+      <top>559</top>
+      <width>50</width>
+      <height>54</height>
+      <aspectratio>keep</aspectratio>
+      <texture>$INFO[Window.Property(MontySilk20)]</texture>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + !String.IsEqual(Window.Property(MontyResults),true) + !String.IsEmpty(Window.Property(MontySilk20)) + !String.IsEqual(Window.Property(MontyResultsSummary),true)</visible>
+    </control>
+    <control type="image">
+      <left>231</left>
+      <top>667</top>
+      <width>50</width>
+      <height>54</height>
+      <aspectratio>keep</aspectratio>
+      <texture>$INFO[Window.Property(MontySilk30)]</texture>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + !String.IsEqual(Window.Property(MontyResults),true) + !String.IsEmpty(Window.Property(MontySilk30)) + !String.IsEqual(Window.Property(MontyResultsSummary),true)</visible>
+    </control>
+    <control type="image">
+      <left>231</left>
+      <top>775</top>
+      <width>50</width>
+      <height>54</height>
+      <aspectratio>keep</aspectratio>
+      <texture>$INFO[Window.Property(MontySilk40)]</texture>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + !String.IsEqual(Window.Property(MontyResults),true) + !String.IsEmpty(Window.Property(MontySilk40)) + !String.IsEqual(Window.Property(MontyResultsSummary),true)</visible>
+    </control>
+    <control type="label">
+      <left>1025</left>
+      <top>950</top>
+      <width>800</width>
+      <height>32</height>
+      <font>font20</font>
+      <textcolor>FF545454</textcolor>
+      <label>$INFO[Window.Property(MontySilkCredit)]</label>
+      <visible>String.IsEqual(Window.Property(MontyView),result)</visible>
+    </control>
+    <control type="label">
+      <left>60</left>
+      <top>290</top>
+      <width>557</width>
+      <height>46</height>
+      <font>font32_title</font>
+      <label>Meeting / Selection</label>
+      <textcolor>FF101010</textcolor>
+      <aligny>center</aligny>
+      <scroll>false</scroll>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + String.IsEqual(Window.Property(MontyResults),true)</visible>
+    </control>
+    <control type="label">
+      <left>625</left>
+      <top>290</top>
+      <width>255</width>
+      <height>46</height>
+      <font>font32_title</font>
+      <label>Result / Paid</label>
+      <textcolor>FF101010</textcolor>
+      <aligny>center</aligny>
+      <scroll>false</scroll>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + String.IsEqual(Window.Property(MontyResults),true)</visible>
+    </control>
+    <control type="label" id="300">
+      <left>60</left>
+      <top>348</top>
+      <width>550</width>
+      <height>43</height>
+      <font>font27</font>
+      <label />
+      <textcolor>FF494949</textcolor>
+      <aligny>center</aligny>
+      <scroll>false</scroll>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + String.IsEqual(Window.Property(MontyResults),true)</visible>
+    </control>
+    <control type="label" id="301">
+      <left>120</left>
+      <top>393</top>
+      <width>490</width>
+      <height>48</height>
+      <font>font32_title</font>
+      <label />
+      <textcolor>FF101010</textcolor>
+      <aligny>center</aligny>
+      <scroll>false</scroll>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + String.IsEqual(Window.Property(MontyResults),true)</visible>
+    </control>
+    <control type="label" id="302">
+      <left>625</left>
+      <top>348</top>
+      <width>255</width>
+      <height>43</height>
+      <font>font32_title</font>
+      <label />
+      <textcolor>$INFO[Window.Property(MontyResultColor0)]</textcolor>
+      <aligny>center</aligny>
+      <scroll>false</scroll>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + String.IsEqual(Window.Property(MontyResults),true)</visible>
+    </control>
+    <control type="label" id="303">
+      <left>625</left>
+      <top>393</top>
+      <width>255</width>
+      <height>48</height>
+      <font>font27</font>
+      <label />
+      <textcolor>FF484848</textcolor>
+      <aligny>center</aligny>
+      <scroll>true</scroll>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + String.IsEqual(Window.Property(MontyResults),true)</visible>
+    </control>
+    <control type="image">
+      <left>65</left>
+      <top>390</top>
+      <width>49</width>
+      <height>54</height>
+      <aspectratio>keep</aspectratio>
+      <texture>$INFO[Window.Property(MontySilk00)]</texture>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + String.IsEqual(Window.Property(MontyResults),true) + !String.IsEmpty(Window.Property(MontySilk00))</visible>
+    </control>
+    <control type="label" id="304">
+      <left>60</left>
+      <top>456</top>
+      <width>550</width>
+      <height>43</height>
+      <font>font27</font>
+      <label />
+      <textcolor>FF494949</textcolor>
+      <aligny>center</aligny>
+      <scroll>false</scroll>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + String.IsEqual(Window.Property(MontyResults),true)</visible>
+    </control>
+    <control type="label" id="305">
+      <left>120</left>
+      <top>501</top>
+      <width>490</width>
+      <height>48</height>
+      <font>font32_title</font>
+      <label />
+      <textcolor>FF101010</textcolor>
+      <aligny>center</aligny>
+      <scroll>false</scroll>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + String.IsEqual(Window.Property(MontyResults),true)</visible>
+    </control>
+    <control type="label" id="306">
+      <left>625</left>
+      <top>456</top>
+      <width>255</width>
+      <height>43</height>
+      <font>font32_title</font>
+      <label />
+      <textcolor>$INFO[Window.Property(MontyResultColor1)]</textcolor>
+      <aligny>center</aligny>
+      <scroll>false</scroll>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + String.IsEqual(Window.Property(MontyResults),true)</visible>
+    </control>
+    <control type="label" id="307">
+      <left>625</left>
+      <top>501</top>
+      <width>255</width>
+      <height>48</height>
+      <font>font27</font>
+      <label />
+      <textcolor>FF484848</textcolor>
+      <aligny>center</aligny>
+      <scroll>true</scroll>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + String.IsEqual(Window.Property(MontyResults),true)</visible>
+    </control>
+    <control type="image">
+      <left>65</left>
+      <top>498</top>
+      <width>49</width>
+      <height>54</height>
+      <aspectratio>keep</aspectratio>
+      <texture>$INFO[Window.Property(MontySilk10)]</texture>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + String.IsEqual(Window.Property(MontyResults),true) + !String.IsEmpty(Window.Property(MontySilk10))</visible>
+    </control>
+    <control type="label" id="308">
+      <left>60</left>
+      <top>564</top>
+      <width>550</width>
+      <height>43</height>
+      <font>font27</font>
+      <label />
+      <textcolor>FF494949</textcolor>
+      <aligny>center</aligny>
+      <scroll>false</scroll>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + String.IsEqual(Window.Property(MontyResults),true)</visible>
+    </control>
+    <control type="label" id="309">
+      <left>120</left>
+      <top>609</top>
+      <width>490</width>
+      <height>48</height>
+      <font>font32_title</font>
+      <label />
+      <textcolor>FF101010</textcolor>
+      <aligny>center</aligny>
+      <scroll>false</scroll>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + String.IsEqual(Window.Property(MontyResults),true)</visible>
+    </control>
+    <control type="label" id="310">
+      <left>625</left>
+      <top>564</top>
+      <width>255</width>
+      <height>43</height>
+      <font>font32_title</font>
+      <label />
+      <textcolor>$INFO[Window.Property(MontyResultColor2)]</textcolor>
+      <aligny>center</aligny>
+      <scroll>false</scroll>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + String.IsEqual(Window.Property(MontyResults),true)</visible>
+    </control>
+    <control type="label" id="311">
+      <left>625</left>
+      <top>609</top>
+      <width>255</width>
+      <height>48</height>
+      <font>font27</font>
+      <label />
+      <textcolor>FF484848</textcolor>
+      <aligny>center</aligny>
+      <scroll>true</scroll>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + String.IsEqual(Window.Property(MontyResults),true)</visible>
+    </control>
+    <control type="image">
+      <left>65</left>
+      <top>606</top>
+      <width>49</width>
+      <height>54</height>
+      <aspectratio>keep</aspectratio>
+      <texture>$INFO[Window.Property(MontySilk20)]</texture>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + String.IsEqual(Window.Property(MontyResults),true) + !String.IsEmpty(Window.Property(MontySilk20))</visible>
+    </control>
+    <control type="label" id="312">
+      <left>60</left>
+      <top>672</top>
+      <width>550</width>
+      <height>43</height>
+      <font>font27</font>
+      <label />
+      <textcolor>FF494949</textcolor>
+      <aligny>center</aligny>
+      <scroll>false</scroll>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + String.IsEqual(Window.Property(MontyResults),true)</visible>
+    </control>
+    <control type="label" id="313">
+      <left>120</left>
+      <top>717</top>
+      <width>490</width>
+      <height>48</height>
+      <font>font32_title</font>
+      <label />
+      <textcolor>FF101010</textcolor>
+      <aligny>center</aligny>
+      <scroll>false</scroll>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + String.IsEqual(Window.Property(MontyResults),true)</visible>
+    </control>
+    <control type="label" id="314">
+      <left>625</left>
+      <top>672</top>
+      <width>255</width>
+      <height>43</height>
+      <font>font32_title</font>
+      <label />
+      <textcolor>$INFO[Window.Property(MontyResultColor3)]</textcolor>
+      <aligny>center</aligny>
+      <scroll>false</scroll>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + String.IsEqual(Window.Property(MontyResults),true)</visible>
+    </control>
+    <control type="label" id="315">
+      <left>625</left>
+      <top>717</top>
+      <width>255</width>
+      <height>48</height>
+      <font>font27</font>
+      <label />
+      <textcolor>FF484848</textcolor>
+      <aligny>center</aligny>
+      <scroll>true</scroll>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + String.IsEqual(Window.Property(MontyResults),true)</visible>
+    </control>
+    <control type="image">
+      <left>65</left>
+      <top>714</top>
+      <width>49</width>
+      <height>54</height>
+      <aspectratio>keep</aspectratio>
+      <texture>$INFO[Window.Property(MontySilk30)]</texture>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + String.IsEqual(Window.Property(MontyResults),true) + !String.IsEmpty(Window.Property(MontySilk30))</visible>
+    </control>
+    <control type="label" id="316">
+      <left>60</left>
+      <top>780</top>
+      <width>550</width>
+      <height>43</height>
+      <font>font27</font>
+      <label />
+      <textcolor>FF494949</textcolor>
+      <aligny>center</aligny>
+      <scroll>false</scroll>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + String.IsEqual(Window.Property(MontyResults),true)</visible>
+    </control>
+    <control type="label" id="317">
+      <left>120</left>
+      <top>825</top>
+      <width>490</width>
+      <height>48</height>
+      <font>font32_title</font>
+      <label />
+      <textcolor>FF101010</textcolor>
+      <aligny>center</aligny>
+      <scroll>false</scroll>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + String.IsEqual(Window.Property(MontyResults),true)</visible>
+    </control>
+    <control type="label" id="318">
+      <left>625</left>
+      <top>780</top>
+      <width>255</width>
+      <height>43</height>
+      <font>font32_title</font>
+      <label />
+      <textcolor>$INFO[Window.Property(MontyResultColor4)]</textcolor>
+      <aligny>center</aligny>
+      <scroll>false</scroll>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + String.IsEqual(Window.Property(MontyResults),true)</visible>
+    </control>
+    <control type="label" id="319">
+      <left>625</left>
+      <top>825</top>
+      <width>255</width>
+      <height>48</height>
+      <font>font27</font>
+      <label />
+      <textcolor>FF484848</textcolor>
+      <aligny>center</aligny>
+      <scroll>true</scroll>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + String.IsEqual(Window.Property(MontyResults),true)</visible>
+    </control>
+    <control type="image">
+      <left>65</left>
+      <top>822</top>
+      <width>49</width>
+      <height>54</height>
+      <aspectratio>keep</aspectratio>
+      <texture>$INFO[Window.Property(MontySilk40)]</texture>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + String.IsEqual(Window.Property(MontyResults),true) + !String.IsEmpty(Window.Property(MontySilk40))</visible>
+    </control>
+    <control type="label">
+      <left>60</left>
+      <top>290</top>
+      <width>820</width>
+      <height>48</height>
+      <font>font32_title</font>
+      <textcolor>FF101010</textcolor>
+      <label>Official totals</label>
+      <aligny>center</aligny>
+      <scroll>false</scroll>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + String.IsEqual(Window.Property(MontyResultsSummary),true)</visible>
+    </control>
+    <control type="label" id="320">
+      <left>60</left>
+      <top>370</top>
+      <width>385</width>
+      <height>48</height>
+      <font>font32_title</font>
+      <textcolor>FF101010</textcolor>
+      <label />
+      <aligny>center</aligny>
+      <scroll>false</scroll>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + String.IsEqual(Window.Property(MontyResultsSummary),true)</visible>
+    </control>
+    <control type="label" id="321">
+      <left>465</left>
+      <top>370</top>
+      <width>410</width>
+      <height>48</height>
+      <font>font32_title</font>
+      <textcolor>FF101010</textcolor>
+      <label />
+      <aligny>center</aligny>
+      <scroll>false</scroll>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + String.IsEqual(Window.Property(MontyResultsSummary),true)</visible>
+    </control>
+    <control type="label" id="322">
+      <left>60</left>
+      <top>478</top>
+      <width>385</width>
+      <height>48</height>
+      <font>font32_title</font>
+      <textcolor>FF101010</textcolor>
+      <label />
+      <aligny>center</aligny>
+      <scroll>false</scroll>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + String.IsEqual(Window.Property(MontyResultsSummary),true)</visible>
+    </control>
+    <control type="label" id="323">
+      <left>465</left>
+      <top>478</top>
+      <width>410</width>
+      <height>48</height>
+      <font>font32_title</font>
+      <textcolor>FF101010</textcolor>
+      <label />
+      <aligny>center</aligny>
+      <scroll>false</scroll>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + String.IsEqual(Window.Property(MontyResultsSummary),true)</visible>
+    </control>
+    <control type="label" id="324">
+      <left>60</left>
+      <top>586</top>
+      <width>385</width>
+      <height>48</height>
+      <font>font32_title</font>
+      <textcolor>FF101010</textcolor>
+      <label />
+      <aligny>center</aligny>
+      <scroll>false</scroll>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + String.IsEqual(Window.Property(MontyResultsSummary),true)</visible>
+    </control>
+    <control type="label" id="325">
+      <left>465</left>
+      <top>586</top>
+      <width>410</width>
+      <height>48</height>
+      <font>font32_title</font>
+      <textcolor>FF101010</textcolor>
+      <label />
+      <aligny>center</aligny>
+      <scroll>false</scroll>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + String.IsEqual(Window.Property(MontyResultsSummary),true)</visible>
+    </control>
+    <control type="label" id="326">
+      <left>60</left>
+      <top>694</top>
+      <width>385</width>
+      <height>48</height>
+      <font>font32_title</font>
+      <textcolor>FF101010</textcolor>
+      <label />
+      <aligny>center</aligny>
+      <scroll>false</scroll>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + String.IsEqual(Window.Property(MontyResultsSummary),true)</visible>
+    </control>
+    <control type="label" id="327">
+      <left>465</left>
+      <top>694</top>
+      <width>410</width>
+      <height>48</height>
+      <font>font32_title</font>
+      <textcolor>FF101010</textcolor>
+      <label />
+      <aligny>center</aligny>
+      <scroll>false</scroll>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + String.IsEqual(Window.Property(MontyResultsSummary),true)</visible>
+    </control>
+    <control type="label" id="328">
+      <left>60</left>
+      <top>802</top>
+      <width>385</width>
+      <height>48</height>
+      <font>font32_title</font>
+      <textcolor>FF101010</textcolor>
+      <label />
+      <aligny>center</aligny>
+      <scroll>false</scroll>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + String.IsEqual(Window.Property(MontyResultsSummary),true)</visible>
+    </control>
+    <control type="label" id="329">
+      <left>465</left>
+      <top>802</top>
+      <width>410</width>
+      <height>48</height>
+      <font>font32_title</font>
+      <textcolor>FF101010</textcolor>
+      <label />
+      <aligny>center</aligny>
+      <scroll>false</scroll>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + String.IsEqual(Window.Property(MontyResultsSummary),true)</visible>
     </control>
   </controls>
 </window>
