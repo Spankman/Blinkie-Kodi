@@ -1089,6 +1089,10 @@ def launch():
         def onInit(self):
             from appearance import PREFIX
             self.custom_appearance=xbmc.getCondVisibility("Skin.HasSetting("+PREFIX+"Custom)")
+            self.setProperty("AppearanceCustom","true" if self.custom_appearance else "false")
+            self.setProperty("AppearanceOriginalTileTint","00FFFFFF" if self.custom_appearance else "FFFFFFFF")
+            for role in ("Gold","Rule","Focus","Surface"):
+                self.setProperty("AppearanceRole"+role,xbmc.getInfoLabel("Skin.String("+PREFIX+role+")") if self.custom_appearance else "FFFFFFFF")
             roles = {'FF101010': 'Ink', 'FF202020': 'Ink', 'FF383838': 'Muted', 'FF414141': 'Muted', 'FF484848': 'Muted', 'FF494949': 'Muted', 'FF4B4B4B': 'Muted', 'FF505050': 'Muted', 'FF545454': 'Muted', 'FF800020': 'Maroon', 'FF205CB6': 'Blue', 'FF287A44': 'Green', 'FF383B40': 'Charcoal', 'FFA8862C': 'Gold', 'FFB6B6B6': 'Rule', 'FF6B6B6B': 'Rule', 'FFD9D9D9': 'Rule', 'FFE8E8E8': 'Background', 'FFEDEDED': 'Surface', 'FFF7F7F7': 'Row'}
             for original,role in roles.items():
                 value=xbmc.getInfoLabel("Skin.String("+PREFIX+role+")") if self.custom_appearance else ""
