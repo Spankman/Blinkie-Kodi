@@ -227,7 +227,7 @@ def validate_setup_package(package):
                 ("addon.xml", *modules, "resources/blinkie-live-tv-back.xml",
                  "resources/skins/default/1080i/MontyDashboard.xml",
                  "resources/skins/default/1080i/MontyPairing.xml", "resources/skins/default/1080i/Appearance.xml")}
-    media = ("monty-pairing-qr.png", "monty-card.png", "monty-card-focus.png", *(f"monty-icon-{i}.png" for i in range(10)))
+    media = ("appearance-shape.png", "monty-pairing-qr.png", "monty-card.png", "monty-card-focus.png", *(f"monty-icon-{i}.png" for i in range(10)))
     expected.update(f"{SETUP_ID}/resources/skins/default/media/{name}" for name in media)
     logo_path = f"{SETUP_ID}/resources/skins/default/media/monty-vision-official.jpg"
     expected.add(logo_path)
@@ -239,7 +239,7 @@ def validate_setup_package(package):
             require(image.format == "PNG", "Monty dashboard texture must be PNG")
             image.verify()
     appearance=ET.fromstring(package.read(f"{SETUP_ID}/resources/skins/default/1080i/Appearance.xml"))
-    require(set(controls(appearance))=={str(i) for i in (*range(100,112),*range(120,126))}, "Appearance swatches or controls missing")
+    require(set(controls(appearance))=={str(i) for i in (*range(100,110),123,124,125)}, "Appearance swatches or controls missing")
     pairing = ET.fromstring(package.read(f"{SETUP_ID}/resources/skins/default/1080i/MontyPairing.xml"))
     require(pairing.find("./controls/control[@type='image'][texture='monty-pairing-qr.png']") is not None,
             "Monty pairing QR missing")
