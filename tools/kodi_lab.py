@@ -454,6 +454,10 @@ def run():
         raw=subprocess.check_output(["convert",str(report_shot),"-crop",crop_left,"+repage","-depth","8","rgb:-"],timeout=15)
         ink=sum(1 for i in range(0,len(raw),3) if max(raw[i:i+3])<90)
         check("monty_report_text_visible",ink>100,ink)
+        stripe=f"{800*width//1920}x{8*height//1080}+{60*width//1920}+{164*height//1080}"
+        rgb=subprocess.check_output(["convert",str(report_shot),"-crop",stripe,"+repage","-depth","8","rgb:-"],timeout=15)
+        green=sum(1 for j in range(0,len(rgb),3) if all(abs(rgb[j+k]-(40,122,68)[k])<12 for k in range(3)))
+        check("monty_adelaide_green_accent",green>len(rgb)//9,green)
         raw=subprocess.check_output(["convert",str(report_shot),"-crop",crop,"+repage","-depth","8","rgb:-"],timeout=15)
         colorful=sum(1 for i in range(0,len(raw),3) if max(raw[i:i+3])-min(raw[i:i+3])>80)/(len(raw)//3)
         check("monty_report_retains_video",colorful>.25,round(colorful,3))
@@ -501,6 +505,11 @@ def run():
             pix=subprocess.check_output(["convert",str(shot),"-crop",crop_left,"+repage","-depth","8","rgb:-"],timeout=15)
             ink=sum(1 for j in range(0,len(pix),3) if max(pix[j:j+3])<90)
             check("monty_native_"+name,ink>100,ink)
+            expected={"place":(32,92,182),"black-book":(56,59,64)}.get(name,(128,0,32))
+            stripe=f"{800*width//1920}x{8*height//1080}+{60*width//1920}+{164*height//1080}"
+            rgb=subprocess.check_output(["convert",str(shot),"-crop",stripe,"+repage","-depth","8","rgb:-"],timeout=15)
+            hit=sum(1 for j in range(0,len(rgb),3) if all(abs(rgb[j+k]-expected[k])<12 for k in range(3)))
+            check("monty_accent_"+name,hit>len(rgb)//9,hit)
             rpc("Input.Back")
             eventually(focused,lambda value:value==label,seconds=10)
         rpc("Input.Down")

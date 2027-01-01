@@ -687,7 +687,7 @@
       <height>36</height>
       <font>font32_title</font>
       <label>Best Bet</label>
-      <textcolor>FF205CB6</textcolor>
+      <textcolor>FF800020</textcolor>
       <aligny>center</aligny>
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true)</visible>
     </control>
@@ -730,7 +730,7 @@
       <height>36</height>
       <font>font32_title</font>
       <label>Sweet Spot</label>
-      <textcolor>FF205CB6</textcolor>
+      <textcolor>FF800020</textcolor>
       <aligny>center</aligny>
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true)</visible>
     </control>
@@ -773,7 +773,7 @@
       <height>36</height>
       <font>font32_title</font>
       <label>Best Roughie</label>
-      <textcolor>FF205CB6</textcolor>
+      <textcolor>FF800020</textcolor>
       <aligny>center</aligny>
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true)</visible>
     </control>
@@ -816,7 +816,7 @@
       <height>36</height>
       <font>font32_title</font>
       <label>Best Exotic</label>
-      <textcolor>FF205CB6</textcolor>
+      <textcolor>FF800020</textcolor>
       <aligny>center</aligny>
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true)</visible>
     </control>
@@ -857,6 +857,22 @@
       <top>164</top>
       <width>860</width>
       <height>8</height>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontyAccent),green)</visible>
+      <texture colordiffuse="FF287A44">colors/white.png</texture>
+    </control>
+    <control type="image">
+      <left>42</left>
+      <top>164</top>
+      <width>860</width>
+      <height>8</height>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontyAccent),maroon)</visible>
+      <texture colordiffuse="FF800020">colors/white.png</texture>
+    </control>
+    <control type="image">
+      <left>42</left>
+      <top>164</top>
+      <width>860</width>
+      <height>8</height>
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontyAccent),charcoal)</visible>
       <texture colordiffuse="FF383B40">colors/white.png</texture>
     </control>
@@ -867,6 +883,22 @@
       <height>8</height>
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontyAccent),blue)</visible>
       <texture colordiffuse="FF205CB6">colors/white.png</texture>
+    </control>
+    <control type="image">
+      <left>42</left>
+      <top>938</top>
+      <width>860</width>
+      <height>8</height>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontyAccent),green)</visible>
+      <texture colordiffuse="FF287A44">colors/white.png</texture>
+    </control>
+    <control type="image">
+      <left>42</left>
+      <top>938</top>
+      <width>860</width>
+      <height>8</height>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontyAccent),maroon)</visible>
+      <texture colordiffuse="FF800020">colors/white.png</texture>
     </control>
     <control type="image">
       <left>42</left>
@@ -889,8 +921,24 @@
       <top>283</top>
       <width>860</width>
       <height>4</height>
-      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + !String.IsEqual(Window.Property(MontyAccent),charcoal)</visible>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + String.IsEqual(Window.Property(MontyAccent),blue)</visible>
       <texture colordiffuse="FF205CB6">colors/white.png</texture>
+    </control>
+    <control type="image">
+      <left>42</left>
+      <top>283</top>
+      <width>860</width>
+      <height>4</height>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + String.IsEqual(Window.Property(MontyAccent),green)</visible>
+      <texture colordiffuse="FF287A44">colors/white.png</texture>
+    </control>
+    <control type="image">
+      <left>42</left>
+      <top>283</top>
+      <width>860</width>
+      <height>4</height>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + String.IsEqual(Window.Property(MontyAccent),maroon)</visible>
+      <texture colordiffuse="FF800020">colors/white.png</texture>
     </control>
     <control type="image">
       <left>42</left>
@@ -978,7 +1026,7 @@
       <height>46</height>
       <font>font32_title</font>
       <label />
-      <textcolor>FF194C99</textcolor>
+      <textcolor>FF242424</textcolor>
       <scroll>true</scroll>
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table)</visible>
     </control>
@@ -1038,7 +1086,7 @@
       <height>46</height>
       <font>font32_title</font>
       <label />
-      <textcolor>FF194C99</textcolor>
+      <textcolor>FF242424</textcolor>
       <scroll>true</scroll>
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table)</visible>
     </control>
@@ -1090,7 +1138,7 @@
       <height>46</height>
       <font>font32_title</font>
       <label />
-      <textcolor>FF194C99</textcolor>
+      <textcolor>FF242424</textcolor>
       <scroll>true</scroll>
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table)</visible>
     </control>
@@ -1150,7 +1198,7 @@
       <height>46</height>
       <font>font32_title</font>
       <label />
-      <textcolor>FF194C99</textcolor>
+      <textcolor>FF242424</textcolor>
       <scroll>true</scroll>
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table)</visible>
     </control>
@@ -1202,7 +1250,7 @@
       <height>46</height>
       <font>font32_title</font>
       <label />
-      <textcolor>FF194C99</textcolor>
+      <textcolor>FF242424</textcolor>
       <scroll>true</scroll>
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table)</visible>
     </control>
