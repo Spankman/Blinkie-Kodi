@@ -15,6 +15,15 @@ Copy this for each entry:
 
 ---
 
+## 1 January 2027: Backup and restore Home tiles (ChatGPT)
+
+- Pull request: transfer candidate 0.9.0 / setup 0.1.33, branch `feature/blinkie-transfer-090`; not released.
+- Ferg wants a near-identical second Android Kodi box with the cleaned channel list. Added full-size Backup and Restore tiles, native scrolling group, matching focus labels/icons, official local Backup add-on launch and owner-gated private portable transfer scaffold. No Monty changes or extra permissions.
+- Files: `tools/{skin,artwork,validate,build,kodi_lab}.py`, setup addon manifest and dispatcher, new `transfer.py` and `test_transfer.py`, rollback CI pins, README.
+- Tested: 177 setup and 8 lab-helper unit tests; generated Home XML 20 buttons. No live Android copy or cloud pairing performed. Runtime keyboard scrolling and package CI remain acceptance gates.
+- Next: verify sandbox navigation, owner approves merge/release. Full local backup intended to clone supported Kodi state; portability of binary add-ons, paths and account sessions is not guaranteed. For GitHub transfer only, owner must approve separate private repository and least-privilege app, then provision client ID and test with synthetic data. Never grant Monty write access or upload private Kodi archives to the public project.
+
+
 ## 1 January 2027: Detailed version-by-version README history (ChatGPT)
 
 - Pull request: documentation-only; no skin, setup or repository version bump.
