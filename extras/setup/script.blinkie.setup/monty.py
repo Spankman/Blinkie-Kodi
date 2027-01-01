@@ -297,7 +297,10 @@ class Archive:
         return data
 
     def full_ranked(self, race, assessment):
-        """Read only full forecast hash-bound to the same indexed V6 run."""
+        """Read only full forecast hash-bound to the same indexed model run."""
+        model = assessment.get("model")
+        if model not in ("V6", "V7"):
+            raise Unavailable("Unsupported model")
         run = assessment.get("run_id")
         if not isinstance(run, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", run):
             raise Unavailable("No matching published run")
@@ -321,8 +324,8 @@ class Archive:
             if len(matches) != 1:
                 raise ValueError()
             r = matches[0]
-            v = r.get("models", {}).get("V6", {})
-            if v.get("status") != "SCORED" or v.get("model_version") != "V6" or not isinstance(v.get("ranked_runners"), list):
+            v = r.get("models", {}).get(model, {})
+            if v.get("status") != "SCORED" or v.get("model_version") != model or not isinstance(v.get("ranked_runners"), list):
                 raise ValueError()
             # Exclude all explicit scratchings from the same race snapshot.
             scratched = {str(p.get("number")) for p in r.get("scratchings", []) if isinstance(p, dict)}
@@ -449,7 +452,7 @@ def roughie_odds(p):
 
 
 def valid_ranked(assessment):
-    """Published V6 order only; exclude invalid/explicitly scratched runners."""
+    """Published model order only; exclude invalid/explicitly scratched runners."""
     result, seen = [], set()
     for p in assessment.get("ranked", []):
         if not isinstance(p, dict) or p.get("scratched") is True or str(p.get("status", "")).upper() in ("SCRATCHED", "WITHDRAWN", "NON_RUNNER"):
@@ -466,140 +469,196 @@ def valid_ranked(assessment):
     return result
 
 
-def single_race_slip(archive, race, now=None):
-    """Prefer published picks; display rank-only alternatives explicitly as such."""
-    now = now or dt.datetime.now(dt.timezone.utc)
-    assessments = [a for a in race.get("assessments", []) if isinstance(a, dict)
-                   and a.get("model") == "V6" and _race_matches(a, race)]
+def _probability(p):
+    try:
+        v = float(p.get("probability", p.get("model_probability")))
+        return v if 0 < v <= 1 else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _assessment_pair(race):
+    """Newest matched pre-race snapshot; never revive a blocked assessment."""
     minimum = dt.datetime.min.replace(tzinfo=dt.timezone.utc)
-    a = max(assessments, key=lambda x: (_utc(x.get("captured_at")) or minimum,
-                                    x.get("scope") == "single_race"), default={})
+    def key(a):
+        return (_utc(a.get("captured_at")) or minimum, a.get("scope") == "single_race")
+    latest = []
+    for model in ("V6", "V7"):
+        a = max((a for a in race.get("assessments", []) if isinstance(a, dict)
+                 and a.get("model") == model and _race_matches(a, race)
+                 and (not race.get("scheduled_start") or not a.get("scheduled_start")
+                      or a["scheduled_start"] == race["scheduled_start"])), key=key, default=None)
+        if a:
+            latest.append(a)
+    if len(latest) == 2:
+        x,y=latest
+        if (x.get("run_id") != y.get("run_id") or x.get("price_observed_at") != y.get("price_observed_at")
+                or not x.get("run_id") and key(x) != key(y)):
+            latest=[max(latest,key=key)]
+    return latest
+
+
+def single_race_slip(archive, race, now=None):
+    """Compare published model selections, not race outcomes or recomputed forecasts."""
+    now = now or dt.datetime.now(dt.timezone.utc)
+    assessments = _assessment_pair(race)
+    active = [a for a in assessments if a.get("status")=="SCORED" and a.get("bet_type")=="WIN"]
     title = clean(race.get("meeting")) + "  |  Race " + clean(race.get("race"))
-    scope = "Single-race assessment" if a.get("scope") == "single_race" else "Daily assessment"
-    classification = clean(a.get("classification")) if a else "Not published"
-    subtitle = "V6  |  " + scope + "  |  " + classification
+    subtitle = "Published estimates · check prices"
     blank = ("No published selection", "Not qualified or not published")
     unavailable = ("Unavailable", "Published ledger could not be read")
     cards = [blank, blank, blank, blank]
     arrows = ["", "", "", ""]
     used = set()
-    if a.get("status") == "SCORED":
-        selections = a.get("selections", [])
-        if a.get("bet_type") == "WIN" and len(selections) == 1:
-            p = selections[0]
-            cards[0] = (_pick_text(p), _price_note(a.get("prices_expire_at"), now))
-            arrows[0] = confidence_arrow("best", a)
-            used.add(str(p.get("number")))
-    elif a:
-        cards[0] = ("No published win selection", clean(a.get("status")))
+    ranked = {a["model"]:valid_ranked(a) for a in active}
+    expanded = set()
+    def expand():
+        for a in active:
+            model=a["model"]
+            if model in expanded:
+                continue
+            expanded.add(model)
+            try:
+                full=archive.full_ranked(race,a)
+                if isinstance(full,list):
+                    ranked[model]=full
+            except Unavailable:
+                pass
+
     def optional(path, schema):
         try:
             return archive.ledger(path.format(archive.day), schema)
         except Unavailable:
             return None
-    sweet = optional("sweet-spot/{}.json", "monty.sweet-spot-ledger.v1")
+
+    def record(p, a, source=None, rank_only=False):
+        if not valid_ranked({"ranked":[p]}):
+            return None
+        return (p,a,source or p,rank_only)
+
+    def score(candidate, category):
+        p,a,source,rank_only=candidate
+        n=str(p["number"])
+        quotes=[]
+        for model, rows in ranked.items():
+            matching=next((q for q in rows if str(q["number"])==n and q["horse"]==p["horse"]
+                           and float(q["odds"])==float(p["odds"])),None)
+            v=_probability(matching or {})
+            if v is None and model==a.get("model"):
+                v=_probability(p)
+            if v is not None:
+                quotes.append(v)
+        prob=sum(quotes)/len(quotes) if quotes else None
+        # Highest combined win probability for best bet; expected value for
+        # price-banded categories, with deterministic published order on ties.
+        value=prob if category=="best" else prob*float(p["odds"])-1 if prob is not None else None
+        return (value is not None, value if value is not None else -1, len(quotes))
+
+    def choose(candidates, category, lo=1, hi=10000):
+        acceptable=[c for c in candidates if c and str(c[0]["number"]) not in used
+                    and lo<=float(c[0]["odds"])<=hi]
+        return max(acceptable,key=lambda c:score(c,category),default=None)
+
+    def put(i, candidate, category):
+        p,a,source,rank_only=candidate
+        quote=_price_note(source.get("price_valid_until") or a.get("prices_expire_at"),now)
+        cards[i]=(_pick_text(p), ("Ranked alternative  |  " if rank_only else "")+quote)
+        arrows[i]=confidence_arrow(category,source,rank_only=rank_only)
+        used.add(str(p["number"]))
+
+    best=choose([record(a["selections"][0],a,a) for a in active
+                 if len(a.get("selections",[]))==1],"best")
+    if best:
+        put(0,best,"best")
+    elif assessments:
+        cards[0]=("No published win selection","No available assessment")
+
+    sweet=optional("sweet-spot/{}.json","monty.sweet-spot-ledger.v1")
     if sweet is None:
-        cards[1] = unavailable
-    else:
-        p = _latest_for_race(sweet.get("picks", []), race, "V6")
+        cards[1]=unavailable
+    candidates=[]
+    for a in active:
+        p=_latest_for_race((sweet or {}).get("picks",[]),race,a["model"])
         if p:
-            primaries = [q for q in p.get("selections", []) if str(q.get("number")) == str(p.get("primary_number"))]
-            if len(primaries) == 1 and str(primaries[0].get("number")) not in used:
-                q = primaries[0]
-                cards[1] = (_pick_text(q), clean(p.get("qualification")) + "  |  " + _price_note(p.get("price_valid_until"), now))
-                arrows[1] = confidence_arrow("sweet", p)
-                used.add(str(q.get("number")))
-    # Prefer the race assessment's own published roughie. A daily qualified
-    # roughie for the exact race is an explicitly labelled fallback.
-    roughies = a.get("roughies", []) if a.get("status") == "SCORED" else []
-    p = next((p for p in roughies if roughie_odds(p) and str(p.get("number")) not in used), None)
-    if p:
-        cards[2] = (_pick_text(p), "Race assessment  |  " + _price_note(a.get("prices_expire_at"), now))
-        arrows[2] = confidence_arrow("roughie", p)
-        used.add(str(p.get("number")))
-    else:
-        ledger = optional("daily-roughies/{}.json", "monty.daily-roughies-ledger.v1")
-        if ledger is None:
-            cards[2] = unavailable
+            primaries=[q for q in p.get("selections",[]) if str(q.get("number"))==str(p.get("primary_number"))]
+            if len(primaries)==1:
+                candidates.append(record(primaries[0],a,p))
+    pick=choose(candidates,"sweet",4,10)
+    if pick:
+        put(1,pick,"sweet")
+    elif best:
+        pick=choose([record(q,a,rank_only=True) for a in active for q in ranked[a["model"]]],"sweet",4,10)
+        if not pick:
+            expand()
+            pick=choose([record(q,a,rank_only=True) for a in active for q in ranked[a["model"]]],"sweet",4,10)
+        if pick:
+            put(1,pick,"sweet")
         else:
-            p = _latest_for_race(ledger.get("picks", []), race, "V6")
-            if roughie_odds(p) and str(p.get("number")) not in used:
-                cards[2] = (_pick_text(p), clean(p.get("qualification")) + "  |  " + _price_note(p.get("price_valid_until"), now))
-                arrows[2] = confidence_arrow("roughie", p)
-                used.add(str(p.get("number")))
-    slips = optional("slips/{}.json", "monty.slip-runs.v1")
+            cards[1]=("No $4–$10 ranked runner","No qualifying alternative in published ranks")
+
+    roughies=optional("daily-roughies/{}.json","monty.daily-roughies-ledger.v1")
+    if roughies is None:
+        cards[2]=unavailable
+    candidates=[]
+    for a in active:
+        candidates.extend(record(q,a) for q in a.get("roughies",[]))
+        p=_latest_for_race((roughies or {}).get("picks",[]),race,a["model"])
+        if p and (not p.get("run_id") or p.get("run_id")==a.get("run_id")):
+            candidates.append(record(p,a,p))
+    pick=choose(candidates,"roughie",10,9999)
+    if pick:
+        put(2,pick,"roughie")
+    elif best:
+        # Check both complete rankings when available, not just the top four.
+        expand()
+        candidates=[record(q,a,rank_only=True) for a in active for q in ranked[a["model"]]]
+        pick=choose(candidates,"roughie",10,9999)
+        if pick:
+            put(2,pick,"roughie")
+        else:
+            cards[2]=("No qualifying roughie","No $10+ runner in available ranks")
+
+    slips=optional("slips/{}.json","monty.slip-runs.v1")
     if slips is None:
-        cards[3] = unavailable
-    else:
-        runs = [g for g in slips.get("runs", []) if isinstance(g, dict)]
-        candidates = []
-        for g in runs:
-            for p in g.get("best_exotics", []):
-                if isinstance(p, dict) and _race_matches(p, race):
-                    candidates.append(dict(p, run_no=g.get("run_no")))
-        p = _latest_for_race(candidates, race)
-        if p and p.get("kind") and p.get("legs") and all(isinstance(q, dict) and q.get("number") is not None for q in p["legs"]):
-            numbers = " – ".join(clean(q["number"]) for q in p["legs"])
-            cards[3] = (clean(p["kind"]).replace("_", " ").title() + "  |  " + numbers,
-                        "Published exotic  |  Historical / unverified quote")
-            arrows[3] = confidence_arrow("exotic", p)
-    # No new calculation of model probabilities, no provider request, and no
-    # official pick/settlement record is created. Distinguish published rank
-    # references from genuinely published category qualifiers.
-    if a.get("status") == "SCORED" and a.get("bet_type") == "WIN" and cards[0][0].startswith("#") and used:
-        ranked = valid_ranked(a)
-        quote = _price_note(a.get("prices_expire_at"), now)
-        def remaining(lo, hi):
-            return next((q for q in ranked if str(q["number"]) not in used and lo <= float(q["odds"]) <= hi), None)
-        if cards[1] in (blank, unavailable):
-            q = remaining(4, 10)
-            if q:
-                cards[1] = (_pick_text(q), "Rank-only / relaxed  |  " + quote)
-                arrows[1] = confidence_arrow("sweet", q, rank_only=True)
-                used.add(str(q["number"]))
-            else:
-                cards[1] = ("No $4–$10 ranked runner", "No qualifying alternative in published ranks")
-        if cards[2] in (blank, unavailable):
-            q = remaining(10, 9999)
-            if q:
-                cards[2] = (_pick_text(q), "Rank-only / relaxed  |  " + quote)
-                arrows[2] = confidence_arrow("roughie", q, rank_only=True)
-                used.add(str(q["number"]))
-            else:
-                # The compact index may show only four runners. Retrieve the
-                # exact same run's checksum-verified full ranking on demand.
-                full_available = False
-                try:
-                    full = archive.full_ranked(race, a)
-                    if isinstance(full, list):
-                        full_available = True
-                        q = next((q for q in full if roughie_odds(q) and str(q["number"]) not in used), None)
-                except Unavailable:
-                    pass
-                if q:
-                    cards[2] = (_pick_text(q), "Full V6 rank / relaxed  |  " + quote)
-                    arrows[2] = confidence_arrow("roughie", q, rank_only=True)
-                    used.add(str(q["number"]))
+        cards[3]=unavailable
+    candidates=[]
+    for g in (slips or {}).get("runs",[]):
+        if not isinstance(g,dict):
+            continue
+        for p in g.get("best_exotics",[]):
+            if isinstance(p,dict) and _race_matches(p,race) and p.get("kind") and p.get("legs") and all(
+                    isinstance(q,dict) and q.get("number") is not None for q in p["legs"]):
+                candidates.append(dict(p,run_no=g.get("run_no")))
+    def exotic_score(p):
+        def finite(v):
+            try:
+                f=float(v)
+                return f if -1e10<f<1e10 else float("-inf")
+            except (TypeError,ValueError):
+                return float("-inf")
+        return (int(p["run_no"]) if str(p.get("run_no")).isdigit() else 0,finite(p.get("score")),finite(p.get("value")))
+    p=max(candidates,key=exotic_score,default=None)
+    if p:
+        numbers=" – ".join(clean(q["number"]) for q in p["legs"])
+        cards[3]=(clean(p["kind"]).replace("_"," ").title()+"  |  "+numbers,"Published exotic  |  Historical / unverified quote")
+        arrows[3]=confidence_arrow("exotic",p)
+    elif best:
+        primary,a,_,_=best
+        # Use the winning assessment's published rank order for the ranked
+        # combination; do not pretend win probabilities are exotic chances.
+        original=ranked[a["model"]]
+        alternatives=[q for q in original if str(q["number"])!=str(primary["number"])]
+        if alternatives and any(str(q["number"])==str(primary["number"]) for q in original):
+            legs=[primary,alternatives[0]]
+            for q in alternatives[1:3]:
+                if all(float(x["odds"])<4 for x in legs):
+                    legs.append(q)
                 else:
-                    cards[2] = ("No qualifying roughie", "No $10+ runner in published field" if full_available
-                                else "No $10+ runner in available ranks")
-        if cards[3] in (blank, unavailable):
-            primary = a.get("selections", [])[0]
-            candidates = [q for q in ranked if str(q["number"]) != str(primary.get("number"))]
-            # User explicitly requested exotic options. Show ranked combination
-            # only, not an official exotic or positive-value recommendation.
-            if candidates and any(str(q["number"]) == str(primary.get("number")) for q in ranked):
-                legs = [primary, candidates[0]]
-                for q in candidates[1:3]:
-                    if all(float(x["odds"]) < 4 for x in legs):
-                        legs.append(q)
-                    else:
-                        break
-                kind = {2: "Quinella", 3: "Boxed trifecta", 4: "Boxed first four"}[len(legs)]
-                cards[3] = (kind + "  |  " + " – ".join(clean(q["number"]) for q in legs),
-                            "Rank-only option; not official, recheck prices")
-                arrows[3] = confidence_arrow("exotic", {}, rank_only=True)
-    return title, subtitle, [(arrow_label(value, arrows[i]), note) for i,(value,note) in enumerate(cards)]
+                    break
+            kind={2:"Quinella",3:"Boxed trifecta",4:"Boxed first four"}[len(legs)]
+            cards[3]=(kind+"  |  "+" – ".join(clean(q["number"]) for q in legs),"Ranked alternative  |  Check prices")
+            arrows[3]=confidence_arrow("exotic",{},rank_only=True)
+    return title,subtitle,[(arrow_label(value,arrows[i]), note) for i,(value,note) in enumerate(cards)]
 
 def next_race(archive, now=None, after=None):
     now = now or dt.datetime.now(dt.timezone.utc)
@@ -682,7 +741,7 @@ def slip_rows(archive,key):
     if key==1:
         o=archive.ledger("owner-system/{}.json".format(day),"monty.owner-system-ledger.v1")
         for p in _dedup(o.get("picks",[])):
-            rows.append((_label_race(p),arrow_label(_horse(p),confidence_arrow("adelaide",p)),_price_value(p.get("odds")),clean(p.get("model_version"))))
+            rows.append((_label_race(p),arrow_label(_horse(p),confidence_arrow("adelaide",p)),_price_value(p.get("odds")),""))
     elif key in (2,7,8):
         field={2:"best_place",7:"best_exotics",8:"black_book"}[key]
         records=_dedup([dict(p,run_no=g["run_no"]) for g in _runs(archive) for p in g.get(field,[]) if isinstance(p,dict)])
@@ -721,7 +780,7 @@ def slip_rows(archive,key):
                 m=re.fullmatch(r"#([0-9]+)\s+(.+?)\s+\$([0-9]+(?:\.[0-9]+)?)(?:\s+.*)?",line)
                 if m:
                     tier=next((t for t in ("RELAXED","PROVISIONAL","STANDARD","OFFICIAL","QUALIFIED") if re.search(r"\b"+t+r"\b",qualifier.upper())), "")
-                    rows.append((meeting+" "+race,arrow_label(m.group(1)+". "+clean(m.group(2)),confidence_arrow("best",{"qualification":tier})),_price_value(m.group(3)),clean(qualifier)))
+                    rows.append((meeting+" "+race,arrow_label(m.group(1)+". "+clean(m.group(2)),confidence_arrow("best",{"qualification":tier})),_price_value(m.group(3)),""))
                     race=None
         if not rows:
             raise Unavailable("Verified Best Bets board has no supported selection rows")
@@ -730,12 +789,12 @@ def slip_rows(archive,key):
         for p in _dedup(o.get("picks",[])):
             q=[x for x in p.get("selections",[]) if str(x.get("number"))==str(p.get("primary_number"))]
             if len(q)==1:
-                rows.append((_label_race(p),arrow_label(_horse(q[0]),confidence_arrow("sweet",p)),_price_value(q[0].get("odds")),clean(p.get("model"))+" · "+clean(p.get("qualification"))))
+                rows.append((_label_race(p),arrow_label(_horse(q[0]),confidence_arrow("sweet",p)),_price_value(q[0].get("odds")),""))
     elif key==6:
         o=archive.ledger("daily-roughies/{}.json".format(day),"monty.daily-roughies-ledger.v1")
         for p in _dedup(o.get("picks",[])):
             if roughie_odds(p):
-                rows.append((_label_race(p),arrow_label(_horse(p),confidence_arrow("roughie",p)),_price_value(p.get("odds")),clean(p.get("model_version"))+" · "+clean(p.get("qualification"))))
+                rows.append((_label_race(p),arrow_label(_horse(p),confidence_arrow("roughie",p)),_price_value(p.get("odds")),""))
     else:
         raise Unavailable("No structured published slip")
     return TILES[key][0]+" — "+day,notice,rows
