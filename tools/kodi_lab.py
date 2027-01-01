@@ -395,11 +395,32 @@ def run():
             raw_frames=[subprocess.check_output(["convert",str(frame),"-crop",crop_dog,"+repage","-depth","8","rgb:-"],timeout=15) for frame in frames]
             delta=max(sum(1 for a,b in zip(raw_frames[0],r) if abs(a-b)>20) for r in raw_frames[1:])
             check("home_"+name+"_portrait_motion",delta>50,delta)
+        # Walk every Home tile, checking its actual native focus and visible
+        # large card (the static validator checks corresponding label and texture).
+        def focus_card(i):
+            ids=[f"Control.HasFocus({9100+i})",f"Control.IsVisible({9400+i})",
+                 f"Control.IsVisible({9450+i})"]
+            values=rpc("XBMC.GetInfoBooleans",{"booleans":ids})
+            return all(values.get(key,False) for key in ids)
+        check("large_home_card",eventually(lambda:focus_card(16),seconds=15))
+        rpc("Input.Right")
+        check("large_monty_card",eventually(lambda:focus_card(17),seconds=15))
+        rpc("Input.Left")
+        rpc("Input.Down")
+        for row in range(8):
+            pair=(row*2,row*2+1) if row%2==0 else (row*2+1,row*2)
+            for step,i in enumerate(pair):
+                if step: rpc("Input.Right" if row%2==0 else "Input.Left")
+                check(f"large_focus_card_{i}",eventually(lambda:focus_card(i),seconds=15),focused())
+                if i==15:
+                    subprocess.run(["import","-window","root",str(RESULTS/"appearance-focus-card.png")],check=True,timeout=15)
+            rpc("Input.Down")
+        check("home_card_navigation_returns",eventually(lambda:focus_card(16),seconds=15))
         # Home tile, preview, persisted light palette, Monty inheritance, reset.
         rpc("Input.Up")
         rpc("Input.Right")
-        current=eventually(focused,lambda value:value=="Personalise Appearance",seconds=15)
-        check("appearance_home_tile",current=="Personalise Appearance",current)
+        current=eventually(focused,lambda value:value=="Appearance",seconds=15)
+        check("appearance_home_tile",current=="Appearance",current)
         rpc("Input.Select")
         current=eventually(focused,lambda value:value=="Original grey",seconds=15)
         check("appearance_dialog_open",current=="Original grey",current)
@@ -413,8 +434,8 @@ def run():
             rpc("Input."+direction)
         check("appearance_apply_focus",focused()=="Apply",focused())
         rpc("Input.Select")
-        current=eventually(focused,lambda value:value=="Personalise Appearance",seconds=15)
-        check("appearance_return_home",current=="Personalise Appearance",current)
+        current=eventually(focused,lambda value:value=="Appearance",seconds=15)
+        check("appearance_return_home",current=="Appearance",current)
         time.sleep(2)
         light_home=RESULTS/"appearance-light-home.png"
         subprocess.run(["import","-window","root",str(light_home)],check=True,timeout=15)
@@ -451,9 +472,9 @@ def run():
         rpc("Input.Select")
         rpc("Input.Right")
         rpc("Input.Select")
-        eventually(focused,lambda value:value=="Personalise Appearance",seconds=15)
+        eventually(focused,lambda value:value=="Appearance",seconds=15)
         # Return to default Home focus before the rest of the regression.
-        if focused()=="Personalise Appearance":
+        if focused()=="Appearance":
             rpc("Input.Down")
         check("appearance_reset_home_focus",focused()=="Home",focused())
         time.sleep(1)
