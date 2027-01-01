@@ -228,6 +228,9 @@ def inject_synthetic_monty():
                       selections=[runner("2","Fixture Best",3.5)],roughies=[runner("7","Invalid roughie",3.3)],
                       run_id="synthetic",ranked=[runner("2","Fixture Best",3.5),runner("4","Fixture Sweet",6.5),runner("7","Invalid roughie",3.3)])
     race["assessments"] = [dict(assessment,captured_at=day+"T01:00:00Z"),assessment]
+    race2 = dict(race,race="4",scheduled_start=(dt.datetime.fromisoformat(race["scheduled_start"])+dt.timedelta(minutes=3)).isoformat())
+    race2["assessments"] = [dict(assessment,race="4",scheduled_start=race2["scheduled_start"],selections=[runner("5","Fixture Next",5.5)],
+                                 ranked=[runner("5","Fixture Next",5.5),runner("6","Fixture Alternate",7.0),runner("8","Fixture Roughie",15)])]
     sweet = dict(meeting="Fixture Park",race="3",model="V6",primary_number="4",qualification="STANDARD",
                  selections=[runner("4","Fixture Sweet",6.5)])
     exotic = dict(meeting="Fixture Park",race="3",kind="QUINELLA",legs=[{"number":"2"},{"number":"4"}])
@@ -239,7 +242,7 @@ def inject_synthetic_monty():
     index.update(run_id="synthetic",forecast_path=root+"forecast.json",forecast_sha256=hashlib.sha256(forecast_bytes).hexdigest())
     place = dict(meeting="Fixture Park",race="3",number=2,horse="Fixture Best",place_price=1.5,place_chance=.6,value=.1)
     score = {"rows":{"best_bets":{"winners":2,"settled":3,"selections":4,"strike_rate":.667}}}
-    ledgers = {"index/"+day+".json":{"schema":"monty.race_index.v1","date":day,"races":{"fixture":race}},
+    ledgers = {"index/"+day+".json":{"schema":"monty.race_index.v1","date":day,"races":{"fixture":race,"fixture2":race2}},
                "sweet-spot/"+day+".json":{"schema":"monty.sweet-spot-ledger.v1","picks":[sweet]},
                "slips/"+day+".json":{"schema":"monty.slip-runs.v1","runs":[{"run_no":1,"best_exotics":[exotic],"best_place":[place],"black_book":[]}]},
                "daily-roughies/"+day+".json":{"schema":"monty.daily-roughies-ledger.v1","picks":[horse]},
@@ -500,6 +503,17 @@ def run():
         raw=subprocess.check_output(["convert",str(slip_shot),"-crop",crop,"+repage","-depth","8","rgb:-"],timeout=15)
         colorful=sum(1 for i in range(0,len(raw),3) if max(raw[i:i+3])-min(raw[i:i+3])>80)/(len(raw)//3)
         check("monty_single_race_retains_video",colorful>.25,round(colorful,3))
+        rpc("Input.Right")
+        eventually(focused,lambda value:value=="Next Race",seconds=10)
+        rpc("Input.Select")
+        current=eventually(focused,lambda value:value=="Next Race",seconds=20)
+        check("monty_next_race_in_slip",current=="Next Race",current)
+        time.sleep(2)
+        next_shot=RESULTS/"monty-next-race-in-slip.png"
+        subprocess.run(["import","-window","root",str(next_shot)],check=True,timeout=15)
+        raw=subprocess.check_output(["convert",str(next_shot),"-crop",crop,"+repage","-depth","8","rgb:-"],timeout=15)
+        colorful=sum(1 for i in range(0,len(raw),3) if max(raw[i:i+3])-min(raw[i:i+3])>80)/(len(raw)//3)
+        check("monty_next_race_retains_video",colorful>.25,round(colorful,3))
         rpc("Input.Back")
         eventually(focused,lambda value:value=="Next Race",seconds=10)
         # Every category uses native Kodi labels rather than a pasted PNG.
