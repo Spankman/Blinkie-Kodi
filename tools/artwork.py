@@ -35,7 +35,7 @@ CATEGORIES = {
     "settings": ("blinkie", False, "settings"),
 }
 # Extra icon-only glyphs for Home tiles without their own backdrop.
-EXTRA_GLYPHS = ("paw", "video-library", "music-library", "now-playing", "edit", "power")
+EXTRA_GLYPHS = ("paw", "video-library", "music-library", "now-playing", "edit", "power", "paintbrush")
 
 
 # ---------------------------------------------------------------- emblems
@@ -146,6 +146,14 @@ def glyph(name, size=512):
         m = pen.rotate(-45, resample=Image.Resampling.BICUBIC)
         d = ImageDraw.Draw(m)
         d.rounded_rectangle(box(8, 88, 60, 94), radius=2 * u, fill=255)
+    elif name == "paintbrush":
+        # A broad bristle head, ferrule and tapered handle, tilted naturally.
+        d.rounded_rectangle(box(43, 9, 57, 59), radius=6*u, fill=255)
+        d.rounded_rectangle(box(29, 49, 71, 63), radius=3*u, fill=255)
+        d.polygon(box(29, 65, 71, 65, 70, 86, 61, 91, 50, 88, 39, 92, 29, 86), fill=255)
+        for x in (40,50,60):
+            d.line(box(x, 77, x, 90), fill=0, width=round(2*u))
+        m = m.rotate(-42, resample=Image.Resampling.BICUBIC)
     elif name == "power":
         d.arc(box(14, 16, 86, 88), 300, 240, fill=255, width=round(9 * u))
         d.rounded_rectangle(box(45, 6, 55, 50), radius=5 * u, fill=255)
@@ -181,11 +189,11 @@ def base_canvas(photo):
     """Clean paper canvas with the photograph reserved for the right showcase."""
     return Image.new("RGB", SCREEN, (242, 242, 242))
 
-def home_backdrop(photo):
+def home_backdrop(photo, focus=False):
     canvas = base_canvas(photo)
     # Keep the approved image intact, including all three dogs; no new art.
     art = ImageOps.contain(photo, (940, 680), Image.Resampling.LANCZOS)
-    x, y = 980 + (940 - art.width) // 2, 220 + (680 - art.height) // 2
+    x, y = 980 + (940 - art.width) // 2, (160 if focus else 220) + (680 - art.height) // 2
     mask = Image.new("L", art.size, 0)
     ImageDraw.Draw(mask).rounded_rectangle((0,0,art.width-1,art.height-1), radius=30, fill=255)
     canvas.paste(art, (x,y), mask)
@@ -230,7 +238,7 @@ def place_cartoon(canvas, cartoon, centre, width):
     return canvas
 
 
-def backdrop(category, photo, cartoon, font_path):
+def backdrop(category, photo, cartoon, font_path, plate_visible=True):
     dog, mirror, emblem = CATEGORIES[category]
     canvas = base_canvas(photo)
     showcase = (1530, 470)
@@ -239,6 +247,8 @@ def backdrop(category, photo, cartoon, font_path):
         canvas = place_cartoon(canvas, cartoon, (1530, 420), 640)
     else:
         canvas = place_dog(canvas, photo, dog, mirror, (1530, 400), 1000)
+    if not plate_visible:
+        return canvas.convert("RGB")
     canvas = canvas.convert("RGBA")
     # Emblem and title on a soft dark plate, bottom of the showcase.
     plate = Image.new("RGBA", SCREEN, (0, 0, 0, 0))
@@ -408,6 +418,7 @@ def compile_artwork(artwork: Path, media: Path, font_path: Path):
         cartoon = image.convert("RGB")
     (media / "categories").mkdir(exist_ok=True)
     (media / "icons").mkdir(exist_ok=True)
+    (media / "home-focus").mkdir(exist_ok=True)
     for category in CATEGORIES:
         if category == "home":
             # Showcase all three approved dogs without hiding faces behind controls.
@@ -415,6 +426,10 @@ def compile_artwork(artwork: Path, media: Path, font_path: Path):
         else:
             art = backdrop(category, photo, cartoon, font_path)
         art.save(media / "categories" / f"{category}.jpg", quality=90, optimize=True)
+        # Home uses separate letter-free artwork. The selected title and icon
+        # are rendered live by the skin, without changing native window art.
+        focus_art = home_backdrop(photo, focus=True) if category == "home" else backdrop(category, photo, cartoon, font_path, plate_visible=False)
+        focus_art.save(media / "home-focus" / f"{category}.jpg", quality=90, optimize=True)
     for name in list(CATEGORIES) + list(EXTRA_GLYPHS):
         glyph(name, 128).save(media / "icons" / f"{name}.png", optimize=True)
     appearance_shape().save(media / "appearance-shape.png")
