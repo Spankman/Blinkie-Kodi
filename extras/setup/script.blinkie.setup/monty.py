@@ -228,6 +228,7 @@ def safe_path(path, day):
                "daily-roughies/{}.json", "owner-system/{}.json", "slips/{}.json",
                "scorecards/{}.json", "silks/{}.json", "results/{}.txt", "results/{}-place.txt", "results/{}-at.txt")
     return path in {p.format(day) for p in allowed} or bool(re.fullmatch(
+        r"owner-system/" + re.escape(day) + r"/[1-9][0-9]?R\.txt", path)) or bool(re.fullmatch(
         r"runs/" + re.escape(day) + r"/[A-Za-z0-9_-]+/(?:(?:day-board|traditional-best-bets)\.txt|forecast\.json)", path))
 
 def clean(value):
@@ -287,13 +288,32 @@ class Archive:
         if name not in ("day-board.txt", "traditional-best-bets.txt"):
             raise Unavailable("Unknown published board")
         index = self.ledger("daily/{}/latest.json".format(self.day), "monty.private-result-index.v1")
-        path = index.get("tickets", {}).get(name)
-        digest = index.get("board_sha256", {}).get(name)
+        path = (index.get("tickets") or {}).get(name)
+        digest = (index.get("board_sha256") or {}).get(name)
         if not isinstance(path, str) or not isinstance(digest, str):
-            raise Unavailable("Verified board not published")
+            # Monty's later price checks replace the daily index without a board.
+            # The board behind the last slip sent is still on file: use that.
+            return self.slip_board_bytes(name)
         data = self.read(path)
         if hashlib.sha256(data).hexdigest() != digest:
             raise Unavailable("Board hash mismatch; refresh after publication")
+        return data
+
+    def slip_board_bytes(self, name):
+        """Board saved with the newest published slip run; its folder comes from the dated slip ledger."""
+        runs = [g for g in self.ledger("slips/{}.json".format(self.day), "monty.slip-runs.v1").get("runs") or []
+                if isinstance(g, dict) and str(g.get("run_no")).isdigit()]
+        folder = max(runs, key=lambda g: int(g["run_no"])).get("board") if runs else None
+        if not isinstance(folder, str) or not re.fullmatch(r"runs/" + re.escape(self.day) + r"/[A-Za-z0-9_-]+/", folder):
+            raise Unavailable("Verified board not published")
+        data = self.read(folder + name)
+        try:
+            lines = data.decode("utf-8").splitlines()
+        except UnicodeError:
+            raise Unavailable("Unreadable board") from None
+        day = dt.date.fromisoformat(self.day)
+        if not any(line.strip().startswith("{} {:%B %Y}".format(day.day, day)) for line in lines[:5]):
+            raise Unavailable("Wrong-date published board")
         return data
 
     def full_ranked(self, race, assessment):
@@ -417,8 +437,87 @@ def slip_accent(key):
     return {1: "green", 2: "blue", 8: "charcoal"}.get(key, "maroon")
 
 
+# Chance an exotic must beat before Monty gives it an up arrow.
+EXOTIC_FLOORS = {"QUINELLA": 0.18, "TRIFECTA": 0.15}
+
+
+def _number(value):
+    return value if type(value) in (int, float) and -1e9 < value < 1e9 else None
+
+
+def exotic_note(p):
+    """Chance and value, as printed under each exotic on Monty's slip."""
+    chance, value = _number(p.get("chance")), _number(p.get("value"))
+    bits = []
+    if chance is not None and 0 <= chance <= 1:
+        bits.append(format(chance*100, ".0f")+"% chance")
+    if value is not None:
+        bits.append("value "+format(value*100, "+.0f")+"%")
+    return " · ".join(bits)
+
+
+def first_published(runs, field, key):
+    """Once Monty publishes a pick it stays as first shown; a later run can only add others."""
+    first = {}
+    for g in sorted(runs, key=lambda g: int(g["run_no"])):
+        for p in g.get(field) or []:
+            if isinstance(p, dict):
+                first.setdefault(key(p), dict(p, run_no=g["run_no"]))
+    return list(first.values())
+
+
+def day_exotics(runs):
+    rows = first_published(runs, "best_exotics", lambda p: (str(p.get("kind")).upper(), str(p.get("meeting", "")).casefold(), str(p.get("race", ""))))
+    return sorted(rows, key=lambda p: {"QUINELLA": 0, "TRIFECTA": 1}.get(str(p.get("kind")).upper(), 2))
+
+
+def pair_note(p):
+    """The roughie's pair-with runner, as printed on Monty's slip."""
+    mate = p.get("paired_with")
+    if not isinstance(mate, dict) or mate.get("number") is None or not mate.get("horse"):
+        return ""
+    price = _price_value(mate.get("odds"))
+    return "Pair with "+_horse(mate)+(" "+price if price != "—" else "")+"  (Q / A2 / SRM)"
+
+
+def published_arrows(archive, picks):
+    """Arrows already printed on the private slip, keyed by (meeting, race, number). The rule itself stays private."""
+    runs = [int(p["run_no"]) for p in picks if isinstance(p, dict) and str(p.get("run_no")).isdigit()]
+    out = {}
+    for run in sorted(set(runs)):
+        try:
+            text = archive.read("owner-system/{}/{}R.txt".format(archive.day, run)).decode("utf-8")
+        except (Unavailable, UnicodeError):
+            continue
+        race = None
+        for line in text.splitlines():
+            head = re.match(r"^(\S.*?) R(\d+)  WIN\b", line)
+            runner = re.match(r"^\s+#(\d+) .+?\$[0-9.]+ ([↑→↓])", line)
+            if head:
+                race = (head[1].casefold(), head[2])
+            elif runner and race:
+                out[race+(runner[1],)] = runner[2]
+    return out
+
+
 def confidence_arrow(category, entry, rank_only=False):
     """Render the existing Monty confidence notation; never invent a tier."""
+    # A runner Blinkie fills in from the rankings is not a Monty tip, so it never carries his arrow.
+    if rank_only:
+        return ""
+    if category == "place":
+        # "value" is chance x price: 1.20 means +20%. Same cut-offs as Monty's Best Place slip.
+        value = _number(entry.get("value"))
+        if value is None:
+            return ""
+        return "↓" if entry.get("top_up") or value < 1 else "↑" if value >= 1.2 else "→"
+    if category == "exotic":
+        # "value" here is already the edge: 0.20 means +20%. Same cut-offs as Monty's exotics.
+        value, chance = _number(entry.get("value")), _number(entry.get("chance"))
+        if value is None or chance is None:
+            return ""
+        floor = EXOTIC_FLOORS.get(str(entry.get("kind")).upper(), 1)
+        return "↓" if value < 0 else "↑" if value >= .2 and chance > floor else "→"
     tier = str(entry.get("qualification") or entry.get("classification") or "").strip().upper()
     if tier in ("STANDARD", "OFFICIAL", "QUALIFIED"):
         return "↑"
@@ -433,7 +532,7 @@ def confidence_arrow(category, entry, rank_only=False):
             return "→" if ev > 0 else "↓"
         except (ValueError, TypeError):
             return ""
-    if rank_only or tier in ("RELAXED", "PROVISIONAL", "LOWER CONFIDENCE"):
+    if tier in ("RELAXED", "PROVISIONAL", "LOWER CONFIDENCE"):
         return "→"
     return ""
 
@@ -494,6 +593,10 @@ def _assessment_pair(race):
                 or not x.get("run_id") and key(x) != key(y)):
             latest=[max(latest,key=key)]
     return latest
+
+
+# Owner 1 Jan 2027: fill-ins may stay on Next Race, but must never look like one of Monty's picks.
+NOT_A_TIP = "NOT A MONTY TIP  |  next on his rankings  |  check prices"
 
 
 def single_race_slip(archive, race, now=None, identities=None):
@@ -560,7 +663,7 @@ def single_race_slip(archive, race, now=None, identities=None):
     def put(i, candidate, category):
         p,a,source,rank_only=candidate
         quote=_price_note(source.get("price_valid_until") or a.get("prices_expire_at"),now)
-        cards[i]=(_pick_text(p), model_note(a, ("Ranked alternative  |  " if rank_only else "")+quote))
+        cards[i]=(_pick_text(p), model_note(a, NOT_A_TIP if rank_only else quote))
         arrows[i]=confidence_arrow(category,dict(p, **source),rank_only=rank_only)
         if identities is not None:
             identities[i]=[p]
@@ -622,13 +725,11 @@ def single_race_slip(archive, race, now=None, identities=None):
     if slips is None:
         cards[3]=unavailable
     candidates=[]
-    for g in (slips or {}).get("runs",[]):
-        if not isinstance(g,dict):
-            continue
-        for p in g.get("best_exotics",[]):
-            if isinstance(p,dict) and _race_matches(p,race) and p.get("kind") and p.get("legs") and all(
-                    isinstance(q,dict) and q.get("number") is not None for q in p["legs"]):
-                candidates.append(dict(p,run_no=g.get("run_no")))
+    runs=[g for g in (slips or {}).get("runs",[]) if isinstance(g,dict) and str(g.get("run_no")).isdigit()]
+    for p in day_exotics(runs):
+        if _race_matches(p,race) and p.get("kind") and p.get("legs") and all(
+                isinstance(q,dict) and q.get("number") is not None for q in p["legs"]):
+            candidates.append(p)
     def exotic_score(p):
         def finite(v):
             try:
@@ -640,7 +741,7 @@ def single_race_slip(archive, race, now=None, identities=None):
     p=max(candidates,key=exotic_score,default=None)
     if p:
         numbers=" – ".join(clean(q["number"]) for q in p["legs"])
-        cards[3]=(clean(p["kind"]).replace("_"," ").title()+"  |  "+numbers,model_note(p,"Published exotic  |  Historical / unverified quote"))
+        cards[3]=(clean(p["kind"]).replace("_"," ").title()+"  |  "+numbers,model_note(p,"  |  ".join(x for x in (exotic_note(p),"Published exotic  |  Historical / unverified quote") if x)))
         if identities is not None:
             identities[3]=p["legs"]
         arrows[3]=confidence_arrow("exotic",p)
@@ -658,7 +759,7 @@ def single_race_slip(archive, race, now=None, identities=None):
                 else:
                     break
             kind={2:"Quinella",3:"Boxed trifecta",4:"Boxed first four"}[len(legs)]
-            cards[3]=(kind+"  |  "+" – ".join(clean(q["number"]) for q in legs),model_note(a,"Ranked alternative  |  Check prices"))
+            cards[3]=(kind+"  |  "+" – ".join(clean(q["number"]) for q in legs),model_note(a,NOT_A_TIP))
             if identities is not None:
                 identities[3]=legs
             arrows[3]=confidence_arrow("exotic",{},rank_only=True)
@@ -709,13 +810,14 @@ def _runs(archive):
 
 def verified_refresh(archive):
     index = archive.ledger("daily/{}/latest.json".format(archive.day),"monty.private-result-index.v1")
-    if index.get("status") != "COMPLETED_ASSESSMENTS":
-        raise Unavailable("Today's Monty assessment has not completed")
     # The day board is a verified source. Do not claim a manual RMA ran.
+    # A later price check can leave the index without a completed assessment while today's slips are still good.
     try:
         archive.board_bytes("day-board.txt")
         return index, True
     except Unavailable:
+        if index.get("status") != "COMPLETED_ASSESSMENTS":
+            raise Unavailable("Today's Monty assessment has not completed") from None
         # A new assessment can be published before its board is attached.
         # Require the dated structured index before reporting availability.
         race_index=archive.ledger("index/{}.json".format(archive.day),"monty.race_index.v1")
@@ -759,24 +861,29 @@ def slip_rows(archive,key):
     rows=[]
     if key==1:
         o=archive.ledger("owner-system/{}.json".format(day),"monty.owner-system-ledger.v1")
-        for p in _dedup(o.get("picks",[])):
-            rows.append((_label_race(p),arrow_label(_horse(p),confidence_arrow("adelaide",p)),_price_value(p.get("odds")),model_note(p)))
+        records=_dedup(o.get("picks",[]))
+        arrows=published_arrows(archive,records)
+        for p in records:
+            key_=(str(p.get("meeting","")).casefold(),str(p.get("race","")),str(p.get("number","")))
+            rows.append((_label_race(p),arrow_label(_horse(p),arrows.get(key_,"")),_price_value(p.get("odds")),model_note(p)))
     elif key in (2,7,8):
         field={2:"best_place",7:"best_exotics",8:"black_book"}[key]
         records=_dedup([dict(p,run_no=g["run_no"]) for g in _runs(archive) for p in g.get(field,[]) if isinstance(p,dict)])
+        if key==7:
+            records=day_exotics(_runs(archive))
         for p in records:
             if key==7:
                 legs=p.get("legs",[])
                 numbers=" – ".join(clean(q.get("number")) for q in legs if isinstance(q,dict))
                 names=" · ".join(_horse(q) for q in legs if isinstance(q,dict))
-                rows.append((_label_race(p),arrow_label(clean(p.get("kind")).title(),confidence_arrow("exotic",p)),numbers,model_note(p,names or "Published exotic")))
+                rows.append((_label_race(p),arrow_label(clean(p.get("kind")).title(),confidence_arrow("exotic",p)),numbers,model_note(p," · ".join(x for x in (exotic_note(p),names or "Published exotic") if x))))
             else:
                 note="Tracked runner today"
                 if key==2:
                     chance,value=p.get("place_chance"),p.get("value")
                     bits=[]
                     if type(chance) in (int,float) and 0<=chance<=1:bits.append(format(chance*100,".0f")+"% top-3")
-                    if type(value) in (int,float):bits.append("value "+format(value*100,"+.0f")+"%")
+                    if _number(value) is not None:bits.append("value "+format((value-1)*100,"+.0f")+"%")
                     note=" · ".join(bits) or "Estimated place quote"
                 rows.append((_label_race(p),arrow_label(_horse(p),confidence_arrow("place" if key==2 else "blackbook",p)),_price_value(p.get("place_price") if key==2 else p.get("odds")),model_note(p,note)))
         if key==8:
@@ -813,7 +920,7 @@ def slip_rows(archive,key):
         o=archive.ledger("daily-roughies/{}.json".format(day),"monty.daily-roughies-ledger.v1")
         for p in _dedup(o.get("picks",[])):
             if roughie_odds(p):
-                rows.append((_label_race(p),arrow_label(_horse(p),confidence_arrow("roughie",p)),_price_value(p.get("odds")),model_note(p)))
+                rows.append((_label_race(p),arrow_label(_horse(p),confidence_arrow("roughie",p)),_price_value(p.get("odds")),model_note(p,pair_note(p))))
     else:
         raise Unavailable("No structured published slip")
     rows=[r for r in rows if r[0].rsplit(" R",1)[0].casefold() not in REPORTED_INVALID_MEETINGS.get(day,set())]
@@ -991,7 +1098,7 @@ def launch():
                     return ""
                 folder=Path(xbmcvfs.translatePath(xbmcaddon.Addon().getAddonInfo("profile")))/"monty-silks"
                 folder.mkdir(parents=True,exist_ok=True)
-                name=folder/(hashlib.sha256(("v1:"+words).encode()).hexdigest()+".png")
+                name=folder/(hashlib.sha256(("v2:"+words).encode()).hexdigest()+".png")
                 if not name.exists():
                     png=monty_silks.jacket(words)
                     if not png:return ""

@@ -1,5 +1,7 @@
 # Blinkie Kodi
 
+**Working on this repo? Read [HANDOVER.md](HANDOVER.md) first and add to it when you finish.**
+
 Blinkie Media Centre is an Estuary-derived skin for Kodi 21.2 Omega themed
 around Blinkie, Scooter and Chilli, under the Monty Vision badge. It changes
 how Kodi looks and includes an optional first-run Live TV setup. Existing
