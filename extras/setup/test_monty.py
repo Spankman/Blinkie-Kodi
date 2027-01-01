@@ -158,6 +158,33 @@ class TestMonty(unittest.TestCase):
         self.assertEqual(cards[0],("No published win selection","BLOCKED"))
         self.assertEqual([x[0] for x in cards[1:]],["Unavailable"]*3)
 
+    def test_category_accents(self):
+        self.assertEqual([m.slip_accent(i) for i in range(10)],
+            ["maroon","green","blue","maroon","maroon","maroon","maroon","maroon","charcoal","maroon"])
+
+    def test_rank_fallback_only_uses_published_v6_and_respects_odds(self):
+        race={"meeting":"Fixture","race":"4"}
+        def runner(n, odds, **kw):
+            return dict(number=str(n),horse="Fixture "+str(n),odds=odds,**kw)
+        a=dict(race,model="V6",status="SCORED",bet_type="WIN",scope="whole_day",
+               captured_at=DAY+"T02:00:00Z",classification="PROVISIONAL",
+               selections=[runner(2,2.5)],ranked=[runner(2,2.5),runner(8,3.7),runner(6,5),
+                  runner(5,7.5),runner(9,20,scratched=True)])
+        race["assessments"]=[a,dict(a,model="V7",ranked=[runner(99,20)])]
+        archive=MagicMock(day=DAY)
+        archive.ledger.side_effect=m.Unavailable("missing")
+        _,_,cards=m.single_race_slip(archive,race)
+        self.assertIn("#6",cards[1][0])
+        self.assertIn("Rank-only / relaxed",cards[1][1])
+        self.assertIn("#8",cards[2][0])
+        self.assertIn("not a roughie",cards[2][1])
+        self.assertEqual(cards[3][0],"Boxed trifecta  |  2 – 8 – 6")
+        self.assertIn("not official",cards[3][1])
+        a["ranked"].append(runner(7,14))
+        _,_,cards=m.single_race_slip(archive,race)
+        self.assertIn("#7",cards[2][0])
+        self.assertIn("Rank-only / relaxed",cards[2][1])
+
     def test_next_race_scheduled_and_country_filtered(self):
         now=dt.datetime.fromisoformat(DAY+"T01:00:00+00:00")
         a=MagicMock(day=DAY)
