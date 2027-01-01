@@ -146,7 +146,7 @@ class TestMonty(unittest.TestCase):
         title, subtitle, cards=m.single_race_slip(ar,race,dt.datetime.fromisoformat(DAY+"T03:00:00+00:00"))
         self.assertEqual(title,"Fixture Park  |  Race 3")
         self.assertIn("V6",subtitle)
-        self.assertEqual([c[0] for c in cards],["#2  Newest  |  $3.50","#4  Sweet horse  |  $6.50",
+        self.assertEqual([c[0] for c in cards],["→  #2  Newest  |  $3.50","↑  #4  Sweet horse  |  $6.50",
                                                 "#8  Published roughie  |  $15.00","Quinella  |  2 – 4"])
         self.assertTrue(all("Historical" in c[1] for c in cards))
 
@@ -179,12 +179,25 @@ class TestMonty(unittest.TestCase):
         self.assertIn("Rank-only / relaxed",cards[1][1])
         self.assertEqual(cards[2][0],"No qualifying roughie")
         self.assertIn("No $10+",cards[2][1])
-        self.assertEqual(cards[3][0],"Boxed trifecta  |  2 – 8 – 6")
+        self.assertEqual(cards[3][0],"→  Boxed trifecta  |  2 – 8 – 6")
         self.assertIn("not official",cards[3][1])
         a["ranked"].append(runner(7,14))
         _,_,cards=m.single_race_slip(archive,race)
         self.assertIn("#7",cards[2][0])
         self.assertIn("Rank-only / relaxed",cards[2][1])
+
+    def test_confidence_arrows_follow_published_tiers_and_point_ev(self):
+        self.assertEqual(m.confidence_arrow("sweet",{"qualification":"STANDARD"}),"↑")
+        self.assertEqual(m.confidence_arrow("sweet",{"qualification":"RELAXED"}),"→")
+        self.assertEqual(m.confidence_arrow("roughie",{"qualification":"STANDARD"}),"↑")
+        self.assertEqual(m.confidence_arrow("roughie",{"qualification":"RELAXED","numerical_expected_value":.1}),"→")
+        self.assertEqual(m.confidence_arrow("roughie",{"qualification":"RELAXED","numerical_expected_value":-.1}),"↓")
+        self.assertEqual(m.confidence_arrow("roughie",{"probability":.06,"odds":15},rank_only=True),"↓")
+        self.assertEqual(m.confidence_arrow("roughie",{"probability":.10,"odds":10},rank_only=True),"")
+        self.assertEqual(m.confidence_arrow("roughie",{"odds":15},rank_only=True),"")
+        self.assertEqual(m.confidence_arrow("place",{"value":.1}),"")
+        self.assertEqual(m.confidence_arrow("best",{"classification":"PROVISIONAL"}),"→")
+        self.assertEqual(m.confidence_arrow("blackbook",{}),"")
 
     def test_full_ranked_roughie_checksum_and_same_run(self):
         race={"meeting":"Fixture","race":"4","scheduled_start":DAY+"T03:00:00Z"}
