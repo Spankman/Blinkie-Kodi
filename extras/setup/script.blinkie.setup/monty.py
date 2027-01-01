@@ -4,7 +4,6 @@ import hashlib
 import json
 import os
 import stat
-import struct
 import tempfile
 import time
 import threading
@@ -229,8 +228,7 @@ def safe_path(path, day):
                "daily-roughies/{}.json", "owner-system/{}.json", "slips/{}.json",
                "scorecards/{}.json")
     return path in {p.format(day) for p in allowed} or bool(re.fullmatch(
-        r"runs/" + re.escape(day) + r"/[A-Za-z0-9_-]+/(?:day-board|traditional-best-bets)\.(?:txt|png)", path)) or bool(re.fullmatch(
-        r"(?:best-place|owner-system)/" + re.escape(day) + r"/[1-9][0-9]*R\.png", path))
+        r"runs/" + re.escape(day) + r"/[A-Za-z0-9_-]+/(?:day-board|traditional-best-bets)\.txt", path))
 
 def clean(value):
     # Prevent remote data from becoming Kodi markup or control codes.
@@ -286,7 +284,7 @@ class Archive:
             raise Unavailable("Unrecognised or wrong-date Monty result") from None
 
     def board_bytes(self, name):
-        if name not in ("day-board.txt", "traditional-best-bets.txt", "day-board.png", "traditional-best-bets.png"):
+        if name not in ("day-board.txt", "traditional-best-bets.txt"):
             raise Unavailable("Unknown published board")
         index = self.ledger("daily/{}/latest.json".format(self.day), "monty.private-result-index.v1")
         path = index.get("tickets", {}).get(name)
@@ -470,28 +468,10 @@ def next_race_label(r, now=None):
     seconds = int((start-now).total_seconds())
     return "{} R{}  ·  {:02d}:{:02d}".format(clean(r.get("meeting")),clean(r.get("race")),seconds//60,seconds%60)
 
-def png_check(data):
-    if len(data) < 33 or data[:16] != b"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR":
-        raise Unavailable("Published slip is not a PNG")
-    w,h = struct.unpack(">II",data[16:24])
-    if not 100 <= w <= 8000 or not 100 <= h <= 16000 or w*h > 40000000:
-        raise Unavailable("Published slip has unsupported dimensions")
-    return data
-
 def _runs(archive):
     o = archive.ledger("slips/{}.json".format(archive.day), "monty.slip-runs.v1")
     return sorted((g for g in o.get("runs",[]) if isinstance(g,dict) and str(g.get("run_no")).isdigit()),
                   key=lambda g:int(g["run_no"]))
-
-def published_image(archive,key):
-    if key == 4:
-        return png_check(archive.board_bytes("traditional-best-bets.png"))
-    if key in (1,2):
-        runs = _runs(archive)
-        if runs:
-            folder = "owner-system" if key == 1 else "best-place"
-            return png_check(archive.read("{}/{}/{}R.png".format(folder,archive.day,runs[-1]["run_no"])))
-    raise Unavailable("No standalone published PNG")
 
 def verified_refresh(archive):
     index = archive.ledger("daily/{}/latest.json".format(archive.day),"monty.private-result-index.v1")
@@ -550,12 +530,21 @@ def slip_rows(archive,key):
             if key==7:
                 legs=p.get("legs",[])
                 numbers=" – ".join(clean(q.get("number")) for q in legs if isinstance(q,dict))
-                rows.append((_label_race(p),clean(p.get("kind")).title(),numbers,"Published exotic"))
+                names=" · ".join(_horse(q) for q in legs if isinstance(q,dict))
+                rows.append((_label_race(p),clean(p.get("kind")).title(),numbers,names or "Published exotic"))
             else:
-                rows.append((_label_race(p),_horse(p),_price_value(p.get("place_price") if key==2 else p.get("odds")),
-                             "Estimated place quote" if key==2 else "Tracked runner today"))
+                note="Tracked runner today"
+                if key==2:
+                    chance,value=p.get("place_chance"),p.get("value")
+                    bits=[]
+                    if type(chance) in (int,float) and 0<=chance<=1:bits.append(format(chance*100,".0f")+"% top-3")
+                    if type(value) in (int,float):bits.append("value "+format(value*100,"+.0f")+"%")
+                    note=" · ".join(bits) or "Estimated place quote"
+                rows.append((_label_race(p),_horse(p),_price_value(p.get("place_price") if key==2 else p.get("odds")),note))
         if key==8:
             notice="Today's published tracked runners only"
+        elif key==2:
+            notice="Estimated place quotes · recheck before use"
     elif key==4:
         board=archive.board("traditional-best-bets.txt")
         meeting=None
@@ -594,13 +583,13 @@ SCORE_ROWS=(("best_bets","Best Bets"),("roughies","Roughies"),("quinellas","Quin
 
 def _score_cell(row):
     if not isinstance(row,dict):
-        return "—"
+        return "—", ""
     s,w,n=row.get("settled"),row.get("winners"),row.get("selections")
     if any(type(x) is not int or x<0 for x in (s,w,n)) or w>s or s>n:
-        return "—"
+        return "—", ""
     rate=row.get("strike_rate")
     pct=format(rate*100,".1f")+"%" if type(rate) in (int,float) and 0<=rate<=1 else "—"
-    return "{}/{} · {} · {} total".format(w,s,pct,n)
+    return "{}/{} · {}".format(w,s,pct), "{} selections".format(n)
 
 def scorecard_pages(archive, period):
     o=archive.ledger("scorecards/cumulative.json","monty.scorecard-rollup.v1")
@@ -612,8 +601,9 @@ def scorecard_pages(archive, period):
         models=p.get(scope,{})
         rows=[]
         for k,label in SCORE_ROWS:
-            rows.append((label,_score_cell(models.get("V6",{}).get("rows",{}).get(k)),
-                         _score_cell(models.get("V7",{}).get("rows",{}).get(k)),""))
+            v6,n6=_score_cell(models.get("V6",{}).get("rows",{}).get(k))
+            v7,n7=_score_cell(models.get("V7",{}).get("rows",{}).get(k))
+            rows.append((label,v6,v7,n6,n7))
         pages.append((title,rows))
     subtitle="Wins / settled · strike rate · total selections"
     return subtitle,pages
@@ -687,7 +677,6 @@ def launch():
         initialized = False
         pages = []
         page = 0
-        images = []
         stop_poll = None
         ticker = None
 
@@ -697,29 +686,18 @@ def launch():
             self.clearProperty("MontySingle")
             self.setProperty("MontySheet","table")
             self.setProperty("MontyAccent","charcoal" if self.last_tile==108 else "blue")
+            self.setProperty("MontyScore","true" if self.last_tile==109 else "false")
             self.getControl(120).setLabel(title)
             self.getControl(140).setLabel(subtitle)
             for j,value in enumerate(headers):
                 self.getControl(141+j).setLabel(value)
             for i in range(5):
                 row=rows[i] if i<len(rows) else ("","","","")
-                for j,value in enumerate(row):
+                for j,value in enumerate(row[:4]):
                     self.getControl(150+i*4+j).setLabel(value)
+                self.getControl(180+i).setLabel(row[4] if len(row)>4 else "")
             self.setProperty("MontyPageCount",str(len(self.pages)))
             self.getControl(128).setLabel("Page {} of {}".format(self.page+1,len(self.pages)))
-            self.change_view("result",122)
-
-        def show_image(self,data,title,profile):
-            profile.mkdir(parents=True,exist_ok=True)
-            fd,path=tempfile.mkstemp(prefix="monty-slip-",suffix=".png",dir=profile)
-            with os.fdopen(fd,"wb") as f:
-                f.write(data)
-            self.images.append(path)
-            self.clearProperty("MontySingle")
-            self.setProperty("MontySheet","image")
-            self.setProperty("MontyAccent","blue")
-            self.getControl(120).setLabel(title)
-            self.getControl(170).setImage(path)
             self.change_view("result",122)
 
         def watch_next(self):
@@ -878,13 +856,6 @@ def launch():
                                  rows, ("Category","V6","V7")) for title,rows in pages]
                     self.show_page(0)
                     return
-                if key in (1,2,4):
-                    try:
-                        data=published_image(self.archive,key)
-                        self.show_image(data,TILES[key][0]+" — "+self.archive.day, profile)
-                        return
-                    except Unavailable:
-                        pass
                 title,subtitle,rows=slip_rows(self.archive,key)
                 self.pages=[(title,subtitle,rows[i:i+5],("Meeting","Selection","Place" if key==2 else "Odds" if key!=7 else "Legs"))
                             for i in range(0,len(rows),5)] or [(title,subtitle,[("","No published selections","","")],("Meeting","Selection","Odds"))]
@@ -902,9 +873,4 @@ def launch():
     if window.ticker:
         window.ticker.join(timeout=16)
     window.archive = None
-    for path in window.images:
-        try:
-            os.unlink(path)
-        except OSError:
-            pass
     del window

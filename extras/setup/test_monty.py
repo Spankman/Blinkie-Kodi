@@ -174,21 +174,26 @@ class TestMonty(unittest.TestCase):
         row={"winners":2,"settled":3,"selections":4,"strike_rate":0.667}
         a.ledger.return_value={"simple":{"periods":{"daily/"+DAY:{"daily":{"V6":{"rows":{"best_bets":row}}}}}}}
         _,pages=m.scorecard_pages(a,"daily/"+DAY)
-        self.assertEqual(pages[0][1][0],("Best Bets","2/3 · 66.7% · 4 total","—",""))
-        self.assertEqual(pages[1][1][0],("Best Bets","—","—",""))
+        self.assertEqual(pages[0][1][0],("Best Bets","2/3 · 66.7%","—","4 selections",""))
+        self.assertEqual(pages[1][1][0],("Best Bets","—","—","",""))
         with self.assertRaises(m.Unavailable):
             m.scorecard_pages(a,"lifetime")
 
-    def test_png_allowlist_and_no_dispatch(self):
-        self.assertTrue(m.safe_path("best-place/"+DAY+"/2R.png",DAY))
-        self.assertTrue(m.safe_path("runs/"+DAY+"/a/traditional-best-bets.png",DAY))
+    def test_native_slip_allowlist_and_no_dispatch(self):
+        self.assertFalse(m.safe_path("best-place/"+DAY+"/2R.png",DAY))
+        self.assertTrue(m.safe_path("runs/"+DAY+"/a/traditional-best-bets.txt",DAY))
         self.assertFalse(m.safe_path("best-place/"+DAY+"/../../token.png",DAY))
-        with self.assertRaises(m.Unavailable):
-            m.png_check(b"not png")
         a=MagicMock(day=DAY)
         a.ledger.return_value={"status":"COMPLETED_ASSESSMENTS"}
         m.verified_refresh(a)
         a.board_bytes.assert_called_once_with("day-board.txt")
+
+    def test_best_bets_native_parser_preserves_published_horses(self):
+        a=MagicMock(day=DAY)
+        a.board.return_value="MONTY RACING\nSMART TIPPING SLIP\nBEST BETS\nFIXTURE PARK\nR2  BEST BET · MARKET-LED\n  #6 Actual Horse  $1.50\nIN MONTY WE TRUST"
+        _,_,rows=m.slip_rows(a,4)
+        self.assertEqual(rows,[("Fixture Park R2","6. Actual Horse","$1.50","BEST BET · MARKET-LED")])
+        a.board.assert_called_once_with("traditional-best-bets.txt")
 
     def test_black_book_is_today_only_and_no_master_fetch(self):
         a=MagicMock(day=DAY)

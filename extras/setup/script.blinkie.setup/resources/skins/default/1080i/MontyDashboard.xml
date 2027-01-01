@@ -1267,14 +1267,60 @@
       <aligny>center</aligny>
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table)</visible>
     </control>
-    <control type="image" id="170">
-      <left>42</left>
-      <top>244</top>
-      <width>860</width>
-      <height>686</height>
-      <texture />
-      <aspectratio>keep</aspectratio>
-      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),image)</visible>
+    <control type="label" id="180">
+      <left>615</left>
+      <top>396</top>
+      <width>265</width>
+      <height>46</height>
+      <font>font27</font>
+      <label />
+      <textcolor>FF484848</textcolor>
+      <scroll>true</scroll>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + String.IsEqual(Window.Property(MontyScore),true)</visible>
+    </control>
+    <control type="label" id="181">
+      <left>615</left>
+      <top>504</top>
+      <width>265</width>
+      <height>46</height>
+      <font>font27</font>
+      <label />
+      <textcolor>FF484848</textcolor>
+      <scroll>true</scroll>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + String.IsEqual(Window.Property(MontyScore),true)</visible>
+    </control>
+    <control type="label" id="182">
+      <left>615</left>
+      <top>612</top>
+      <width>265</width>
+      <height>46</height>
+      <font>font27</font>
+      <label />
+      <textcolor>FF484848</textcolor>
+      <scroll>true</scroll>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + String.IsEqual(Window.Property(MontyScore),true)</visible>
+    </control>
+    <control type="label" id="183">
+      <left>615</left>
+      <top>720</top>
+      <width>265</width>
+      <height>46</height>
+      <font>font27</font>
+      <label />
+      <textcolor>FF484848</textcolor>
+      <scroll>true</scroll>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + String.IsEqual(Window.Property(MontyScore),true)</visible>
+    </control>
+    <control type="label" id="184">
+      <left>615</left>
+      <top>828</top>
+      <width>265</width>
+      <height>46</height>
+      <font>font27</font>
+      <label />
+      <textcolor>FF484848</textcolor>
+      <scroll>true</scroll>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + String.IsEqual(Window.Property(MontyScore),true)</visible>
     </control>
     <control type="button" id="122">
       <left>42</left>
@@ -1294,9 +1340,9 @@
       <visible>String.IsEqual(Window.Property(MontyView),result)</visible>
       <texturefocus border="26">monty-card-focus.png</texturefocus>
       <texturenofocus border="26">monty-card.png</texturenofocus>
-      <onup condition="String.IsEqual(Window.Property(MontySingle),true) | String.IsEqual(Window.Property(MontySheet),image)">122</onup>
-      <ondown condition="String.IsEqual(Window.Property(MontySingle),true) | String.IsEqual(Window.Property(MontySheet),image)">122</ondown>
-      <onleft condition="String.IsEqual(Window.Property(MontySingle),true) | String.IsEqual(Window.Property(MontySheet),image)">122</onleft>
+      <onup condition="String.IsEqual(Window.Property(MontySingle),true)">122</onup>
+      <ondown condition="String.IsEqual(Window.Property(MontySingle),true)">122</ondown>
+      <onleft condition="String.IsEqual(Window.Property(MontySingle),true)">122</onleft>
       <onup condition="String.IsEqual(Window.Property(MontySheet),table)">125</onup>
       <ondown condition="String.IsEqual(Window.Property(MontySheet),table)">125</ondown>
       <onleft condition="String.IsEqual(Window.Property(MontySheet),table)">125</onleft>

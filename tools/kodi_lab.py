@@ -216,9 +216,11 @@ def inject_synthetic_monty():
     root = "runs/" + day + "/synthetic/"
     board = b"SYNTHETIC LAB REPORT - no real selections\\nExample Race | Fixture horse"
     names = ("day-board.txt", "traditional-best-bets.txt")
+    best = b"MONTY RACING\\nSMART TIPPING SLIP\\nBEST BETS\\nFIXTURE PARK\\nR3 BEST BET\\n#2 Fixture Best $3.50\\nIN MONTY WE TRUST"
+    boards = {"day-board.txt":board,"traditional-best-bets.txt":best}
     index = {"date":day, "schema":"monty.private-result-index.v1","status":"COMPLETED_ASSESSMENTS",
              "tickets":{n:root+n for n in names},
-             "board_sha256":{n:hashlib.sha256(board).hexdigest() for n in names}}
+             "board_sha256":{n:hashlib.sha256(boards[n]).hexdigest() for n in names}}
     race = {"meeting":"Fixture Park","race":"3","scheduled_start":(dt.datetime.now(dt.timezone.utc)+dt.timedelta(minutes=8)).isoformat()}
     runner = lambda n,h,o: {"number":n,"horse":h,"odds":o}
     assessment = dict(race,model="V6",scope="whole_day",status="SCORED",classification="PROVISIONAL",
@@ -228,9 +230,14 @@ def inject_synthetic_monty():
     sweet = dict(meeting="Fixture Park",race="3",model="V6",primary_number="4",qualification="STANDARD",
                  selections=[runner("4","Fixture Sweet",6.5)])
     exotic = dict(meeting="Fixture Park",race="3",kind="QUINELLA",legs=[{"number":"2"},{"number":"4"}])
+    horse = dict(meeting="Fixture Park",race="3",number="8",horse="Fixture Roughie",odds=15,model_version="V6",qualification="STANDARD")
+    place = dict(meeting="Fixture Park",race="3",number=2,horse="Fixture Best",place_price=1.5,place_chance=.6,value=.1)
+    score = {"rows":{"best_bets":{"winners":2,"settled":3,"selections":4,"strike_rate":.667}}}
     ledgers = {"index/"+day+".json":{"schema":"monty.race_index.v1","date":day,"races":{"fixture":race}},
                "sweet-spot/"+day+".json":{"schema":"monty.sweet-spot-ledger.v1","picks":[sweet]},
-               "slips/"+day+".json":{"schema":"monty.slip-runs.v1","runs":[{"run_no":1,"best_exotics":[exotic]}]},
+               "slips/"+day+".json":{"schema":"monty.slip-runs.v1","runs":[{"run_no":1,"best_exotics":[exotic],"best_place":[place],"black_book":[]}]},
+               "daily-roughies/"+day+".json":{"schema":"monty.daily-roughies-ledger.v1","picks":[horse]},
+               "scorecards/cumulative.json":{"schema":"monty.scorecard-rollup.v1","simple":{"periods":{"daily/"+day:{"daily":{"V6":score,"V7":score},"individual":{"V6":score,"V7":score}}}}},
                "owner-system/"+day+".json":{"schema":"monty.owner-system-ledger.v1","picks":[dict(race,number="2",horse="Fixture Best",odds=3.5,model_version="V6")]}}
     class Fixture:
         def open(self, request, timeout):
@@ -238,7 +245,7 @@ def inject_synthetic_monty():
             if path == "daily/"+day+"/latest.json":
                 return io.BytesIO(json.dumps(index).encode())
             if path in (root+n for n in names):
-                return io.BytesIO(board)
+                return io.BytesIO(boards[path.rsplit("/",1)[1]])
             if path in ledgers:
                 return io.BytesIO(json.dumps(ledgers[path]).encode())
             raise OSError("Synthetic lab only")
@@ -483,6 +490,52 @@ def run():
         check("monty_single_race_retains_video",colorful>.25,round(colorful,3))
         rpc("Input.Back")
         eventually(focused,lambda value:value=="Next Race",seconds=10)
+        # Every category uses native Kodi labels rather than a pasted PNG.
+        def see_slip(label, name):
+            eventually(focused,lambda value:value==label,seconds=10)
+            rpc("Input.Select")
+            eventually(focused,lambda value:value=="Back to Monty categories",seconds=20)
+            time.sleep(1)
+            shot=RESULTS/("monty-"+name+"-native.png")
+            subprocess.run(["import","-window","root",str(shot)],check=True,timeout=15)
+            pix=subprocess.check_output(["convert",str(shot),"-crop",crop_left,"+repage","-depth","8","rgb:-"],timeout=15)
+            ink=sum(1 for j in range(0,len(pix),3) if max(pix[j:j+3])<90)
+            check("monty_native_"+name,ink>100,ink)
+            rpc("Input.Back")
+            eventually(focused,lambda value:value==label,seconds=10)
+        rpc("Input.Down")
+        see_slip("Sweet Spot","sweet")
+        rpc("Input.Down")
+        see_slip("Suggested Exotics","exotics")
+        rpc("Input.Up")
+        rpc("Input.Up")
+        rpc("Input.Left")
+        see_slip("Place Only","place")
+        rpc("Input.Down")
+        see_slip("Best Bets","best")
+        rpc("Input.Down")
+        see_slip("Roughies","roughies")
+        rpc("Input.Down")
+        see_slip("Black Book","black-book")
+        rpc("Input.Right")
+        eventually(focused,lambda value:value=="Scorecard",seconds=10)
+        rpc("Input.Select")
+        eventually(focused,lambda value:value.startswith("Today"),seconds=15)
+        rpc("Input.Select")
+        eventually(focused,lambda value:value=="Back to Monty categories",seconds=20)
+        time.sleep(1)
+        subprocess.run(["import","-window","root",str(RESULTS/"monty-scorecard-native.png")],check=True,timeout=15)
+        rpc("Input.Up")
+        eventually(focused,lambda value:value=="Previous page",seconds=10)
+        rpc("Input.Right")
+        eventually(focused,lambda value:value=="Next page",seconds=10)
+        rpc("Input.Select")
+        eventually(focused,lambda value:value=="Back to Monty categories",seconds=15)
+        time.sleep(1)
+        subprocess.run(["import","-window","root",str(RESULTS/"monty-scorecard-individual-native.png")],check=True,timeout=15)
+        check("monty_native_scorecard_pages",True,"Daily and individual pages rendered")
+        rpc("Input.Back")
+        eventually(focused,lambda value:value=="Scorecard",seconds=10)
         for player in rpc("Player.GetActivePlayers"): rpc("Player.Stop",{"playerid":player["playerid"]})
         rpc("Input.Back")
         eventually(focused,lambda value:value=="Monty Racing",seconds=15)
