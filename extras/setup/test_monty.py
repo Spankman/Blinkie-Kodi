@@ -243,6 +243,13 @@ class TestMonty(unittest.TestCase):
             "later":{"meeting":"Later","race":"4","scheduled_start":DAY+"T01:03:00Z"}}}
         r=m.next_race(a,now)
         self.assertEqual(m.next_race_label(r,now),"Fixture R3  ·  02:00")
+        later=m.next_race(a,now,after=r)
+        self.assertEqual(later["race"],"4")
+        self.assertIsNone(m.next_race(a,now,after=later))
+        self.assertEqual(m.next_race(a,now+dt.timedelta(minutes=2),after=r),later)
+        a.ledger.return_value["races"]["tie"]={"meeting":"Yard","race":"2","scheduled_start":DAY+"T01:02:00Z"}
+        self.assertEqual(m.next_race(a,now,after=r)["meeting"],"Yard")
+        self.assertEqual(m.next_race(a,now+dt.timedelta(minutes=2),after=r),later)
 
     def test_scorecard_period_uses_official_simple_rows(self):
         a=MagicMock(day=DAY)
@@ -291,7 +298,9 @@ class TestMonty(unittest.TestCase):
         root=ET.parse(ROOT/"resources/skins/default/1080i/MontyDashboard.xml")
         buttons=root.findall(".//control[@type='button']")
         ids={b.get("id") for b in buttons}
-        self.assertEqual(len(ids),18)
+        self.assertEqual(len(ids),20)
+        self.assertEqual(root.find(".//control[@id='127']").findtext("label"),"Next Race")
+        self.assertEqual(root.find(".//control[@id='129']").findtext("onright"),"127")
         categories=[b for b in buttons if 100 <= int(b.get("id")) < 110]
         self.assertEqual([b.findtext("label") for b in categories],[t[0] for t in m.TILES])
         ids.update(c.get("id") for c in root.findall(".//control") if c.get("id"))
