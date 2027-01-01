@@ -225,12 +225,18 @@ def inject_synthetic_monty():
     runner = lambda n,h,o: {"number":n,"horse":h,"odds":o}
     assessment = dict(race,model="V6",scope="whole_day",status="SCORED",classification="PROVISIONAL",
                       bet_type="WIN",captured_at=day+"T03:00:00Z",prices_expire_at=day+"T03:05:00Z",
-                      selections=[runner("2","Fixture Best",3.5)],roughies=[runner("8","Fixture Roughie",15)])
+                      selections=[runner("2","Fixture Best",3.5)],roughies=[runner("7","Invalid roughie",3.3)],
+                      run_id="synthetic",ranked=[runner("2","Fixture Best",3.5),runner("4","Fixture Sweet",6.5),runner("7","Invalid roughie",3.3)])
     race["assessments"] = [dict(assessment,captured_at=day+"T01:00:00Z"),assessment]
     sweet = dict(meeting="Fixture Park",race="3",model="V6",primary_number="4",qualification="STANDARD",
                  selections=[runner("4","Fixture Sweet",6.5)])
     exotic = dict(meeting="Fixture Park",race="3",kind="QUINELLA",legs=[{"number":"2"},{"number":"4"}])
-    horse = dict(meeting="Fixture Park",race="3",number="8",horse="Fixture Roughie",odds=15,model_version="V6",qualification="STANDARD")
+    horse = dict(meeting="Fixture Park",race="4",number="8",horse="Fixture Roughie",odds=15,model_version="V6",qualification="STANDARD")
+    forecast={"schema":"monty.operations.v1","status":"COMPLETED_ASSESSMENTS","date":day,"run_id":"synthetic",
+              "races":[dict(race,country="AU",scratchings=[],models={"V6":{"model_version":"V6","status":"SCORED",
+                 "ranked_runners":[runner("2","Fixture Best",3.5),runner("4","Fixture Sweet",6.5),runner("7","Invalid roughie",3.3),runner("8","Fixture Roughie",15)]}})]}
+    forecast_bytes=json.dumps(forecast).encode()
+    index.update(run_id="synthetic",forecast_path=root+"forecast.json",forecast_sha256=hashlib.sha256(forecast_bytes).hexdigest())
     place = dict(meeting="Fixture Park",race="3",number=2,horse="Fixture Best",place_price=1.5,place_chance=.6,value=.1)
     score = {"rows":{"best_bets":{"winners":2,"settled":3,"selections":4,"strike_rate":.667}}}
     ledgers = {"index/"+day+".json":{"schema":"monty.race_index.v1","date":day,"races":{"fixture":race}},
@@ -246,6 +252,8 @@ def inject_synthetic_monty():
                 return io.BytesIO(json.dumps(index).encode())
             if path in (root+n for n in names):
                 return io.BytesIO(boards[path.rsplit("/",1)[1]])
+            if path == root+"forecast.json":
+                return io.BytesIO(forecast_bytes)
             if path in ledgers:
                 return io.BytesIO(json.dumps(ledgers[path]).encode())
             raise OSError("Synthetic lab only")
