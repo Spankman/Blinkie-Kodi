@@ -375,8 +375,30 @@ def _latest_for_race(rows, race, model=None):
                 or dt.datetime.min.replace(tzinfo=dt.timezone.utc))
     return max(matched, key=order, default=None)
 
+def slip_accent(key):
+    return {1: "green", 2: "blue", 8: "charcoal"}.get(key, "maroon")
+
+
+def valid_ranked(assessment):
+    """Published V6 order only; exclude invalid/explicitly scratched runners."""
+    result, seen = [], set()
+    for p in assessment.get("ranked", []):
+        if not isinstance(p, dict) or p.get("scratched") is True or str(p.get("status", "")).upper() in ("SCRATCHED", "WITHDRAWN", "NON_RUNNER"):
+            continue
+        number = str(p.get("number", ""))
+        try:
+            odds = float(p.get("odds"))
+        except (ValueError, TypeError):
+            continue
+        if not number.isdigit() or int(number) < 1 or number in seen or not p.get("horse") or not 1 < odds < 10000:
+            continue
+        result.append(p)
+        seen.add(number)
+    return result
+
+
 def single_race_slip(archive, race, now=None):
-    """Use only published selections for the chosen race; never recalculate tips."""
+    """Prefer published picks; display rank-only alternatives explicitly as such."""
     now = now or dt.datetime.now(dt.timezone.utc)
     assessments = [a for a in race.get("assessments", []) if isinstance(a, dict)
                    and a.get("model") == "V6" and _race_matches(a, race)]
@@ -421,6 +443,7 @@ def single_race_slip(archive, race, now=None):
     p = next((p for p in roughies if isinstance(p, dict) and str(p.get("number")) not in used), None)
     if p:
         cards[2] = (_pick_text(p), "Race assessment  |  " + _price_note(a.get("prices_expire_at"), now))
+        used.add(str(p.get("number")))
     else:
         ledger = optional("daily-roughies/{}.json", "monty.daily-roughies-ledger.v1")
         if ledger is None:
@@ -429,6 +452,7 @@ def single_race_slip(archive, race, now=None):
             p = _latest_for_race(ledger.get("picks", []), race, "V6")
             if p and str(p.get("number")) not in used:
                 cards[2] = (_pick_text(p), clean(p.get("qualification")) + "  |  " + _price_note(p.get("price_valid_until"), now))
+                used.add(str(p.get("number")))
     slips = optional("slips/{}.json", "monty.slip-runs.v1")
     if slips is None:
         cards[3] = unavailable
@@ -444,6 +468,47 @@ def single_race_slip(archive, race, now=None):
             numbers = " – ".join(clean(q["number"]) for q in p["legs"])
             cards[3] = (clean(p["kind"]).replace("_", " ").title() + "  |  " + numbers,
                         "Published exotic  |  Historical / unverified quote")
+    # No new calculation of model probabilities, no provider request, and no
+    # official pick/settlement record is created. Distinguish published rank
+    # references from genuinely published category qualifiers.
+    if a.get("status") == "SCORED" and a.get("bet_type") == "WIN" and cards[0][0].startswith("#") and used:
+        ranked = valid_ranked(a)
+        quote = _price_note(a.get("prices_expire_at"), now)
+        def remaining(lo, hi):
+            return next((q for q in ranked if str(q["number"]) not in used and lo <= float(q["odds"]) <= hi), None)
+        if cards[1] in (blank, unavailable):
+            q = remaining(4, 10)
+            if q:
+                cards[1] = (_pick_text(q), "Rank-only / relaxed  |  " + quote)
+                used.add(str(q["number"]))
+            else:
+                cards[1] = ("No $4–$10 ranked runner", "No qualifying alternative in published ranks")
+        if cards[2] in (blank, unavailable):
+            q = remaining(10, 9999)
+            if q:
+                cards[2] = (_pick_text(q), "Rank-only / relaxed  |  " + quote)
+                used.add(str(q["number"]))
+            else:
+                q = next((q for q in ranked if str(q["number"]) not in used), None)
+                if q:
+                    cards[2] = (_pick_text(q), "Rank-only alternate below $10; not a roughie")
+                else:
+                    cards[2] = ("No ranked outsider available", "Published rankings are limited")
+        if cards[3] in (blank, unavailable):
+            primary = a.get("selections", [])[0]
+            candidates = [q for q in ranked if str(q["number"]) != str(primary.get("number"))]
+            # User explicitly requested exotic options. Show ranked combination
+            # only, not an official exotic or positive-value recommendation.
+            if candidates and any(str(q["number"]) == str(primary.get("number")) for q in ranked):
+                legs = [primary, candidates[0]]
+                for q in candidates[1:3]:
+                    if all(float(x["odds"]) < 4 for x in legs):
+                        legs.append(q)
+                    else:
+                        break
+                kind = {2: "Quinella", 3: "Boxed trifecta", 4: "Boxed first four"}[len(legs)]
+                cards[3] = (kind + "  |  " + " – ".join(clean(q["number"]) for q in legs),
+                            "Rank-only option; not official, recheck prices")
     return title, subtitle, cards
 
 def next_race(archive, now=None):
@@ -685,7 +750,7 @@ def launch():
             title,subtitle,rows,headers=self.pages[self.page]
             self.clearProperty("MontySingle")
             self.setProperty("MontySheet","table")
-            self.setProperty("MontyAccent","charcoal" if self.last_tile==108 else "blue")
+            self.setProperty("MontyAccent",slip_accent(self.last_tile-100))
             self.setProperty("MontyScore","true" if self.last_tile==109 else "false")
             self.getControl(120).setLabel(title)
             self.getControl(140).setLabel(subtitle)
@@ -703,13 +768,17 @@ def launch():
         def watch_next(self):
             r=None
             last=0
+            displayed=None
             while not self.stop_poll.is_set():
                 try:
                     if self.archive and (time.monotonic()-last>=60 or not last or (time.monotonic()-last>=10 and r and _utc(r.get("scheduled_start"))<=dt.datetime.now(dt.timezone.utc))):
                         last=time.monotonic()
                         r=next_race(Archive(self.archive._token))
-                    if self.archive:
-                        self.getControl(139).setLabel(next_race_label(r))
+                    if self.archive and self.mode == "menu":
+                        label=next_race_label(r)
+                        if label != displayed:
+                            self.getControl(139).setLabel(label)
+                            displayed=label
                 except Exception:
                     pass
                 self.stop_poll.wait(5)
@@ -837,7 +906,7 @@ def launch():
                     self.getControl(120).setLabel(title)
                     self.clearProperty("MontySheet")
                     self.setProperty("MontySingle", "true")
-                    self.setProperty("MontyAccent","blue")
+                    self.setProperty("MontyAccent",slip_accent(3))
                     self.getControl(130).setLabel(subtitle)
                     for i, (value, note) in enumerate(cards):
                         self.getControl(131 + i * 2).setLabel(value)
@@ -859,7 +928,7 @@ def launch():
                 title,subtitle,rows=slip_rows(self.archive,key)
                 self.pages=[(title,subtitle,rows[i:i+5],("Meeting","Selection","Place" if key==2 else "Odds" if key!=7 else "Legs"))
                             for i in range(0,len(rows),5)] or [(title,"No published selections today",[],("Meeting","Selection","Place" if key==2 else "Legs" if key==7 else "Odds"))]
-                self.setProperty("MontyAccent","charcoal" if key==8 else "blue")
+                self.setProperty("MontyAccent",slip_accent(key))
                 self.show_page(0)
             except Unavailable as exc:
                 dialog.ok("Monty Racing", str(exc))
