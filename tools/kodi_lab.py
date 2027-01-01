@@ -222,7 +222,7 @@ def inject_synthetic_monty():
              "tickets":{n:root+n for n in names},
              "board_sha256":{n:hashlib.sha256(boards[n]).hexdigest() for n in names}}
     race = {"meeting":"Fixture Park","race":"3","scheduled_start":(dt.datetime.now(dt.timezone.utc)+dt.timedelta(minutes=8)).isoformat()}
-    runner = lambda n,h,o: {"number":n,"horse":h,"odds":o}
+    runner = lambda n,h,o: {"number":n,"horse":h,"odds":o,"probability":.055 if n=="8" else .2}
     assessment = dict(race,model="V6",scope="whole_day",status="SCORED",classification="PROVISIONAL",
                       bet_type="WIN",captured_at=day+"T03:00:00Z",prices_expire_at=day+"T03:05:00Z",
                       selections=[runner("2","Fixture Best",3.5)],roughies=[runner("7","Invalid roughie",3.3)],
