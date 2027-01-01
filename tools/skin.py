@@ -61,7 +61,7 @@ HOME_ENTRIES = [
     ("Edit Shortcuts", "settings", "blinkie/icons/edit", f"ActivateWindow({SHORTCUT_DIALOG})"),
     ("Settings", "settings", "blinkie/icons/settings", "ActivateWindow(Settings)"),
     ("Power", None, "blinkie/icons/power", "ActivateWindow(shutdownmenu)"),
-    ("Personalise Appearance", "settings", "blinkie/icons/settings", "RunScript(script.blinkie.setup,appearance)"),
+    ("Appearance", "settings", "blinkie/icons/paintbrush", "RunScript(script.blinkie.setup,appearance)"),
     ("Home", "home", "blinkie/icons/home", "ActivateWindow(1170)"),
 ]
 HOME_BASE = 9100
@@ -114,8 +114,8 @@ def button(parent, cid, text, actions, left, top, width, height, navigation, ico
             bg.find("texture").set("colordiffuse","$VAR[BlinkieUi"+role+"]")
     node = element(parent, "control", {"type": "button", "id": str(cid)},
                    left=left, top=top, width=width, height=height, label=text,
-                   font="font23_narrow" if text == "Personalise Appearance" else "font32_title", align="left", aligny="center", textoffsetx=82 if icon else 25,
-                   textcolor="$VAR[BlinkieUiInk]", focusedcolor="$VAR[BlinkieUiInk]", scroll="false" if text == "Personalise Appearance" else "true", **navigation)
+                   font="font32_title", align="left", aligny="center", textoffsetx=82 if icon else 25,
+                   textcolor="$VAR[BlinkieUiInk]", focusedcolor="$VAR[BlinkieUiInk]", scroll="true", **navigation)
     element(node, "texturefocus", {"border": "26","colordiffuse":"$VAR[BlinkieUiOriginalTileTint]"}).text = "blinkie/tile-focus.png"
     element(node, "texturenofocus", {"border": "26","colordiffuse":"$VAR[BlinkieUiOriginalTileTint]"}).text = "blinkie/tile.png"
     for action, predicate in actions:
@@ -171,6 +171,38 @@ def home_tint(parent):
         region.find("texture").set("colordiffuse","$VAR[BlinkieUiBackground]")
 
 
+def home_tile_label(title):
+    """One label source for the regular tile and its large focus card."""
+    if title.startswith("Shortcut "):
+        return f"$VAR[BlinkieShortcutLabel{title[-1]}]"
+    return "Shortcuts" if title == "Edit Shortcuts" else title
+
+
+def home_focus_card(controls):
+    """Display the exact selected tile label and icon over unlabelled dog art."""
+    # The same metallic border and adaptive paper surface as the Home palette.
+    for inset,role in ((0,"Gold"),(3,"Surface")):
+        bg=image(controls,"blinkie/appearance-shape.png",1070+inset,772+inset,
+                 785-2*inset,132-2*inset)
+        bg.find("texture").set("border","26")
+        bg.find("texture").set("colordiffuse","$VAR[BlinkieUi"+role+"]")
+    items=[(HOME_BASE+i,home_tile_label(title),icon)
+           for i,(title,_,icon,_) in enumerate(HOME_ENTRIES)]
+    items.append((MONTY_TILE,"Monty Racing","blinkie/icons/monty"))
+    for i,(cid,title,icon) in enumerate(items):
+        condition=f"Control.HasFocus({cid})"
+        if cid==HOME_TILE:
+            other=" | ".join(f"Control.HasFocus({other_id})" for other_id,_,_ in items if other_id!=HOME_TILE)
+            condition=f"[{condition} | ![{other}]]"
+        glyph=image(controls,f"{icon}.png",1110,788,100,100,aspectratio="keep",visible=condition)
+        glyph.set("id",str(9450+i))
+        glyph.find("texture").set("colordiffuse","$VAR[BlinkieUiGold]")
+        text=label(controls,title,1245,779,575,118,"font45_title")
+        text.set("id",str(9400+i))
+        element(text,"visible").text=condition
+        element(text,"scroll").text="true"
+
+
 def home(xml):
     root = ET.Element("window")
     element(root, "defaultcontrol").text = str(HOME_TILE)
@@ -178,6 +210,7 @@ def home(xml):
     controls = element(root, "controls")
     cinematic(controls, "BlinkieHomeArtwork")
     home_tint(controls)
+    home_focus_card(controls)
     image(controls, f"blinkie/{LOGO_BADGE}", 72, 36, 300, 169, aspectratio="keep")
     # Three independently moving portraits from the exact approved illustration,
     # with low-amplitude, staggered movement and a single reduce-motion setting.
@@ -202,7 +235,7 @@ def home(xml):
            "blinkie/icons/monty")
     for index, (title, _, icon, action) in enumerate(HOME_ENTRIES[:-1]):
         row, col = divmod(index, COLUMNS)
-        text = f"$VAR[BlinkieShortcutLabel{title[-1]}]" if title.startswith("Shortcut ") else ("Shortcuts" if title == "Edit Shortcuts" else title)
+        text = home_tile_label(title)
         if title in DESTINATIONS:
             actions = destination_actions(*DESTINATIONS[title], DEFAULT_ADDONS.get(title))
         else:
@@ -324,11 +357,11 @@ def category_variables(includes):
     for index, (_, category, _, _) in enumerate(HOME_ENTRIES):
         if category:
             element(home_var, "value", {"condition": f"Control.HasFocus({HOME_BASE + index})"}).text = (
-                f"blinkie/categories/{category}.jpg")
+                f"blinkie/home-focus/{category}.jpg")
     for category, window in windows.items():
         element(native_var, "value", {"condition": window}).text = f"blinkie/categories/{category}.jpg"
-    element(home_var, "value", {"condition": f"Control.HasFocus({MONTY_TILE})"}).text = "blinkie/categories/sports.jpg"
-    element(home_var, "value").text = "blinkie/categories/home.jpg"
+    element(home_var, "value", {"condition": f"Control.HasFocus({MONTY_TILE})"}).text = "blinkie/home-focus/sports.jpg"
+    element(home_var, "value").text = "blinkie/home-focus/home.jpg"
     element(native_var, "value").text = "$VAR[BlinkieWallpaper]"
     for suffix in (1, 2):
         title = f"Shortcut {suffix}"
