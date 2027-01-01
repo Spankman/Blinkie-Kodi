@@ -229,7 +229,7 @@ def safe_path(path, day):
                "scorecards/{}.json", "silks/{}.json", "results/{}.txt", "results/{}-place.txt", "results/{}-at.txt")
     return path in {p.format(day) for p in allowed} or bool(re.fullmatch(
         r"owner-system/" + re.escape(day) + r"/[1-9][0-9]?R\.txt", path)) or bool(re.fullmatch(
-        r"runs/" + re.escape(day) + r"/[A-Za-z0-9_-]+/(?:(?:day-board|traditional-best-bets)\.txt|forecast\.json)", path))
+        r"runs/" + re.escape(day) + r"/[A-Za-z0-9_-]+/(?:day-board|traditional-best-bets)\.txt", path))
 
 def clean(value):
     # Prevent remote data from becoming Kodi markup or control codes.
@@ -315,44 +315,6 @@ class Archive:
         if not any(line.strip().startswith("{} {:%B %Y}".format(day.day, day)) for line in lines[:5]):
             raise Unavailable("Wrong-date published board")
         return data
-
-    def full_ranked(self, race, assessment):
-        """Read only full forecast hash-bound to the same indexed model run."""
-        model = assessment.get("model")
-        if model not in ("V6", "V7"):
-            raise Unavailable("Unsupported model")
-        run = assessment.get("run_id")
-        if not isinstance(run, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", run):
-            raise Unavailable("No matching published run")
-        index = self.ledger("daily/{}/latest.json".format(self.day), "monty.private-result-index.v1")
-        path = "runs/{}/{}/forecast.json".format(self.day, run)
-        digest = index.get("forecast_sha256")
-        if (index.get("status") != "COMPLETED_ASSESSMENTS" or index.get("run_id") != run
-                or index.get("forecast_path") != path or not isinstance(digest, str)
-                or not re.fullmatch(r"[0-9a-f]{64}", digest)):
-            raise Unavailable("Matching full forecast not published")
-        raw = self.read(path)
-        if hashlib.sha256(raw).hexdigest() != digest:
-            raise Unavailable("Forecast hash mismatch")
-        try:
-            obj = json.loads(raw)
-            if (obj.get("schema") != "monty.operations.v1" or obj.get("date") != self.day
-                    or obj.get("run_id") != run or obj.get("status") != "COMPLETED_ASSESSMENTS"):
-                raise ValueError()
-            matches = [r for r in obj.get("races", []) if isinstance(r, dict) and _race_matches(r, race)
-                       and r.get("country") == "AU" and r.get("scheduled_start") == race.get("scheduled_start")]
-            if len(matches) != 1:
-                raise ValueError()
-            r = matches[0]
-            v = r.get("models", {}).get(model, {})
-            if v.get("status") != "SCORED" or v.get("model_version") != model or not isinstance(v.get("ranked_runners"), list):
-                raise ValueError()
-            # Exclude all explicit scratchings from the same race snapshot.
-            scratched = {str(p.get("number")) for p in r.get("scratchings", []) if isinstance(p, dict)}
-            return valid_ranked({"ranked":[p for p in v["ranked_runners"] if isinstance(p, dict)
-                                           and str(p.get("number")) not in scratched]})
-        except (ValueError, TypeError, AttributeError):
-            raise Unavailable("Unrecognised full forecast") from None
 
     def board(self, name):
         data = self.board_bytes(name)
@@ -471,6 +433,11 @@ def day_exotics(runs):
     return sorted(rows, key=lambda p: {"QUINELLA": 0, "TRIFECTA": 1}.get(str(p.get("kind")).upper(), 2))
 
 
+def tagged_roughies(ledger):
+    """The private system's pick that Monty prints among the roughies: tag only, no arrow, no pair."""
+    return [p for p in ledger.get("owner_system") or [] if isinstance(p, dict) and p.get("main") is True and roughie_odds(p)]
+
+
 def pair_note(p):
     """The roughie's pair-with runner, as printed on Monty's slip."""
     mate = p.get("paired_with")
@@ -500,11 +467,8 @@ def published_arrows(archive, picks):
     return out
 
 
-def confidence_arrow(category, entry, rank_only=False):
+def confidence_arrow(category, entry):
     """Render the existing Monty confidence notation; never invent a tier."""
-    # A runner Blinkie fills in from the rankings is not a Monty tip, so it never carries his arrow.
-    if rank_only:
-        return ""
     if category == "place":
         # "value" is chance x price: 1.20 means +20%. Same cut-offs as Monty's Best Place slip.
         value = _number(entry.get("value"))
@@ -595,36 +559,20 @@ def _assessment_pair(race):
     return latest
 
 
-# Owner 1 Jan 2027: fill-ins may stay on Next Race, but must never look like one of Monty's picks.
-NOT_A_TIP = "NOT A MONTY TIP  |  next on his rankings  |  check prices"
-
-
+# Owner 1 Jan 2027: every tip on this screen comes from Monty, and it shows the better of V6 and V7.
+# Blinkie never picks a horse or builds an exotic itself. Nothing from Monty means the card says so.
 def single_race_slip(archive, race, now=None, identities=None):
-    """Compare published model selections, not race outcomes or recomputed forecasts."""
+    """Monty's published picks for one race."""
     now = now or dt.datetime.now(dt.timezone.utc)
     assessments = _assessment_pair(race)
     active = [a for a in assessments if a.get("status")=="SCORED" and a.get("bet_type")=="WIN"]
     title = clean(race.get("meeting")) + "  |  Race " + clean(race.get("race"))
-    subtitle = "Published estimates · check prices"
-    blank = ("No published selection", "Not qualified or not published")
+    subtitle = "Monty's own picks · check prices"
     unavailable = ("Unavailable", "Published ledger could not be read")
-    cards = [blank, blank, blank, blank]
+    cards = [("No Monty pick", "No current Monty assessment for this race"), ("No Monty Sweet Spot", "None published for this race"),
+             ("No Monty roughie", "None published for this race"), ("No Monty exotic", "None published for this race")]
     arrows = ["", "", "", ""]
-    used = set()
     ranked = {a["model"]:valid_ranked(a) for a in active}
-    expanded = set()
-    def expand():
-        for a in active:
-            model=a["model"]
-            if model in expanded:
-                continue
-            expanded.add(model)
-            try:
-                full=archive.full_ranked(race,a)
-                if isinstance(full,list):
-                    ranked[model]=full
-            except Unavailable:
-                pass
 
     def optional(path, schema):
         try:
@@ -632,137 +580,76 @@ def single_race_slip(archive, race, now=None, identities=None):
         except Unavailable:
             return None
 
-    def record(p, a, source=None, rank_only=False):
-        if not valid_ranked({"ranked":[p]}):
-            return None
-        return (p,a,source or p,rank_only)
+    def record(p, a, source=None):
+        return (p,a,source or p) if valid_ranked({"ranked":[p]}) else None
 
-    def score(candidate, category):
-        p,a,source,rank_only=candidate
-        n=str(p["number"])
-        quotes=[]
-        for model, rows in ranked.items():
-            matching=next((q for q in rows if str(q["number"])==n and q["horse"]==p["horse"]
-                           and float(q["odds"])==float(p["odds"])),None)
-            v=_probability(matching or {})
-            if v is None and model==a.get("model"):
-                v=_probability(p)
-            if v is not None:
-                quotes.append(v)
-        prob=sum(quotes)/len(quotes) if quotes else None
-        # Highest combined win probability for best bet; expected value for
-        # price-banded categories, with deterministic published order on ties.
-        value=prob if category=="best" else prob*float(p["odds"])-1 if prob is not None else None
-        return (value is not None, value if value is not None else -1, len(quotes))
+    def probability(p, a):
+        own = _probability(p)
+        if own is not None:
+            return own
+        return next((_probability(q) for q in ranked.get(a.get("model"),[]) if str(q["number"])==str(p["number"])
+                     and q["horse"]==p["horse"]),None)
 
-    def choose(candidates, category, lo=1, hi=10000):
-        acceptable=[c for c in candidates if c and str(c[0]["number"]) not in used
-                    and lo<=float(c[0]["odds"])<=hi]
-        return max(acceptable,key=lambda c:score(c,category),default=None)
+    def choose(candidates, by_value, lo=1, hi=10000):
+        """Better of Monty's V6 and V7 picks: win chance for the main pick, chance x price for the others."""
+        def score(c):
+            chance = probability(c[0],c[1])
+            return -1 if chance is None else chance*float(c[0]["odds"]) if by_value else chance
+        return max((c for c in candidates if c and lo<=float(c[0]["odds"])<=hi),key=score,default=None)
 
     def put(i, candidate, category):
-        p,a,source,rank_only=candidate
-        quote=_price_note(source.get("price_valid_until") or a.get("prices_expire_at"),now)
-        cards[i]=(_pick_text(p), model_note(a, NOT_A_TIP if rank_only else quote))
-        arrows[i]=confidence_arrow(category,dict(p, **source),rank_only=rank_only)
+        p,a,source=candidate
+        cards[i]=(_pick_text(p), model_note(a, _price_note(source.get("price_valid_until") or a.get("prices_expire_at"),now)))
+        arrows[i]=confidence_arrow(category,dict(p, **source))
         if identities is not None:
             identities[i]=[p]
-        used.add(str(p["number"]))
 
-    best=choose([record(a["selections"][0],a,a) for a in active
-                 if len(a.get("selections",[]))==1],"best")
+    best=choose([record(a["selections"][0],a,a) for a in active if len(a.get("selections",[]))==1],False)
     if best:
         put(0,best,"best")
-    elif assessments:
-        cards[0]=("No published win selection","No available assessment")
+
+    def published(ledger):
+        """Newest pick each engine has on Monty's own slip for this race."""
+        return [p for p in (_latest_for_race(ledger.get("picks",[]),race,model) for model in ("V6","V7")) if p]
 
     sweet=optional("sweet-spot/{}.json","monty.sweet-spot-ledger.v1")
     if sweet is None:
         cards[1]=unavailable
     candidates=[]
-    for a in active:
-        p=_latest_for_race((sweet or {}).get("picks",[]),race,a["model"])
-        if p:
-            primaries=[q for q in p.get("selections",[]) if str(q.get("number"))==str(p.get("primary_number"))]
-            if len(primaries)==1:
-                candidates.append(record(primaries[0],a,p))
-    pick=choose(candidates,"sweet",4,10)
+    for p in published(sweet or {}):
+        primary=[q for q in p.get("selections",[]) if str(q.get("number"))==str(p.get("primary_number"))]
+        if len(primary)==1:
+            candidates.append(record(primary[0],p,p))
+    pick=choose(candidates,True,4,10)
     if pick:
         put(1,pick,"sweet")
-    elif best:
-        pick=choose([record(q,a,rank_only=True) for a in active for q in ranked[a["model"]]],"sweet",4,10)
-        if not pick:
-            expand()
-            pick=choose([record(q,a,rank_only=True) for a in active for q in ranked[a["model"]]],"sweet",4,10)
-        if pick:
-            put(1,pick,"sweet")
-        else:
-            cards[1]=("No $4–$10 ranked runner","No qualifying alternative in published ranks")
 
     roughies=optional("daily-roughies/{}.json","monty.daily-roughies-ledger.v1")
     if roughies is None:
         cards[2]=unavailable
-    candidates=[]
-    for a in active:
-        candidates.extend(record(q,a) for q in a.get("roughies",[]))
-        p=_latest_for_race((roughies or {}).get("picks",[]),race,a["model"])
-        if p and (not p.get("run_id") or p.get("run_id")==a.get("run_id")):
-            candidates.append(record(p,a,p))
-    pick=choose(candidates,"roughie",10,9999)
+    # Monty's slip comes first; otherwise a roughie his V6 or V7 assessment named for this race.
+    pick=(choose([record(p,p,p) for p in published(roughies or {})],True,10,9999)
+          or choose([record(q,a) for a in active for q in a.get("roughies",[])],True,10,9999))
     if pick:
         put(2,pick,"roughie")
-    elif best:
-        # Check both complete rankings when available, not just the top four.
-        expand()
-        candidates=[record(q,a,rank_only=True) for a in active for q in ranked[a["model"]]]
-        pick=choose(candidates,"roughie",10,9999)
-        if pick:
-            put(2,pick,"roughie")
-        else:
-            cards[2]=("No qualifying roughie","No $10+ runner in available ranks")
 
     slips=optional("slips/{}.json","monty.slip-runs.v1")
     if slips is None:
         cards[3]=unavailable
-    candidates=[]
+    tagged=next((p for p in tagged_roughies(slips or {}) if _race_matches(p,race)),None)
+    if tagged and not pick:
+        cards[2]=(_pick_text(tagged),clean(tagged.get("tag") or "*")+"  |  "+_price_note(None,now))
+        if identities is not None:
+            identities[2]=[tagged]
     runs=[g for g in (slips or {}).get("runs",[]) if isinstance(g,dict) and str(g.get("run_no")).isdigit()]
-    for p in day_exotics(runs):
-        if _race_matches(p,race) and p.get("kind") and p.get("legs") and all(
-                isinstance(q,dict) and q.get("number") is not None for q in p["legs"]):
-            candidates.append(p)
-    def exotic_score(p):
-        def finite(v):
-            try:
-                f=float(v)
-                return f if -1e10<f<1e10 else float("-inf")
-            except (TypeError,ValueError):
-                return float("-inf")
-        return (int(p["run_no"]) if str(p.get("run_no")).isdigit() else 0,finite(p.get("score")),finite(p.get("value")))
-    p=max(candidates,key=exotic_score,default=None)
+    p=next((p for p in day_exotics(runs) if _race_matches(p,race) and p.get("kind") and p.get("legs")
+            and all(isinstance(q,dict) and q.get("number") is not None for q in p["legs"])),None)
     if p:
-        numbers=" – ".join(clean(q["number"]) for q in p["legs"])
-        cards[3]=(clean(p["kind"]).replace("_"," ").title()+"  |  "+numbers,model_note(p,"  |  ".join(x for x in (exotic_note(p),"Published exotic  |  Historical / unverified quote") if x)))
+        cards[3]=(clean(p["kind"]).replace("_"," ").title()+"  |  "+" – ".join(clean(q["number"]) for q in p["legs"]),
+                  model_note(p,"  |  ".join(x for x in (exotic_note(p),"Historical / unverified quote") if x)))
         if identities is not None:
             identities[3]=p["legs"]
         arrows[3]=confidence_arrow("exotic",p)
-    elif best:
-        primary,a,_,_=best
-        # Use the winning assessment's published rank order for the ranked
-        # combination; do not pretend win probabilities are exotic chances.
-        original=ranked[a["model"]]
-        alternatives=[q for q in original if str(q["number"])!=str(primary["number"])]
-        if alternatives and any(str(q["number"])==str(primary["number"]) for q in original):
-            legs=[primary,alternatives[0]]
-            for q in alternatives[1:3]:
-                if all(float(x["odds"])<4 for x in legs):
-                    legs.append(q)
-                else:
-                    break
-            kind={2:"Quinella",3:"Boxed trifecta",4:"Boxed first four"}[len(legs)]
-            cards[3]=(kind+"  |  "+" – ".join(clean(q["number"]) for q in legs),model_note(a,NOT_A_TIP))
-            if identities is not None:
-                identities[3]=legs
-            arrows[3]=confidence_arrow("exotic",{},rank_only=True)
     return title,subtitle,[(arrow_label(value,arrows[i]), note) for i,(value,note) in enumerate(cards)]
 
 # Owner-confirmed incorrect meeting in the published 1 January card.
@@ -921,6 +808,11 @@ def slip_rows(archive,key):
         for p in _dedup(o.get("picks",[])):
             if roughie_odds(p):
                 rows.append((_label_race(p),arrow_label(_horse(p),confidence_arrow("roughie",p)),_price_value(p.get("odds")),model_note(p,pair_note(p))))
+        try:
+            tagged=tagged_roughies(archive.ledger("slips/{}.json".format(day),"monty.slip-runs.v1"))
+        except Unavailable:
+            tagged=[]
+        rows.extend((_label_race(p),_horse(p),_price_value(p.get("odds")),clean(p.get("tag") or "*")) for p in tagged)
     else:
         raise Unavailable("No structured published slip")
     rows=[r for r in rows if r[0].rsplit(" R",1)[0].casefold() not in REPORTED_INVALID_MEETINGS.get(day,set())]
