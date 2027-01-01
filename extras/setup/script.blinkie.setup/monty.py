@@ -799,7 +799,7 @@ def slip_rows(archive,key):
                 m=re.fullmatch(r"#([0-9]+)\s+(.+?)\s+\$([0-9]+(?:\.[0-9]+)?)(?:\s+.*)?",line)
                 if m:
                     tier=next((t for t in ("RELAXED","PROVISIONAL","STANDARD","OFFICIAL","QUALIFIED") if re.search(r"\b"+t+r"\b",qualifier.upper())), "")
-                    rows.append((meeting+" "+race,arrow_label(m.group(1)+". "+clean(m.group(2)),confidence_arrow("best",{"qualification":tier})),_price_value(m.group(3)),""))
+                    rows.append((meeting+" "+race,arrow_label(m.group(1)+". "+clean(m.group(2)),confidence_arrow("best",{"qualification":tier})),_price_value(m.group(3)),model_note({"model":next((v for v in ("V6","V7") if re.search(r"\b"+v+r"\b",qualifier)),None)})))
                     race=None
         if not rows:
             raise Unavailable("Verified Best Bets board has no supported selection rows")
@@ -852,15 +852,15 @@ def result_ticket_pages(archive, suffix=""):
     for line in lines[4:]:
         if not line.strip() or line.strip()=="IN MONTY WE TRUST":
             continue
-        if re.match(r"^\d+ won\b",line):
+        if re.match(r"^\d+ (?:won|placed)\b",line):
             summary=line
             continue
-        m=re.match(r"^(.+? R\d+)(?: ([↑→↓]))? — (.+?) · (.+)$",line)
+        m=re.match(r"^(.+? R\d+)(?: ([↑→↓]|AT))? — (.+?) · (.+)$",line)
         if m:
             meeting,arrow,selection,result=m.groups()
             previous=meeting
             result,sep,paid=result.partition(" · paid ")
-            rows.append((clean(meeting),arrow_label(clean(selection),arrow),clean(result),clean(paid) if sep else ""))
+            rows.append((clean(meeting),arrow_label(clean(selection),arrow if arrow in ("↑","→","↓") else ""),clean(result),clean(paid) if sep else ""))
         elif line.startswith("    ") and previous:
             selection,sep,result=line.strip().partition(" · ")
             rows.append((clean(previous),clean(selection),clean(result) if sep else "", "Related selection"))
@@ -1016,7 +1016,7 @@ def launch():
             title,subtitle,rows,headers=self.pages[self.page]
             self.clearProperty("MontySingle")
             self.setProperty("MontySheet","table")
-            self.setProperty("MontyAccent",slip_accent(self.last_tile-100))
+            self.setProperty("MontyAccent",getattr(self,"score_accent","maroon") if self.last_tile==109 else slip_accent(self.last_tile-100))
             self.setProperty("MontyScore","true" if headers==("Category","V6","V7") else "false")
             self.setProperty("MontyResults","true" if headers==("Meeting","Selection","Result") else "false")
             self.getControl(120).setLabel(title)
@@ -1210,15 +1210,17 @@ def launch():
                     yesterday = (dt.date.fromisoformat(self.archive.day) - dt.timedelta(days=1)).isoformat()
                     selected = dialog.select("Published scorecard", ["Today — " + self.archive.day,
                                               "Previous day — " + yesterday, "Cumulative model performance",
-                                              "Previous day — Place Only", "Previous day — Adelaide Theory"])
+                                              "Previous day — Place Only", "Previous day — Adelaide Theory",
+                                              "Today — Place Only", "Today — Adelaide Theory"])
                     if selected < 0:
                         return
+                    self.score_accent={3:"blue",4:"green",5:"blue",6:"green"}.get(selected,"maroon")
                     if selected==2:
                         subtitle,pages=scorecard_pages(self.archive,"lifetime")
                         self.pages=[("Scorecard · "+title,"Cumulative | "+subtitle,rows,("Category","V6","V7")) for title,rows in pages]
                     else:
-                        self.page_archive=self.archive if selected==0 else Archive(self.archive._token,yesterday)
-                        self.pages=result_ticket_pages(self.page_archive,{3:"-place",4:"-at"}.get(selected,""))
+                        self.page_archive=self.archive if selected in (0,5,6) else Archive(self.archive._token,yesterday)
+                        self.pages=result_ticket_pages(self.page_archive,{3:"-place",4:"-at",5:"-place",6:"-at"}.get(selected,""))
                     self.show_page(0)
                     return
                 title,subtitle,rows=slip_rows(self.archive,key)
