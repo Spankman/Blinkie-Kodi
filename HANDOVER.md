@@ -15,6 +15,13 @@ Copy this for each entry:
 
 ---
 
+## 1 January 2027: 0.9.0 release rollback-pin correction (ChatGPT)
+
+- PR #49 passed package and final native runtime checks and was merged after Ferg approved. Publication run 53144215744 stopped on the 0.8.9 rollback SHA: the latest live ZIP has been repackaged since the previous hash was captured.
+- Downloaded both live previous ZIPs, passed archive integrity checks, verified 0.8.9 skin manifest, and compared all 988 filenames and uncompressed file contents against the earlier retained 0.8.9 copy: identical. Updated only the 0.8.9 archive SHA pin, retaining strict checksum verification. Setup 0.1.32 hash remains correct.
+- Files: `.github/workflows/build.yml`, `HANDOVER.md`. No code or permission changes. Do not call 0.9.0 published until the deployment and live catalogue verify.
+
+
 ## 1 January 2027: Backup and restore Home tiles (ChatGPT)
 
 - Pull request: transfer candidate 0.9.0 / setup 0.1.33, branch `feature/blinkie-transfer-090`; not released.
