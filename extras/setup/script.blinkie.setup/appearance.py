@@ -5,11 +5,19 @@ from monty_silks import Canvas
 
 DEFAULT = "E8E8E8"
 SWATCHES = (
-    ("Soft grey", DEFAULT), ("Pearl", "F5F3ED"), ("Champagne", "E9DAB0"),
-    ("Sand", "CAB78E"), ("Sage", "A4B7A3"), ("Mist blue", "A8BDCD"),
-    ("Slate", "596675"), ("Charcoal", "30343B"), ("Black", "101010"),
-    ("Forest", "263E35"), ("Navy", "172B46"), ("Burgundy", "482C38"),
+    ("Original grey", DEFAULT), ("Pearl", "F4F2EC"),
+    ("Champagne", "EFE2BF"), ("Warm sand", "E5D6BF"),
+    ("Sage", "E0E8D9"), ("Mist blue", "DDE9F0"),
+    ("Lavender", "E7E1EF"), ("Pale rose", "EFE0E2"),
+    ("Mint", "E0EEE8"), ("Cool silver", "DDE2E8"),
 )
+# Each scheme has a coordinated focus hue. Gold remains Blinkie's brand accent.
+FOCUS_HUES = {
+    DEFAULT:"A8862C", "F4F2EC":"A58656", "EFE2BF":"A17D27",
+    "E5D6BF":"9B7658", "E0E8D9":"648354", "DDE9F0":"567E9A",
+    "E7E1EF":"806C9C", "EFE0E2":"A56D7B", "E0EEE8":"4F8C7C",
+    "DDE2E8":"697E95",
+}
 PREFIX = "BlinkieAppearance"
 
 def normalize(value):
@@ -49,12 +57,14 @@ def accessible(colour, surfaces, target=4.5):
 
 def palette(base):
     base=normalize(base)
-    ink=max(("000000","FFFFFF"),key=lambda c:contrast(c,base))
-    opposite="FFFFFF" if ink=="000000" else "000000"
+    if base not in FOCUS_HUES:
+        raise ValueError("Choose one of the ten approved light themes.")
+    ink="101010"
+    opposite="FFFFFF"
     # Surface shifts towards the opposite of ink, never reducing text contrast.
     surface=mix(base,opposite,.13)
     row=mix(base,opposite,.23)
-    focus=mix(surface,"B59A53",.34)
+    focus=mix(surface,FOCUS_HUES[base],.40)
     if contrast(ink,focus)<4.5:
         focus=mix(surface,opposite,.24)
     surfaces=(base,surface,row,focus)
@@ -77,8 +87,8 @@ def write_tiles(folder, p):
                              ("focus",p["Focus"],p["Gold"]),
                              ("panel",p["Surface"],p["Rule"]),
                              ("bar",p["Background"],p["Rule"])):
-        c=Canvas((64,64))
-        for y in range(64):
+        c=Canvas((64,64),fill if name in ("panel","bar") else None)
+        for y in range(64) if name not in ("panel","bar") else ():
             for x in range(64):
                 dx=max(0,12-x,x-51)
                 dy=max(0,12-y,y-51)
@@ -100,36 +110,25 @@ def launch():
             self.base=DEFAULT
             if xbmc.getCondVisibility("Skin.HasSetting("+PREFIX+"Custom)"):
                 try:
-                    self.base=normalize(xbmc.getInfoLabel("Skin.String("+PREFIX+"Background)")[2:])
+                    candidate=normalize(xbmc.getInfoLabel("Skin.String("+PREFIX+"Background)")[2:])
+                    if candidate in FOCUS_HUES:
+                        self.base=candidate
                 except ValueError:
                     pass
-            self.reset=False
+            self.reset=self.base==DEFAULT
             self.preview()
         def preview(self):
             p=palette(self.base)
             for role,value in p.items():
                 self.setProperty("Preview"+role,argb(value))
-            self.setProperty("PreviewHex","#"+self.base)
+            self.setProperty("PreviewName",next(name for name,value in SWATCHES if value==self.base))
             for i,(name,value) in enumerate(SWATCHES):
                 self.setProperty("Swatch"+str(i),argb(value))
                 self.setProperty("SwatchInk"+str(i),argb(palette(value)["Ink"]))
         def onClick(self,cid):
-            if 100<=cid<112:
+            if 100<=cid<110:
                 self.base=SWATCHES[cid-100][1]
-                self.reset=False
-            elif cid in (120,121):
-                self.base=mix(self.base,"000000" if cid==120 else "FFFFFF",.15)
-                self.reset=False
-            elif cid==122:
-                answer=xbmcgui.Dialog().input("Background colour (six hex digits)",self.base)
-                if not answer:
-                    return
-                try:
-                    self.base=normalize(answer)
-                    self.reset=False
-                except ValueError as exc:
-                    xbmcgui.Dialog().ok("Personalise Appearance",str(exc))
-                    return
+                self.reset=self.base==DEFAULT
             elif cid==123:
                 self.base=DEFAULT
                 self.reset=True
