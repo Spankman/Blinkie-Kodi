@@ -168,7 +168,23 @@ def validate_skin(archive, addon_id, release, publish):
         button = buttons[str(HOME_BASE + index)]
         for texture in (f"{icon}.png", "blinkie/tile-focus.png", "blinkie/tile.png"):
             require(media(texture) in entries, f"Missing Home texture {texture}")
-    require("RunScript(script.blinkie.setup,appearance)" in actions, "Appearance tile unreachable")
+    # Every live focus card has the same exact label source and icon as its
+    # corresponding small tile, including dynamic shortcut names and Monty.
+    focus_items=[(HOME_BASE+i,icon) for i,(_,_,icon,_) in enumerate(HOME_ENTRIES)]
+    focus_items.append((HOME_TILE+1,"blinkie/icons/monty"))
+    for i,(cid,icon) in enumerate(focus_items):
+        title=home.find(f"./controls/control[@id='{9400+i}']")
+        glyph=home.find(f"./controls/control[@id='{9450+i}']")
+        require(title is not None and title.findtext("label")==buttons[str(cid)].findtext("label"),
+                f"Focus card title differs from Home tile {cid}")
+        require(glyph is not None and glyph.findtext("texture")==icon+".png",
+                f"Focus card icon differs from Home tile {cid}")
+        require(title.findtext("visible")==glyph.findtext("visible") and f"Control.HasFocus({cid})" in title.findtext("visible"),
+                f"Focus card condition differs from Home tile {cid}")
+    appearance=next(button for button in buttons.values() if button.findtext("label")=="Appearance")
+    require(appearance.findtext("font")=="font32_title" and "RunScript(script.blinkie.setup,appearance)" in actions,
+            "Appearance tile missing bold title or action")
+
     require("RunScript(script.blinkie.setup,monty)" in actions, "Monty dashboard unreachable")
     require("ActivateWindow(1170)" in actions, "Viewing hub unreachable")
     hub = read_xml("Custom_1170_Blinkie")
@@ -190,12 +206,13 @@ def validate_skin(archive, addon_id, release, publish):
     home_art = variables.find("./variable[@name='BlinkieHomeArtwork']")
     for index, (_, category, _, _) in enumerate(HOME_ENTRIES):
         if category:
-            path = f"blinkie/categories/{category}.jpg"
+            path = f"blinkie/home-focus/{category}.jpg"
             require(any(v.text == path and v.get("condition") == f"Control.HasFocus({HOME_BASE + index})"
                         for v in home_art.findall("value")), f"Missing focus artwork for {path}")
 
     for category in CATEGORIES:
         require(media(f"blinkie/categories/{category}.jpg") in entries, f"Missing backdrop {category}")
+        require(media(f"blinkie/home-focus/{category}.jpg") in entries, f"Missing label-free focus backdrop {category}")
         require(media(f"blinkie/icons/{category}.png") in entries, f"Missing icon {category}")
     for name in sorted(entries):
         if name.startswith(media("blinkie/")) and name.endswith((".jpg", ".png")):
@@ -203,7 +220,7 @@ def validate_skin(archive, addon_id, release, publish):
                 expected = "JPEG" if name.endswith(".jpg") else "PNG"
                 require(image.format == expected, f"Unexpected image format for {name}")
                 image.verify()
-            if "/categories/" in name:
+            if "/categories/" in name or "/home-focus/" in name:
                 with Image.open(BytesIO(archive.read(name))) as image:
                     require(image.size == (1920, 1080), f"Backdrop is not 1920x1080: {name}")
     for packaged, original in {
