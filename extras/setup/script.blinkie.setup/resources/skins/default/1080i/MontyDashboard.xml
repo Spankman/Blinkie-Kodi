@@ -66,6 +66,38 @@
       <aligny>center</aligny>
       <visible>!String.IsEqual(Window.Property(MontyView),full)</visible>
     </control>
+    <control type="image">
+      <left>42</left>
+      <top>177</top>
+      <width>430</width>
+      <height>150</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleRule)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(100) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
+    </control>
+    <control type="image">
+      <left>45</left>
+      <top>180</top>
+      <width>424</width>
+      <height>144</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleSurface)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(100) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
+    </control>
+    <control type="image">
+      <left>42</left>
+      <top>177</top>
+      <width>430</width>
+      <height>150</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleGold)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(100) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
+    </control>
+    <control type="image">
+      <left>45</left>
+      <top>180</top>
+      <width>424</width>
+      <height>144</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleFocus)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(100) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
+    </control>
     <control type="button" id="100">
       <left>42</left>
       <top>177</top>
@@ -83,8 +115,8 @@
       <onright>101</onright>
       <onup>108</onup>
       <ondown>102</ondown>
-      <texturefocus border="26">$INFO[Window.Property(AppearanceCardFocus)]</texturefocus>
-      <texturenofocus border="26">$INFO[Window.Property(AppearanceCard)]</texturenofocus>
+      <texturefocus border="26" colordiffuse="$INFO[Window.Property(AppearanceOriginalTileTint)]">monty-card-focus.png</texturefocus>
+      <texturenofocus border="26" colordiffuse="$INFO[Window.Property(AppearanceOriginalTileTint)]">monty-card.png</texturenofocus>
       <visible>!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)</visible>
     </control>
     <control type="image">
@@ -108,6 +140,38 @@
       <scroll>true</scroll>
       <visible>!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)</visible>
     </control>
+    <control type="image">
+      <left>487</left>
+      <top>177</top>
+      <width>430</width>
+      <height>150</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleRule)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(101) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
+    </control>
+    <control type="image">
+      <left>490</left>
+      <top>180</top>
+      <width>424</width>
+      <height>144</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleSurface)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(101) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
+    </control>
+    <control type="image">
+      <left>487</left>
+      <top>177</top>
+      <width>430</width>
+      <height>150</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleGold)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(101) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
+    </control>
+    <control type="image">
+      <left>490</left>
+      <top>180</top>
+      <width>424</width>
+      <height>144</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleFocus)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(101) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
+    </control>
     <control type="button" id="101">
       <left>487</left>
       <top>177</top>
@@ -125,8 +189,8 @@
       <onright>110</onright>
       <onup>109</onup>
       <ondown>103</ondown>
-      <texturefocus border="26">$INFO[Window.Property(AppearanceCardFocus)]</texturefocus>
-      <texturenofocus border="26">$INFO[Window.Property(AppearanceCard)]</texturenofocus>
+      <texturefocus border="26" colordiffuse="$INFO[Window.Property(AppearanceOriginalTileTint)]">monty-card-focus.png</texturefocus>
+      <texturenofocus border="26" colordiffuse="$INFO[Window.Property(AppearanceOriginalTileTint)]">monty-card.png</texturenofocus>
       <visible>!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)</visible>
     </control>
     <control type="image">
@@ -150,6 +214,38 @@
       <scroll>true</scroll>
       <visible>!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)</visible>
     </control>
+    <control type="image">
+      <left>42</left>
+      <top>350</top>
+      <width>430</width>
+      <height>150</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleRule)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(102) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
+    </control>
+    <control type="image">
+      <left>45</left>
+      <top>353</top>
+      <width>424</width>
+      <height>144</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleSurface)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(102) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
+    </control>
+    <control type="image">
+      <left>42</left>
+      <top>350</top>
+      <width>430</width>
+      <height>150</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleGold)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(102) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
+    </control>
+    <control type="image">
+      <left>45</left>
+      <top>353</top>
+      <width>424</width>
+      <height>144</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleFocus)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(102) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
+    </control>
     <control type="button" id="102">
       <left>42</left>
       <top>350</top>
@@ -167,8 +263,8 @@
       <onright>103</onright>
       <onup>100</onup>
       <ondown>104</ondown>
-      <texturefocus border="26">$INFO[Window.Property(AppearanceCardFocus)]</texturefocus>
-      <texturenofocus border="26">$INFO[Window.Property(AppearanceCard)]</texturenofocus>
+      <texturefocus border="26" colordiffuse="$INFO[Window.Property(AppearanceOriginalTileTint)]">monty-card-focus.png</texturefocus>
+      <texturenofocus border="26" colordiffuse="$INFO[Window.Property(AppearanceOriginalTileTint)]">monty-card.png</texturenofocus>
       <visible>!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)</visible>
     </control>
     <control type="image">
@@ -192,6 +288,38 @@
       <scroll>true</scroll>
       <visible>!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)</visible>
     </control>
+    <control type="image">
+      <left>487</left>
+      <top>350</top>
+      <width>430</width>
+      <height>150</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleRule)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(103) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
+    </control>
+    <control type="image">
+      <left>490</left>
+      <top>353</top>
+      <width>424</width>
+      <height>144</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleSurface)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(103) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
+    </control>
+    <control type="image">
+      <left>487</left>
+      <top>350</top>
+      <width>430</width>
+      <height>150</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleGold)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(103) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
+    </control>
+    <control type="image">
+      <left>490</left>
+      <top>353</top>
+      <width>424</width>
+      <height>144</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleFocus)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(103) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
+    </control>
     <control type="button" id="103">
       <left>487</left>
       <top>350</top>
@@ -209,8 +337,8 @@
       <onright>110</onright>
       <onup>101</onup>
       <ondown>105</ondown>
-      <texturefocus border="26">$INFO[Window.Property(AppearanceCardFocus)]</texturefocus>
-      <texturenofocus border="26">$INFO[Window.Property(AppearanceCard)]</texturenofocus>
+      <texturefocus border="26" colordiffuse="$INFO[Window.Property(AppearanceOriginalTileTint)]">monty-card-focus.png</texturefocus>
+      <texturenofocus border="26" colordiffuse="$INFO[Window.Property(AppearanceOriginalTileTint)]">monty-card.png</texturenofocus>
       <visible>!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)</visible>
     </control>
     <control type="image">
@@ -234,6 +362,38 @@
       <scroll>true</scroll>
       <visible>!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)</visible>
     </control>
+    <control type="image">
+      <left>42</left>
+      <top>523</top>
+      <width>430</width>
+      <height>150</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleRule)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(104) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
+    </control>
+    <control type="image">
+      <left>45</left>
+      <top>526</top>
+      <width>424</width>
+      <height>144</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleSurface)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(104) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
+    </control>
+    <control type="image">
+      <left>42</left>
+      <top>523</top>
+      <width>430</width>
+      <height>150</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleGold)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(104) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
+    </control>
+    <control type="image">
+      <left>45</left>
+      <top>526</top>
+      <width>424</width>
+      <height>144</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleFocus)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(104) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
+    </control>
     <control type="button" id="104">
       <left>42</left>
       <top>523</top>
@@ -251,8 +411,8 @@
       <onright>105</onright>
       <onup>102</onup>
       <ondown>106</ondown>
-      <texturefocus border="26">$INFO[Window.Property(AppearanceCardFocus)]</texturefocus>
-      <texturenofocus border="26">$INFO[Window.Property(AppearanceCard)]</texturenofocus>
+      <texturefocus border="26" colordiffuse="$INFO[Window.Property(AppearanceOriginalTileTint)]">monty-card-focus.png</texturefocus>
+      <texturenofocus border="26" colordiffuse="$INFO[Window.Property(AppearanceOriginalTileTint)]">monty-card.png</texturenofocus>
       <visible>!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)</visible>
     </control>
     <control type="image">
@@ -276,6 +436,38 @@
       <scroll>true</scroll>
       <visible>!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)</visible>
     </control>
+    <control type="image">
+      <left>487</left>
+      <top>523</top>
+      <width>430</width>
+      <height>150</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleRule)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(105) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
+    </control>
+    <control type="image">
+      <left>490</left>
+      <top>526</top>
+      <width>424</width>
+      <height>144</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleSurface)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(105) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
+    </control>
+    <control type="image">
+      <left>487</left>
+      <top>523</top>
+      <width>430</width>
+      <height>150</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleGold)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(105) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
+    </control>
+    <control type="image">
+      <left>490</left>
+      <top>526</top>
+      <width>424</width>
+      <height>144</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleFocus)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(105) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
+    </control>
     <control type="button" id="105">
       <left>487</left>
       <top>523</top>
@@ -293,8 +485,8 @@
       <onright>110</onright>
       <onup>103</onup>
       <ondown>107</ondown>
-      <texturefocus border="26">$INFO[Window.Property(AppearanceCardFocus)]</texturefocus>
-      <texturenofocus border="26">$INFO[Window.Property(AppearanceCard)]</texturenofocus>
+      <texturefocus border="26" colordiffuse="$INFO[Window.Property(AppearanceOriginalTileTint)]">monty-card-focus.png</texturefocus>
+      <texturenofocus border="26" colordiffuse="$INFO[Window.Property(AppearanceOriginalTileTint)]">monty-card.png</texturenofocus>
       <visible>!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)</visible>
     </control>
     <control type="image">
@@ -318,6 +510,38 @@
       <scroll>true</scroll>
       <visible>!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)</visible>
     </control>
+    <control type="image">
+      <left>42</left>
+      <top>696</top>
+      <width>430</width>
+      <height>150</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleRule)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(106) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
+    </control>
+    <control type="image">
+      <left>45</left>
+      <top>699</top>
+      <width>424</width>
+      <height>144</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleSurface)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(106) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
+    </control>
+    <control type="image">
+      <left>42</left>
+      <top>696</top>
+      <width>430</width>
+      <height>150</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleGold)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(106) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
+    </control>
+    <control type="image">
+      <left>45</left>
+      <top>699</top>
+      <width>424</width>
+      <height>144</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleFocus)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(106) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
+    </control>
     <control type="button" id="106">
       <left>42</left>
       <top>696</top>
@@ -335,8 +559,8 @@
       <onright>107</onright>
       <onup>104</onup>
       <ondown>108</ondown>
-      <texturefocus border="26">$INFO[Window.Property(AppearanceCardFocus)]</texturefocus>
-      <texturenofocus border="26">$INFO[Window.Property(AppearanceCard)]</texturenofocus>
+      <texturefocus border="26" colordiffuse="$INFO[Window.Property(AppearanceOriginalTileTint)]">monty-card-focus.png</texturefocus>
+      <texturenofocus border="26" colordiffuse="$INFO[Window.Property(AppearanceOriginalTileTint)]">monty-card.png</texturenofocus>
       <visible>!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)</visible>
     </control>
     <control type="image">
@@ -360,6 +584,38 @@
       <scroll>true</scroll>
       <visible>!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)</visible>
     </control>
+    <control type="image">
+      <left>487</left>
+      <top>696</top>
+      <width>430</width>
+      <height>150</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleRule)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(107) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
+    </control>
+    <control type="image">
+      <left>490</left>
+      <top>699</top>
+      <width>424</width>
+      <height>144</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleSurface)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(107) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
+    </control>
+    <control type="image">
+      <left>487</left>
+      <top>696</top>
+      <width>430</width>
+      <height>150</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleGold)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(107) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
+    </control>
+    <control type="image">
+      <left>490</left>
+      <top>699</top>
+      <width>424</width>
+      <height>144</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleFocus)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(107) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
+    </control>
     <control type="button" id="107">
       <left>487</left>
       <top>696</top>
@@ -377,8 +633,8 @@
       <onright>110</onright>
       <onup>105</onup>
       <ondown>109</ondown>
-      <texturefocus border="26">$INFO[Window.Property(AppearanceCardFocus)]</texturefocus>
-      <texturenofocus border="26">$INFO[Window.Property(AppearanceCard)]</texturenofocus>
+      <texturefocus border="26" colordiffuse="$INFO[Window.Property(AppearanceOriginalTileTint)]">monty-card-focus.png</texturefocus>
+      <texturenofocus border="26" colordiffuse="$INFO[Window.Property(AppearanceOriginalTileTint)]">monty-card.png</texturenofocus>
       <visible>!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)</visible>
     </control>
     <control type="image">
@@ -414,6 +670,38 @@
       <scroll>false</scroll>
       <visible>!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)</visible>
     </control>
+    <control type="image">
+      <left>42</left>
+      <top>869</top>
+      <width>430</width>
+      <height>150</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleRule)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(108) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
+    </control>
+    <control type="image">
+      <left>45</left>
+      <top>872</top>
+      <width>424</width>
+      <height>144</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleSurface)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(108) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
+    </control>
+    <control type="image">
+      <left>42</left>
+      <top>869</top>
+      <width>430</width>
+      <height>150</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleGold)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(108) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
+    </control>
+    <control type="image">
+      <left>45</left>
+      <top>872</top>
+      <width>424</width>
+      <height>144</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleFocus)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(108) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
+    </control>
     <control type="button" id="108">
       <left>42</left>
       <top>869</top>
@@ -431,8 +719,8 @@
       <onright>109</onright>
       <onup>106</onup>
       <ondown>112</ondown>
-      <texturefocus border="26">$INFO[Window.Property(AppearanceCardFocus)]</texturefocus>
-      <texturenofocus border="26">$INFO[Window.Property(AppearanceCard)]</texturenofocus>
+      <texturefocus border="26" colordiffuse="$INFO[Window.Property(AppearanceOriginalTileTint)]">monty-card-focus.png</texturefocus>
+      <texturenofocus border="26" colordiffuse="$INFO[Window.Property(AppearanceOriginalTileTint)]">monty-card.png</texturenofocus>
       <visible>!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)</visible>
     </control>
     <control type="image">
@@ -456,6 +744,38 @@
       <scroll>true</scroll>
       <visible>!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)</visible>
     </control>
+    <control type="image">
+      <left>487</left>
+      <top>869</top>
+      <width>430</width>
+      <height>150</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleRule)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(109) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
+    </control>
+    <control type="image">
+      <left>490</left>
+      <top>872</top>
+      <width>424</width>
+      <height>144</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleSurface)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(109) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
+    </control>
+    <control type="image">
+      <left>487</left>
+      <top>869</top>
+      <width>430</width>
+      <height>150</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleGold)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(109) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
+    </control>
+    <control type="image">
+      <left>490</left>
+      <top>872</top>
+      <width>424</width>
+      <height>144</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleFocus)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(109) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
+    </control>
     <control type="button" id="109">
       <left>487</left>
       <top>869</top>
@@ -473,8 +793,8 @@
       <onright>110</onright>
       <onup>107</onup>
       <ondown>112</ondown>
-      <texturefocus border="26">$INFO[Window.Property(AppearanceCardFocus)]</texturefocus>
-      <texturenofocus border="26">$INFO[Window.Property(AppearanceCard)]</texturenofocus>
+      <texturefocus border="26" colordiffuse="$INFO[Window.Property(AppearanceOriginalTileTint)]">monty-card-focus.png</texturefocus>
+      <texturenofocus border="26" colordiffuse="$INFO[Window.Property(AppearanceOriginalTileTint)]">monty-card.png</texturenofocus>
       <visible>!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)</visible>
     </control>
     <control type="image">
@@ -523,7 +843,7 @@
       <top>170</top>
       <width>960</width>
       <height>540</height>
-      <texture>$INFO[Window.Property(AppearanceCard)]</texture>
+      <texture border="26">$INFO[Window.Property(AppearanceCard)]</texture>
       <visible>!String.IsEqual(Window.Property(MontyView),full) + ![PVR.IsPlayingTV + Player.HasVideo]</visible>
     </control>
     <control type="videowindow">
@@ -556,6 +876,38 @@
       <aligny>center</aligny>
       <visible>!String.IsEqual(Window.Property(MontyView),full) + PVR.IsPlayingTV + Player.HasVideo</visible>
     </control>
+    <control type="image">
+      <left>930</left>
+      <top>778</top>
+      <width>470</width>
+      <height>78</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleRule)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(110) + [!String.IsEqual(Window.Property(MontyView),full)]</visible>
+    </control>
+    <control type="image">
+      <left>933</left>
+      <top>781</top>
+      <width>464</width>
+      <height>72</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleSurface)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(110) + [!String.IsEqual(Window.Property(MontyView),full)]</visible>
+    </control>
+    <control type="image">
+      <left>930</left>
+      <top>778</top>
+      <width>470</width>
+      <height>78</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleGold)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(110) + [!String.IsEqual(Window.Property(MontyView),full)]</visible>
+    </control>
+    <control type="image">
+      <left>933</left>
+      <top>781</top>
+      <width>464</width>
+      <height>72</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleFocus)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(110) + [!String.IsEqual(Window.Property(MontyView),full)]</visible>
+    </control>
     <control type="button" id="110">
       <left>930</left>
       <top>778</top>
@@ -572,10 +924,42 @@
       <onleft condition="!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)">101</onleft>
       <onright>111</onright>
       <visible>!String.IsEqual(Window.Property(MontyView),full)</visible>
-      <texturefocus border="26">$INFO[Window.Property(AppearanceCardFocus)]</texturefocus>
-      <texturenofocus border="26">$INFO[Window.Property(AppearanceCard)]</texturenofocus>
+      <texturefocus border="26" colordiffuse="$INFO[Window.Property(AppearanceOriginalTileTint)]">monty-card-focus.png</texturefocus>
+      <texturenofocus border="26" colordiffuse="$INFO[Window.Property(AppearanceOriginalTileTint)]">monty-card.png</texturenofocus>
       <onleft condition="String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true)">127</onleft>
       <onleft condition="String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontySingle),true)">122</onleft>
+    </control>
+    <control type="image">
+      <left>1420</left>
+      <top>778</top>
+      <width>470</width>
+      <height>78</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleRule)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(111) + [!String.IsEqual(Window.Property(MontyView),full)]</visible>
+    </control>
+    <control type="image">
+      <left>1423</left>
+      <top>781</top>
+      <width>464</width>
+      <height>72</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleSurface)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(111) + [!String.IsEqual(Window.Property(MontyView),full)]</visible>
+    </control>
+    <control type="image">
+      <left>1420</left>
+      <top>778</top>
+      <width>470</width>
+      <height>78</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleGold)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(111) + [!String.IsEqual(Window.Property(MontyView),full)]</visible>
+    </control>
+    <control type="image">
+      <left>1423</left>
+      <top>781</top>
+      <width>464</width>
+      <height>72</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleFocus)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(111) + [!String.IsEqual(Window.Property(MontyView),full)]</visible>
     </control>
     <control type="button" id="111">
       <left>1420</left>
@@ -593,8 +977,40 @@
       <onleft>110</onleft>
       <onright>110</onright>
       <visible>!String.IsEqual(Window.Property(MontyView),full)</visible>
-      <texturefocus border="26">$INFO[Window.Property(AppearanceCardFocus)]</texturefocus>
-      <texturenofocus border="26">$INFO[Window.Property(AppearanceCard)]</texturenofocus>
+      <texturefocus border="26" colordiffuse="$INFO[Window.Property(AppearanceOriginalTileTint)]">monty-card-focus.png</texturefocus>
+      <texturenofocus border="26" colordiffuse="$INFO[Window.Property(AppearanceOriginalTileTint)]">monty-card.png</texturenofocus>
+    </control>
+    <control type="image">
+      <left>930</left>
+      <top>870</top>
+      <width>470</width>
+      <height>78</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleRule)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(112) + [!String.IsEqual(Window.Property(MontyView),full)]</visible>
+    </control>
+    <control type="image">
+      <left>933</left>
+      <top>873</top>
+      <width>464</width>
+      <height>72</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleSurface)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(112) + [!String.IsEqual(Window.Property(MontyView),full)]</visible>
+    </control>
+    <control type="image">
+      <left>930</left>
+      <top>870</top>
+      <width>470</width>
+      <height>78</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleGold)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(112) + [!String.IsEqual(Window.Property(MontyView),full)]</visible>
+    </control>
+    <control type="image">
+      <left>933</left>
+      <top>873</top>
+      <width>464</width>
+      <height>72</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleFocus)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(112) + [!String.IsEqual(Window.Property(MontyView),full)]</visible>
     </control>
     <control type="button" id="112">
       <left>930</left>
@@ -612,10 +1028,42 @@
       <onleft condition="!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)">108</onleft>
       <onright>113</onright>
       <visible>!String.IsEqual(Window.Property(MontyView),full)</visible>
-      <texturefocus border="26">$INFO[Window.Property(AppearanceCardFocus)]</texturefocus>
-      <texturenofocus border="26">$INFO[Window.Property(AppearanceCard)]</texturenofocus>
+      <texturefocus border="26" colordiffuse="$INFO[Window.Property(AppearanceOriginalTileTint)]">monty-card-focus.png</texturefocus>
+      <texturenofocus border="26" colordiffuse="$INFO[Window.Property(AppearanceOriginalTileTint)]">monty-card.png</texturenofocus>
       <onleft condition="String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true)">127</onleft>
       <onleft condition="String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontySingle),true)">122</onleft>
+    </control>
+    <control type="image">
+      <left>1420</left>
+      <top>870</top>
+      <width>470</width>
+      <height>78</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleRule)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(113) + [!String.IsEqual(Window.Property(MontyView),full)]</visible>
+    </control>
+    <control type="image">
+      <left>1423</left>
+      <top>873</top>
+      <width>464</width>
+      <height>72</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleSurface)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(113) + [!String.IsEqual(Window.Property(MontyView),full)]</visible>
+    </control>
+    <control type="image">
+      <left>1420</left>
+      <top>870</top>
+      <width>470</width>
+      <height>78</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleGold)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(113) + [!String.IsEqual(Window.Property(MontyView),full)]</visible>
+    </control>
+    <control type="image">
+      <left>1423</left>
+      <top>873</top>
+      <width>464</width>
+      <height>72</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleFocus)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(113) + [!String.IsEqual(Window.Property(MontyView),full)]</visible>
     </control>
     <control type="button" id="113">
       <left>1420</left>
@@ -633,8 +1081,8 @@
       <onleft>112</onleft>
       <onright>110</onright>
       <visible>!String.IsEqual(Window.Property(MontyView),full)</visible>
-      <texturefocus border="26">$INFO[Window.Property(AppearanceCardFocus)]</texturefocus>
-      <texturenofocus border="26">$INFO[Window.Property(AppearanceCard)]</texturenofocus>
+      <texturefocus border="26" colordiffuse="$INFO[Window.Property(AppearanceOriginalTileTint)]">monty-card-focus.png</texturefocus>
+      <texturenofocus border="26" colordiffuse="$INFO[Window.Property(AppearanceOriginalTileTint)]">monty-card.png</texturenofocus>
     </control>
     <control type="label" id="120">
       <left>42</left>
@@ -1279,6 +1727,38 @@
       <scroll>true</scroll>
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + !String.IsEqual(Window.Property(MontyResults),true) + !String.IsEqual(Window.Property(MontyResultsSummary),true)</visible>
     </control>
+    <control type="image">
+      <left>42</left>
+      <top>890</top>
+      <width>288</width>
+      <height>46</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleRule)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(125) + [String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table)]</visible>
+    </control>
+    <control type="image">
+      <left>45</left>
+      <top>893</top>
+      <width>282</width>
+      <height>40</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleSurface)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(125) + [String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table)]</visible>
+    </control>
+    <control type="image">
+      <left>42</left>
+      <top>890</top>
+      <width>288</width>
+      <height>46</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleGold)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(125) + [String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table)]</visible>
+    </control>
+    <control type="image">
+      <left>45</left>
+      <top>893</top>
+      <width>282</width>
+      <height>40</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleFocus)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(125) + [String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table)]</visible>
+    </control>
     <control type="button" id="125">
       <left>42</left>
       <top>890</top>
@@ -1295,8 +1775,40 @@
       <onup>122</onup>
       <ondown>122</ondown>
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table)</visible>
-      <texturefocus border="26">$INFO[Window.Property(AppearanceCardFocus)]</texturefocus>
-      <texturenofocus border="26">$INFO[Window.Property(AppearanceCard)]</texturenofocus>
+      <texturefocus border="26" colordiffuse="$INFO[Window.Property(AppearanceOriginalTileTint)]">monty-card-focus.png</texturefocus>
+      <texturenofocus border="26" colordiffuse="$INFO[Window.Property(AppearanceOriginalTileTint)]">monty-card.png</texturenofocus>
+    </control>
+    <control type="image">
+      <left>614</left>
+      <top>890</top>
+      <width>288</width>
+      <height>46</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleRule)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(126) + [String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table)]</visible>
+    </control>
+    <control type="image">
+      <left>617</left>
+      <top>893</top>
+      <width>282</width>
+      <height>40</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleSurface)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(126) + [String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table)]</visible>
+    </control>
+    <control type="image">
+      <left>614</left>
+      <top>890</top>
+      <width>288</width>
+      <height>46</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleGold)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(126) + [String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table)]</visible>
+    </control>
+    <control type="image">
+      <left>617</left>
+      <top>893</top>
+      <width>282</width>
+      <height>40</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleFocus)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(126) + [String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table)]</visible>
     </control>
     <control type="button" id="126">
       <left>614</left>
@@ -1314,8 +1826,8 @@
       <onup>122</onup>
       <ondown>122</ondown>
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table)</visible>
-      <texturefocus border="26">$INFO[Window.Property(AppearanceCardFocus)]</texturefocus>
-      <texturenofocus border="26">$INFO[Window.Property(AppearanceCard)]</texturenofocus>
+      <texturefocus border="26" colordiffuse="$INFO[Window.Property(AppearanceOriginalTileTint)]">monty-card-focus.png</texturefocus>
+      <texturenofocus border="26" colordiffuse="$INFO[Window.Property(AppearanceOriginalTileTint)]">monty-card.png</texturenofocus>
     </control>
     <control type="label" id="128">
       <left>330</left>
@@ -1384,6 +1896,38 @@
       <scroll>true</scroll>
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + String.IsEqual(Window.Property(MontyScore),true)</visible>
     </control>
+    <control type="image">
+      <left>42</left>
+      <top>953</top>
+      <width>860</width>
+      <height>72</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleRule)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(122) + [String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontySingle),true)]</visible>
+    </control>
+    <control type="image">
+      <left>45</left>
+      <top>956</top>
+      <width>854</width>
+      <height>66</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleSurface)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(122) + [String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontySingle),true)]</visible>
+    </control>
+    <control type="image">
+      <left>42</left>
+      <top>953</top>
+      <width>860</width>
+      <height>72</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleGold)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(122) + [String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontySingle),true)]</visible>
+    </control>
+    <control type="image">
+      <left>45</left>
+      <top>956</top>
+      <width>854</width>
+      <height>66</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleFocus)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(122) + [String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontySingle),true)]</visible>
+    </control>
     <control type="button" id="122">
       <left>42</left>
       <top>953</top>
@@ -1400,14 +1944,46 @@
       <onleft condition="!String.IsEqual(Window.Property(MontySingle),true) + String.IsEmpty(Window.Property(MontySheet))">123</onleft>
       <onright>110</onright>
       <visible>String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontySingle),true)</visible>
-      <texturefocus border="26">$INFO[Window.Property(AppearanceCardFocus)]</texturefocus>
-      <texturenofocus border="26">$INFO[Window.Property(AppearanceCard)]</texturenofocus>
+      <texturefocus border="26" colordiffuse="$INFO[Window.Property(AppearanceOriginalTileTint)]">monty-card-focus.png</texturefocus>
+      <texturenofocus border="26" colordiffuse="$INFO[Window.Property(AppearanceOriginalTileTint)]">monty-card.png</texturenofocus>
       <onup condition="String.IsEqual(Window.Property(MontySingle),true)">122</onup>
       <ondown condition="String.IsEqual(Window.Property(MontySingle),true)">122</ondown>
       <onleft condition="String.IsEqual(Window.Property(MontySingle),true)">122</onleft>
       <onup condition="String.IsEqual(Window.Property(MontySheet),table)">125</onup>
       <ondown condition="String.IsEqual(Window.Property(MontySheet),table)">125</ondown>
       <onleft condition="String.IsEqual(Window.Property(MontySheet),table)">125</onleft>
+    </control>
+    <control type="image">
+      <left>42</left>
+      <top>953</top>
+      <width>500</width>
+      <height>72</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleRule)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(129) + [String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true)]</visible>
+    </control>
+    <control type="image">
+      <left>45</left>
+      <top>956</top>
+      <width>494</width>
+      <height>66</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleSurface)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(129) + [String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true)]</visible>
+    </control>
+    <control type="image">
+      <left>42</left>
+      <top>953</top>
+      <width>500</width>
+      <height>72</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleGold)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(129) + [String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true)]</visible>
+    </control>
+    <control type="image">
+      <left>45</left>
+      <top>956</top>
+      <width>494</width>
+      <height>66</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleFocus)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(129) + [String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true)]</visible>
     </control>
     <control type="button" id="129">
       <left>42</left>
@@ -1425,8 +2001,40 @@
       <onleft>129</onleft>
       <onright>127</onright>
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true)</visible>
-      <texturefocus border="26">$INFO[Window.Property(AppearanceCardFocus)]</texturefocus>
-      <texturenofocus border="26">$INFO[Window.Property(AppearanceCard)]</texturenofocus>
+      <texturefocus border="26" colordiffuse="$INFO[Window.Property(AppearanceOriginalTileTint)]">monty-card-focus.png</texturefocus>
+      <texturenofocus border="26" colordiffuse="$INFO[Window.Property(AppearanceOriginalTileTint)]">monty-card.png</texturenofocus>
+    </control>
+    <control type="image">
+      <left>554</left>
+      <top>953</top>
+      <width>348</width>
+      <height>72</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleRule)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(127) + [String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true)]</visible>
+    </control>
+    <control type="image">
+      <left>557</left>
+      <top>956</top>
+      <width>342</width>
+      <height>66</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleSurface)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(127) + [String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true)]</visible>
+    </control>
+    <control type="image">
+      <left>554</left>
+      <top>953</top>
+      <width>348</width>
+      <height>72</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleGold)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(127) + [String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true)]</visible>
+    </control>
+    <control type="image">
+      <left>557</left>
+      <top>956</top>
+      <width>342</width>
+      <height>66</height>
+      <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleFocus)]">appearance-shape.png</texture>
+      <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(127) + [String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true)]</visible>
     </control>
     <control type="button" id="127">
       <left>554</left>
@@ -1444,8 +2052,8 @@
       <onleft>129</onleft>
       <onright>110</onright>
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true)</visible>
-      <texturefocus border="26">$INFO[Window.Property(AppearanceCardFocus)]</texturefocus>
-      <texturenofocus border="26">$INFO[Window.Property(AppearanceCard)]</texturenofocus>
+      <texturefocus border="26" colordiffuse="$INFO[Window.Property(AppearanceOriginalTileTint)]">monty-card-focus.png</texturefocus>
+      <texturenofocus border="26" colordiffuse="$INFO[Window.Property(AppearanceOriginalTileTint)]">monty-card.png</texturenofocus>
     </control>
     <control type="videowindow">
       <left>0</left>
