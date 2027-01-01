@@ -18,15 +18,15 @@ REF = "monty-operational-private-results"
 BRISBANE = dt.timezone(dt.timedelta(hours=10))
 MAX_BYTES = 8 * 1024 * 1024
 TILES = (
-    ("RMA", "Today's V6 and V7 selections"),
+    ("RMA", "Refresh today’s published slips"),
     ("Adelaide Theory", "Daily qualifying selections"),
     ("Place Only", "Place selections"),
-    ("Single Race", "Browse meetings and races"),
+    ("Next Race", "Next scheduled race"),
     ("Best Bets", "Top selections"),
     ("Sweet Spot", "Published selections"),
     ("Roughies", "Value selections"),
     ("Suggested Exotics", "Quinellas, trifectas and first fours"),
-    ("Black Book", "Tracked runners"),
+    ("Black Book", "Today’s tracked runners"),
     ("Scorecard", "Monty's performance"),
 )
 
@@ -283,7 +283,9 @@ class Archive:
         except (ValueError, TypeError):
             raise Unavailable("Unrecognised or wrong-date Monty result") from None
 
-    def board(self, name):
+    def board_bytes(self, name):
+        if name not in ("day-board.txt", "traditional-best-bets.txt"):
+            raise Unavailable("Unknown published board")
         index = self.ledger("daily/{}/latest.json".format(self.day), "monty.private-result-index.v1")
         path = index.get("tickets", {}).get(name)
         digest = index.get("board_sha256", {}).get(name)
@@ -292,6 +294,10 @@ class Archive:
         data = self.read(path)
         if hashlib.sha256(data).hexdigest() != digest:
             raise Unavailable("Board hash mismatch; refresh after publication")
+        return data
+
+    def board(self, name):
+        data = self.board_bytes(name)
         try:
             return safe_text(data.decode("utf-8"))
         except UnicodeError:
@@ -333,6 +339,274 @@ def assessment_text(a, now=None):
             "\nPrice observed: " + clean(a.get("price_observed_at")) +
             "\nPrice validity: " + ("Within published expiry" if fresh else "EXPIRED / UNVERIFIED — historical quote") +
             "\n" + picks(a.get("selections", []), ("number", "horse", "odds")) + "\n")
+
+def _utc(value):
+    try:
+        t = dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
+        return t if t.tzinfo else None
+    except (AttributeError, TypeError, ValueError):
+        return None
+
+def _price_note(expiry, now):
+    t = _utc(expiry)
+    return "Published quote within expiry" if t and t > now else "Historical / unverified price"
+
+def _race_matches(p, race):
+    return (str(p.get("meeting", "")).strip().casefold() == str(race.get("meeting", "")).strip().casefold()
+            and str(p.get("race", "")) == str(race.get("race", "")))
+
+def _pick_text(p):
+    if not isinstance(p, dict) or not p.get("horse") or p.get("number") is None:
+        return "No published selection"
+    try:
+        price = float(p.get("odds"))
+        odds = "  |  $" + format(price, ".2f") if 1 <= price < 10000 else ""
+    except (ValueError, TypeError):
+        odds = ""
+    return "#" + clean(p["number"]) + "  " + clean(p["horse"]) + odds
+
+def _latest_for_race(rows, race, model=None):
+    matched = [p for p in rows if isinstance(p, dict) and _race_matches(p, race)
+               and (model is None or p.get("model", p.get("model_version", p.get("engine"))) == model)]
+    def order(p):
+        n = p.get("run_no")
+        return (int(n) if str(n).isdigit() else 0,
+                _utc(p.get("captured_at") or p.get("assessed_at") or p.get("price_observed_at"))
+                or dt.datetime.min.replace(tzinfo=dt.timezone.utc))
+    return max(matched, key=order, default=None)
+
+def single_race_slip(archive, race, now=None):
+    """Use only published selections for the chosen race; never recalculate tips."""
+    now = now or dt.datetime.now(dt.timezone.utc)
+    assessments = [a for a in race.get("assessments", []) if isinstance(a, dict)
+                   and a.get("model") == "V6" and _race_matches(a, race)]
+    minimum = dt.datetime.min.replace(tzinfo=dt.timezone.utc)
+    a = max(assessments, key=lambda x: (_utc(x.get("captured_at")) or minimum,
+                                    x.get("scope") == "single_race"), default={})
+    title = clean(race.get("meeting")) + "  |  Race " + clean(race.get("race"))
+    scope = "Single-race assessment" if a.get("scope") == "single_race" else "Daily assessment"
+    classification = clean(a.get("classification")) if a else "Not published"
+    subtitle = "V6  |  " + scope + "  |  " + classification
+    blank = ("No published selection", "Not qualified or not published")
+    unavailable = ("Unavailable", "Published ledger could not be read")
+    cards = [blank, blank, blank, blank]
+    used = set()
+    if a.get("status") == "SCORED":
+        selections = a.get("selections", [])
+        if a.get("bet_type") == "WIN" and len(selections) == 1:
+            p = selections[0]
+            cards[0] = (_pick_text(p), _price_note(a.get("prices_expire_at"), now))
+            used.add(str(p.get("number")))
+    elif a:
+        cards[0] = ("No published win selection", clean(a.get("status")))
+    def optional(path, schema):
+        try:
+            return archive.ledger(path.format(archive.day), schema)
+        except Unavailable:
+            return None
+    sweet = optional("sweet-spot/{}.json", "monty.sweet-spot-ledger.v1")
+    if sweet is None:
+        cards[1] = unavailable
+    else:
+        p = _latest_for_race(sweet.get("picks", []), race, "V6")
+        if p:
+            primaries = [q for q in p.get("selections", []) if str(q.get("number")) == str(p.get("primary_number"))]
+            if len(primaries) == 1 and str(primaries[0].get("number")) not in used:
+                q = primaries[0]
+                cards[1] = (_pick_text(q), clean(p.get("qualification")) + "  |  " + _price_note(p.get("price_valid_until"), now))
+                used.add(str(q.get("number")))
+    # Prefer the race assessment's own published roughie. A daily qualified
+    # roughie for the exact race is an explicitly labelled fallback.
+    roughies = a.get("roughies", []) if a.get("status") == "SCORED" else []
+    p = next((p for p in roughies if isinstance(p, dict) and str(p.get("number")) not in used), None)
+    if p:
+        cards[2] = (_pick_text(p), "Race assessment  |  " + _price_note(a.get("prices_expire_at"), now))
+    else:
+        ledger = optional("daily-roughies/{}.json", "monty.daily-roughies-ledger.v1")
+        if ledger is None:
+            cards[2] = unavailable
+        else:
+            p = _latest_for_race(ledger.get("picks", []), race, "V6")
+            if p and str(p.get("number")) not in used:
+                cards[2] = (_pick_text(p), clean(p.get("qualification")) + "  |  " + _price_note(p.get("price_valid_until"), now))
+    slips = optional("slips/{}.json", "monty.slip-runs.v1")
+    if slips is None:
+        cards[3] = unavailable
+    else:
+        runs = [g for g in slips.get("runs", []) if isinstance(g, dict)]
+        candidates = []
+        for g in runs:
+            for p in g.get("best_exotics", []):
+                if isinstance(p, dict) and _race_matches(p, race):
+                    candidates.append(dict(p, run_no=g.get("run_no")))
+        p = _latest_for_race(candidates, race)
+        if p and p.get("kind") and p.get("legs") and all(isinstance(q, dict) and q.get("number") is not None for q in p["legs"]):
+            numbers = " – ".join(clean(q["number"]) for q in p["legs"])
+            cards[3] = (clean(p["kind"]).replace("_", " ").title() + "  |  " + numbers,
+                        "Published exotic  |  Historical / unverified quote")
+    return title, subtitle, cards
+
+def next_race(archive, now=None):
+    now = now or dt.datetime.now(dt.timezone.utc)
+    o = archive.ledger("index/{}.json".format(archive.day), "monty.race_index.v1")
+    choices = []
+    for r in o.get("races", {}).values():
+        if not isinstance(r, dict) or r.get("country", "AU") != "AU":
+            continue
+        start = _utc(r.get("scheduled_start"))
+        if start and start > now and r.get("meeting") and r.get("race"):
+            choices.append((start, clean(r["meeting"]), clean(r["race"]), r))
+    return min(choices, key=lambda x:x[:3])[3] if choices else None
+
+def next_race_label(r, now=None):
+    if not r:
+        return "No upcoming published race"
+    now = now or dt.datetime.now(dt.timezone.utc)
+    start = _utc(r.get("scheduled_start"))
+    if not start or start <= now:
+        return "Updating next race"
+    seconds = int((start-now).total_seconds())
+    return "{} R{}  ·  {:02d}:{:02d}".format(clean(r.get("meeting")),clean(r.get("race")),seconds//60,seconds%60)
+
+def _runs(archive):
+    o = archive.ledger("slips/{}.json".format(archive.day), "monty.slip-runs.v1")
+    return sorted((g for g in o.get("runs",[]) if isinstance(g,dict) and str(g.get("run_no")).isdigit()),
+                  key=lambda g:int(g["run_no"]))
+
+def verified_refresh(archive):
+    index = archive.ledger("daily/{}/latest.json".format(archive.day),"monty.private-result-index.v1")
+    if index.get("status") != "COMPLETED_ASSESSMENTS":
+        raise Unavailable("Today's Monty assessment has not completed")
+    # The day board is a verified source. Do not claim a manual RMA ran.
+    try:
+        archive.board_bytes("day-board.txt")
+        return index, True
+    except Unavailable:
+        # A new assessment can be published before its board is attached.
+        # Require the dated structured index before reporting availability.
+        race_index=archive.ledger("index/{}.json".format(archive.day),"monty.race_index.v1")
+        if not race_index.get("races"):
+            raise Unavailable("Published assessment exists, but no verified board or race index is available")
+        return index, False
+
+def _price_value(value):
+    try:
+        f = float(value)
+        return "$" + format(f,".2f") if 1 <= f < 10000 else "—"
+    except (ValueError,TypeError):
+        return "—"
+
+def _label_race(p):
+    return clean(p.get("meeting"))+" R"+clean(p.get("race"))
+
+def _horse(p):
+    return clean(p.get("number"))+". "+clean(p.get("horse"))
+
+def _dedup(rows):
+    # Cumulative ledgers can contain repeated runs. Preserve latest per
+    # meeting/race/runner, without mixing categories or generating new tips.
+    result={}
+    for p in rows:
+        if not isinstance(p,dict):
+            continue
+        k=(str(p.get("meeting","")).casefold(),str(p.get("race","")),str(p.get("number",p.get("primary_number",p.get("kind","")))))
+        run=int(p.get("run_no")) if str(p.get("run_no")).isdigit() else 0
+        if k not in result or run >= result[k][0]:
+            result[k]=(run,p)
+    return [p for _,p in result.values()]
+
+def slip_rows(archive,key):
+    day=archive.day
+    notice="Published selections · historical prices — recheck"
+    rows=[]
+    if key==1:
+        o=archive.ledger("owner-system/{}.json".format(day),"monty.owner-system-ledger.v1")
+        for p in _dedup(o.get("picks",[])):
+            rows.append((_label_race(p),_horse(p),_price_value(p.get("odds")),clean(p.get("model_version"))))
+    elif key in (2,7,8):
+        field={2:"best_place",7:"best_exotics",8:"black_book"}[key]
+        records=_dedup([dict(p,run_no=g["run_no"]) for g in _runs(archive) for p in g.get(field,[]) if isinstance(p,dict)])
+        for p in records:
+            if key==7:
+                legs=p.get("legs",[])
+                numbers=" – ".join(clean(q.get("number")) for q in legs if isinstance(q,dict))
+                names=" · ".join(_horse(q) for q in legs if isinstance(q,dict))
+                rows.append((_label_race(p),clean(p.get("kind")).title(),numbers,names or "Published exotic"))
+            else:
+                note="Tracked runner today"
+                if key==2:
+                    chance,value=p.get("place_chance"),p.get("value")
+                    bits=[]
+                    if type(chance) in (int,float) and 0<=chance<=1:bits.append(format(chance*100,".0f")+"% top-3")
+                    if type(value) in (int,float):bits.append("value "+format(value*100,"+.0f")+"%")
+                    note=" · ".join(bits) or "Estimated place quote"
+                rows.append((_label_race(p),_horse(p),_price_value(p.get("place_price") if key==2 else p.get("odds")),note))
+        if key==8:
+            notice="Today's published tracked runners only"
+        elif key==2:
+            notice="Estimated place quotes · recheck before use"
+    elif key==4:
+        board=archive.board("traditional-best-bets.txt")
+        meeting=None
+        race=None
+        qualifier=""
+        for line in board.splitlines():
+            line=line.strip()
+            if re.fullmatch(r"[A-Z][A-Z &()'.-]+",line) and line not in ("MONTY RACING","SMART TIPPING SLIP","BEST BETS","IN MONTY WE TRUST"):
+                meeting=line.title()
+            elif re.match(r"R[0-9]+\s+BEST BET",line):
+                race=line.split()[0]
+                qualifier=line[len(race):].strip()
+            elif meeting and race:
+                m=re.fullmatch(r"#([0-9]+)\s+(.+?)\s+\$([0-9]+(?:\.[0-9]+)?)(?:\s+.*)?",line)
+                if m:
+                    rows.append((meeting+" "+race,m.group(1)+". "+clean(m.group(2)),_price_value(m.group(3)),clean(qualifier)))
+                    race=None
+        if not rows:
+            raise Unavailable("Verified Best Bets board has no supported selection rows")
+    elif key==5:
+        o=archive.ledger("sweet-spot/{}.json".format(day),"monty.sweet-spot-ledger.v1")
+        for p in _dedup(o.get("picks",[])):
+            q=[x for x in p.get("selections",[]) if str(x.get("number"))==str(p.get("primary_number"))]
+            if len(q)==1:
+                rows.append((_label_race(p),_horse(q[0]),_price_value(q[0].get("odds")),clean(p.get("model"))+" · "+clean(p.get("qualification"))))
+    elif key==6:
+        o=archive.ledger("daily-roughies/{}.json".format(day),"monty.daily-roughies-ledger.v1")
+        for p in _dedup(o.get("picks",[])):
+            rows.append((_label_race(p),_horse(p),_price_value(p.get("odds")),clean(p.get("model_version"))+" · "+clean(p.get("qualification"))))
+    else:
+        raise Unavailable("No structured published slip")
+    return TILES[key][0]+" — "+day,notice,rows
+
+SCORE_ROWS=(("best_bets","Best Bets"),("roughies","Roughies"),("quinellas","Quinellas"),
+            ("trifectas","Trifectas"),("first_fours","First Fours"))
+
+def _score_cell(row):
+    if not isinstance(row,dict):
+        return "—", ""
+    s,w,n=row.get("settled"),row.get("winners"),row.get("selections")
+    if any(type(x) is not int or x<0 for x in (s,w,n)) or w>s or s>n:
+        return "—", ""
+    rate=row.get("strike_rate")
+    pct=format(rate*100,".1f")+"%" if type(rate) in (int,float) and 0<=rate<=1 else "—"
+    return "{}/{} · {}".format(w,s,pct), "{} selections".format(n)
+
+def scorecard_pages(archive, period):
+    o=archive.ledger("scorecards/cumulative.json","monty.scorecard-rollup.v1")
+    p=o.get("simple",{}).get("periods",{}).get(period)
+    if not isinstance(p,dict):
+        raise Unavailable("Official scorecard not yet published for that period")
+    pages=[]
+    for scope,title in (("daily","Daily bundle"),("individual","Single race")):
+        models=p.get(scope,{})
+        rows=[]
+        for k,label in SCORE_ROWS:
+            v6,n6=_score_cell(models.get("V6",{}).get("rows",{}).get(k))
+            v7,n7=_score_cell(models.get("V7",{}).get("rows",{}).get(k))
+            rows.append((label,v6,v7,n6,n7))
+        pages.append((title,rows))
+    subtitle="Wins / settled · strike rate · total selections"
+    return subtitle,pages
 
 def category(archive, key):
     day = archive.day
@@ -401,6 +675,44 @@ def launch():
         previous_mode = "menu"
         last_tile = 100
         initialized = False
+        pages = []
+        page = 0
+        stop_poll = None
+        ticker = None
+
+        def show_page(self, number):
+            self.page = max(0,min(number,len(self.pages)-1))
+            title,subtitle,rows,headers=self.pages[self.page]
+            self.clearProperty("MontySingle")
+            self.setProperty("MontySheet","table")
+            self.setProperty("MontyAccent","charcoal" if self.last_tile==108 else "blue")
+            self.setProperty("MontyScore","true" if self.last_tile==109 else "false")
+            self.getControl(120).setLabel(title)
+            self.getControl(140).setLabel(subtitle)
+            for j,value in enumerate(headers):
+                self.getControl(141+j).setLabel(value)
+            for i in range(5):
+                row=rows[i] if i<len(rows) else ("","","","")
+                for j,value in enumerate(row[:4]):
+                    self.getControl(150+i*4+j).setLabel(value)
+                self.getControl(180+i).setLabel(row[4] if len(row)>4 else "")
+            self.setProperty("MontyPageCount",str(len(self.pages)))
+            self.getControl(128).setLabel("Page {} of {}".format(self.page+1,len(self.pages)))
+            self.change_view("result",122)
+
+        def watch_next(self):
+            r=None
+            last=0
+            while not self.stop_poll.is_set():
+                try:
+                    if self.archive and (time.monotonic()-last>=60 or not last or (time.monotonic()-last>=10 and r and _utc(r.get("scheduled_start"))<=dt.datetime.now(dt.timezone.utc))):
+                        last=time.monotonic()
+                        r=next_race(Archive(self.archive._token))
+                    if self.archive:
+                        self.getControl(139).setLabel(next_race_label(r))
+                except Exception:
+                    pass
+                self.stop_poll.wait(5)
 
         def change_view(self, mode, focus):
             self.mode = mode
@@ -427,6 +739,15 @@ def launch():
             if not self.initialized:
                 self.initialized = True
                 self.change_view("menu", 100)
+                import xbmcvfs
+                profile=Path(xbmcvfs.translatePath(xbmcaddon.Addon().getAddonInfo("profile")))
+                cached=load_pairing(profile/"monty-pairing.json")
+                if cached and time.time()<cached["expires"]-120:
+                    self.archive=Archive(cached["access"])
+                    self.paired=True
+                self.stop_poll=threading.Event()
+                self.ticker=threading.Thread(target=self.watch_next,daemon=True)
+                self.ticker.start()
 
         def onAction(self, action):
             if action.getId() in (9, 10, 92):
@@ -472,6 +793,9 @@ def launch():
             if control == 124:
                 self.change_view(self.previous_mode, 112)
                 return
+            if control in (125,126):
+                self.show_page(self.page+(-1 if control==125 else 1))
+                return
             if control == 122:
                 self.change_view("menu", self.last_tile)
                 return
@@ -479,9 +803,9 @@ def launch():
                 return
             self.last_tile = control
             try:
+                import xbmcvfs
+                profile = Path(xbmcvfs.translatePath(xbmcaddon.Addon().getAddonInfo("profile")))
                 if not self.archive or self.paired:
-                    import xbmcvfs
-                    profile = Path(xbmcvfs.translatePath(xbmcaddon.Addon().getAddonInfo("profile")))
                     token = pair_token(profile / "monty-pairing.json", xbmcgui, xbmc.Monitor(),
                                        present=lambda code,poll: qr_pairing(xbmcgui, xbmcaddon.Addon().getAddonInfo("path"),code,poll))
                     if not token:
@@ -492,38 +816,51 @@ def launch():
                 key = control - 100
                 if self.archive.day != day_now():
                     self.archive.day = day_now()
+                if key == 0:
+                    progress=xbmcgui.DialogProgress()
+                    progress.create("Monty Racing", "Refreshing today’s published slips…")
+                    try:
+                        _,board_verified=verified_refresh(self.archive)
+                    finally:
+                        progress.close()
+                    if board_verified:
+                        dialog.ok("RMA confirmed", "Published RMA board verified. Make your selections. Each category loads the latest published slip. No new capture was requested.")
+                    else:
+                        dialog.ok("RMA published", "Today's assessment index is available; its verified board is not published yet. Open individual categories to see available slips. No new capture was requested.")
+                    self.change_view("menu",100)
+                    return
                 if key == 3:
-                    o = self.archive.ledger("index/{}.json".format(self.archive.day), "monty.race_index.v1")
-                    entries = list(o.get("races", {}).values())
-                    meetings = sorted({clean(x.get("meeting")) for x in entries})
-                    m = dialog.select("Monty — select meeting", meetings)
-                    if m < 0:
-                        return
-                    entries = [x for x in entries if clean(x.get("meeting")) == meetings[m]]
-                    entries.sort(key=lambda x: int(x.get("race")) if str(x.get("race")).isdigit() else 999)
-                    n = dialog.select(meetings[m], ["Race " + clean(x.get("race")) for x in entries])
-                    if n < 0:
-                        return
-                    content = "\n".join(assessment_text(a) for a in entries[n].get("assessments", []))
-                elif key == 9:
+                    race=next_race(self.archive)
+                    if not race:
+                        raise Unavailable("No upcoming race in today's published Monty index")
+                    title, subtitle, cards = single_race_slip(self.archive, race)
+                    self.getControl(120).setLabel(title)
+                    self.clearProperty("MontySheet")
+                    self.setProperty("MontySingle", "true")
+                    self.setProperty("MontyAccent","blue")
+                    self.getControl(130).setLabel(subtitle)
+                    for i, (value, note) in enumerate(cards):
+                        self.getControl(131 + i * 2).setLabel(value)
+                        self.getControl(132 + i * 2).setLabel(note)
+                    self.change_view("result", 122)
+                    return
+                if key == 9:
                     yesterday = (dt.date.fromisoformat(self.archive.day) - dt.timedelta(days=1)).isoformat()
                     selected = dialog.select("Published scorecard", ["Today — " + self.archive.day,
                                               "Previous day — " + yesterday, "Cumulative"])
                     if selected < 0:
                         return
-                    if selected == 1:
-                        prior = Archive(self.archive._token, yesterday)
-                        content = category(prior, key)
-                    elif selected == 2:
-                        content = rollup(self.archive)
-                    else:
-                        content = category(self.archive, key)
-                else:
-                    content = category(self.archive, key)
-                self.getControl(120).setLabel(TILES[key][0] + " — " + ("published report" if key==9 else self.archive.day))
-                self.getControl(121).setText(
-                    "Published Monty archive | Quotes may have expired. Not a new assessment.\n\n" + (content or "No published selections."))
-                self.change_view("result", 122)
+                    period=("daily/"+self.archive.day,"daily/"+yesterday,"lifetime")[selected]
+                    subtitle,pages=scorecard_pages(self.archive,period)
+                    self.pages=[("Scorecard · "+title, ("Cumulative" if selected==2 else period[6:])+" | "+subtitle,
+                                 rows, ("Category","V6","V7")) for title,rows in pages]
+                    self.show_page(0)
+                    return
+                title,subtitle,rows=slip_rows(self.archive,key)
+                self.pages=[(title,subtitle,rows[i:i+5],("Meeting","Selection","Place" if key==2 else "Odds" if key!=7 else "Legs"))
+                            for i in range(0,len(rows),5)] or [(title,"No published selections today",[],("Meeting","Selection","Place" if key==2 else "Legs" if key==7 else "Odds"))]
+                self.setProperty("MontyAccent","charcoal" if key==8 else "blue")
+                self.show_page(0)
             except Unavailable as exc:
                 dialog.ok("Monty Racing", str(exc))
             except Exception:
@@ -531,5 +868,9 @@ def launch():
                 dialog.ok("Monty Racing", "Could not display the published result. No substitute generated.")
     window = Dashboard("MontyDashboard.xml", xbmcaddon.Addon().getAddonInfo("path"), "default", "1080i")
     window.doModal()
+    if window.stop_poll:
+        window.stop_poll.set()
+    if window.ticker:
+        window.ticker.join(timeout=16)
     window.archive = None
     del window

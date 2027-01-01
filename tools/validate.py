@@ -256,6 +256,11 @@ def validate_setup_package(package):
             "Quarter-screen Monty live preview missing")
     require(menu.find("./controls/control[@type='textbox'][@id='121']") is not None,
             "Monty result pane missing")
+    require({str(i) for i in (125,126)} <= set(buttons), "Monty slip page controls missing")
+    require(all(menu.find("./controls/control[@type='label'][@id='%s']" % i) is not None
+                for i in range(150,170)), "Monty native table cells missing")
+    require(menu.find("./controls/control[@type='label'][@id='139']") is not None,
+            "Monty next-race countdown control missing")
     keymap = ET.fromstring(package.read(f"{SETUP_ID}/resources/blinkie-live-tv-back.xml"))
     require(keymap.tag == "keymap" and [child.tag for child in keymap] == ["FullscreenLiveTV"],
             "Back keymap must apply only to full-screen live TV")
