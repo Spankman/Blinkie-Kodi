@@ -48,6 +48,8 @@ jobs:
           unzip -tq "$rollback"
           # Preserve the immediately preceding owner release, byte-for-byte.
           for entry in \
+            'skin.blinkie/skin.blinkie-0.8.5.zip 68729229009cebbeaa40100ced753d47f65df552aa1e2019729ea363a11ac619' \
+            'script.blinkie.setup/script.blinkie.setup-0.1.28.zip 590726febdc45ef0b2389129f905c46659070baf78ef572707b25a13e65fe2e5' \
             'skin.blinkie/skin.blinkie-0.8.4.zip e625789a9b327c2014dae5051fd8a790655b5d9b954dafdc4287ea8938ff91fe' \
             'script.blinkie.setup/script.blinkie.setup-0.1.27.zip 17ae4bde70c535c1d99d4a2ddff03c0ead5f376122b9a2312aa4f003bd92a2f2' \
             'skin.blinkie/skin.blinkie-0.8.3.zip fd936a495cfb9608689f4a1b900bae86ed460a1a8fb80b20eec8a6ef9c3e0961' \

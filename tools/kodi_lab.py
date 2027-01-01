@@ -231,6 +231,11 @@ def inject_synthetic_monty():
     race2 = dict(race,race="4",scheduled_start=(dt.datetime.fromisoformat(race["scheduled_start"])+dt.timedelta(minutes=3)).isoformat())
     race2["assessments"] = [dict(assessment,race="4",scheduled_start=race2["scheduled_start"],selections=[runner("5","Fixture Next",5.5)],
                                  ranked=[runner("5","Fixture Next",5.5),runner("6","Fixture Alternate",7.0),runner("8","Fixture Roughie",15)])]
+    # Both engines share the same snapshot; the challenger has a stronger
+    # probability and should win the TV card without a model label.
+    challenger=dict(runner("9","Fixture Challenger",3.8),probability=.44)
+    race2["assessments"].append(dict(race2["assessments"][0],model="V7",classification="RESEARCH ONLY",
+        selections=[challenger],ranked=[challenger,runner("5","Fixture Next",5.5),runner("6","Fixture Alternate",7.0),runner("8","Fixture Roughie",15)]))
     sweet = dict(meeting="Fixture Park",race="3",model="V6",primary_number="4",qualification="STANDARD",
                  selections=[runner("4","Fixture Sweet",6.5)])
     exotic = dict(meeting="Fixture Park",race="3",kind="QUINELLA",legs=[{"number":"2"},{"number":"4"}])

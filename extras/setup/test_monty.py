@@ -126,7 +126,7 @@ class TestMonty(unittest.TestCase):
         with self.assertRaises(m.Unavailable):
             m.paired_credentials({"access_token":"ghp_"+"a"*30},1000)
 
-    def test_single_race_slip_latest_v6_exact_race_and_published_categories(self):
+    def test_single_race_slip_latest_exact_race_and_published_categories(self):
         race = {"meeting":"Fixture Park","race":"3"}
         def runner(number, horse, odds):
             return {"number":number,"horse":horse,"odds":odds}
@@ -142,10 +142,12 @@ class TestMonty(unittest.TestCase):
         exotic = dict(meeting="Fixture Park",race="3",kind="QUINELLA",legs=[{"number":"2"},{"number":"4"}])
         ar=m.Archive("test",DAY,Opener({
             "sweet-spot/"+DAY+".json":data({"schema":"monty.sweet-spot-ledger.v1","picks":[dict(sweet,race="4"),sweet]}),
+            "daily-roughies/"+DAY+".json":data({"schema":"monty.daily-roughies-ledger.v1","picks":[]}),
             "slips/"+DAY+".json":data({"schema":"monty.slip-runs.v1","runs":[{"run_no":2,"best_exotics":[exotic]}]})}))
         title, subtitle, cards=m.single_race_slip(ar,race,dt.datetime.fromisoformat(DAY+"T03:00:00+00:00"))
         self.assertEqual(title,"Fixture Park  |  Race 3")
-        self.assertIn("V6",subtitle)
+        self.assertNotIn("V6",subtitle)
+        self.assertNotIn("V7",subtitle)
         self.assertEqual([c[0] for c in cards],["→  #2  Newest  |  $3.50","↑  #4  Sweet horse  |  $6.50",
                                                 "#8  Published roughie  |  $15.00","Quinella  |  2 – 4"])
         self.assertTrue(all("Historical" in c[1] for c in cards))
@@ -156,14 +158,14 @@ class TestMonty(unittest.TestCase):
         a=MagicMock(day=DAY)
         a.ledger.side_effect=m.Unavailable("missing")
         _,_,cards=m.single_race_slip(a,race)
-        self.assertEqual(cards[0],("No published win selection","BLOCKED"))
+        self.assertEqual(cards[0],("No published win selection","No available assessment"))
         self.assertEqual([x[0] for x in cards[1:]],["Unavailable"]*3)
 
     def test_category_accents(self):
         self.assertEqual([m.slip_accent(i) for i in range(10)],
             ["maroon","green","blue","maroon","maroon","maroon","maroon","maroon","charcoal","maroon"])
 
-    def test_rank_fallback_only_uses_published_v6_and_respects_odds(self):
+    def test_rank_fallback_excludes_mismatched_snapshot_and_respects_odds(self):
         race={"meeting":"Fixture","race":"4"}
         def runner(n, odds, **kw):
             return dict(number=str(n),horse="Fixture "+str(n),odds=odds,**kw)
@@ -171,20 +173,47 @@ class TestMonty(unittest.TestCase):
                captured_at=DAY+"T02:00:00Z",classification="PROVISIONAL",
                selections=[runner(2,2.5)],ranked=[runner(2,2.5),runner(8,3.7),runner(6,5),
                   runner(5,7.5),runner(9,20,scratched=True)])
-        race["assessments"]=[a,dict(a,model="V7",ranked=[runner(99,20)])]
+        race["assessments"]=[a,dict(a,model="V7",captured_at=DAY+"T01:00:00Z",ranked=[runner(99,20)])]
         archive=MagicMock(day=DAY)
         archive.ledger.side_effect=m.Unavailable("missing")
         _,_,cards=m.single_race_slip(archive,race)
         self.assertIn("#6",cards[1][0])
-        self.assertIn("Rank-only / relaxed",cards[1][1])
+        self.assertIn("Ranked alternative",cards[1][1])
         self.assertEqual(cards[2][0],"No qualifying roughie")
         self.assertIn("No $10+",cards[2][1])
         self.assertEqual(cards[3][0],"→  Boxed trifecta  |  2 – 8 – 6")
-        self.assertIn("not official",cards[3][1])
+        self.assertIn("Ranked alternative",cards[3][1])
         a["ranked"].append(runner(7,14))
         _,_,cards=m.single_race_slip(archive,race)
         self.assertIn("#7",cards[2][0])
-        self.assertIn("Rank-only / relaxed",cards[2][1])
+        self.assertIn("Ranked alternative",cards[2][1])
+
+    def test_both_engines_compete_without_engine_labels(self):
+        race={"meeting":"Fixture","race":"7"}
+        def runner(n,odds,p):
+            return dict(number=str(n),horse="Fixture "+str(n),odds=odds,probability=p)
+        r1,r2,r3,r4,r5,r6=[runner(*x) for x in [(1,3.0,.25),(2,3.2,.40),(3,5,.15),(4,6,.25),(5,12,.07),(6,15,.12)]]
+        a=dict(race,model="V6",status="SCORED",bet_type="WIN",run_id="same",captured_at=DAY+"T02:00:00Z",
+               classification="PROVISIONAL",selections=[r1],roughies=[r5],ranked=[r1,r2,r3,r4,r5,r6])
+        b=dict(a,model="V7",classification="RESEARCH ONLY",selections=[r2],roughies=[r6],ranked=[r2,r1,r4,r3,r6,r5])
+        race["assessments"]=[a,b]
+        sweet=[dict(race,model="V6",primary_number="3",selections=[r3]),dict(race,model="V7",primary_number="4",selections=[r4])]
+        ar=MagicMock(day=DAY)
+        ar.ledger.side_effect=lambda path,schema: {"picks":sweet} if path.startswith("sweet-spot") else {"picks":[],"runs":[]}
+        ar.full_ranked.side_effect=m.Unavailable("not published")
+        _,subtitle,cards=m.single_race_slip(ar,race)
+        self.assertIn("#2",cards[0][0])
+        self.assertIn("#4",cards[1][0])
+        self.assertIn("#6",cards[2][0])
+        self.assertNotRegex(str((subtitle,cards)),r"V[67]|RESEARCH ONLY")
+        self.assertIn("2 – 1",cards[3][0])
+        b["run_id"]="different"
+        _,_,cards=m.single_race_slip(ar,race)
+        self.assertIn("#1",cards[0][0])
+        b["run_id"]="same"
+        b["status"]="BLOCKED"
+        _,_,cards=m.single_race_slip(ar,race)
+        self.assertIn("#1",cards[0][0])
 
     def test_confidence_arrows_follow_published_tiers_and_point_ev(self):
         self.assertEqual(m.confidence_arrow("sweet",{"qualification":"STANDARD"}),"↑")
@@ -223,7 +252,14 @@ class TestMonty(unittest.TestCase):
         archive=m.Archive("test",DAY,opener)
         _,_,cards=m.single_race_slip(archive,race)
         self.assertEqual(cards[2][0],"#5  Fixture 5  |  $10.00")
-        self.assertIn("Full V6 rank",cards[2][1])
+        self.assertIn("Ranked alternative",cards[2][1])
+        v7=forecast["races"][0]["models"]["V6"].copy()
+        v7.update(model_version="V7",ranked_runners=[runner(7,16)])
+        forecast["races"][0]["models"]["V7"]=v7
+        opener.mapping[path]=data(forecast)
+        idx["forecast_sha256"]=hashlib.sha256(opener.mapping[path]).hexdigest()
+        opener.mapping["daily/"+DAY+"/latest.json"]=data(idx)
+        self.assertEqual(archive.full_ranked(race,dict(a,model="V7"))[0]["number"],"7")
         self.assertTrue(all(r.get_method()=="GET" for r in opener.calls))
         opener.mapping[path]=b"corrupt"
         _,_,cards=m.single_race_slip(archive,race)
@@ -274,7 +310,7 @@ class TestMonty(unittest.TestCase):
         a=MagicMock(day=DAY)
         a.board.return_value="MONTY RACING\nSMART TIPPING SLIP\nBEST BETS\nFIXTURE PARK\nR2  BEST BET · MARKET-LED\n  #6 Actual Horse  $1.50\nIN MONTY WE TRUST"
         _,_,rows=m.slip_rows(a,4)
-        self.assertEqual(rows,[("Fixture Park R2","6. Actual Horse","$1.50","BEST BET · MARKET-LED")])
+        self.assertEqual(rows,[("Fixture Park R2","6. Actual Horse","$1.50","")])
         a.board.assert_called_once_with("traditional-best-bets.txt")
 
     def test_black_book_is_today_only_and_no_master_fetch(self):
