@@ -7,6 +7,17 @@ around Blinkie, Scooter and Chilli, under the Monty Vision badge. It changes
 how Kodi looks and includes an optional first-run Live TV setup. Existing
 add-ons, libraries and TV configuration are not replaced.
 
+
+## Blinkie 0.9.0 / setup 0.1.33 — transfer candidate (not released)
+
+Ferg wanted to move his existing Android Kodi installation to another box without repeating the channel cleanup. The Home page now has full-size **Backup** and **Restore** tiles below Power and Appearance, with matching large focus cards and icons. The menu is a scrollable two-column list; no reduction to the existing tile size. Kodi 21.2 runtime navigation is an acceptance gate.
+
+**Full local transfer:** On the original box choose Backup → Full local Kodi backup (USB / home network). The shortcut uses the official Kodi Backup add-on (`script.xbmcbackup`), installing it from the configured repository if necessary. Configure a writable private destination, enable all file categories, then select Backup in the native add-on. On the second box install compatible Kodi Omega and Blinkie (or just install the official Backup add-on directly from Kodi's repository), select the same backup location, choose Restore, and restart Kodi. Back up the destination first. The Crew and other supported installed add-ons, skin settings, favourites, PVR and IPTV Merge data, and Blinkie health database are intended to travel in a full backup. Device-specific binary add-ons, paths, external files and provider sessions may need repair/re-authentication; a real Android-to-Android test is required. No full local archives should be uploaded to a public repo; they may contain credentials and personal data.
+
+**Private GitHub portable transfer:** code scaffolding is present, but pairing is explicitly disabled until a separate, owner-approved private Backup repository and dedicated GitHub App are provisioned. Monty remains read-only and untouched. The narrow schema contains source IDs, approved palette/shortcut IDs, flags, hashed exact channel identities, and historical test evidence—not passwords, URLs, provider sessions or whole Kodi files. Both devices must first have equivalent provider/region setups and merged lists. Restores use native reversible channel visibility operations, protecting favourites, racing, known working channels and unknown/custom groups. Historical test states are not promoted to current-device playback proof. Unmatched or ambiguous entries are skipped. Portable restoration is not a full clone; it does not transfer user add-ons, favourites, provider region configuration, labels, or every native database.
+
+**Verification:** 177 local setup unit tests and 8 lab-helper tests passed; generated Home XML has 20 navigable buttons. Previous skin 0.8.9 and setup 0.1.32 rollback bytes are pinned. GitHub package and runtime tests, owner approval, publication and real Android transfer remain outstanding.
+
 ## The Blinkie story — chronological version history
 
 Blinkie began as Ferg's personal Kodi skin project: a comfortable TV-first media centre, with his actual dogs as the artwork, rather than a generic add-on bundle. It grew through real feedback on an Android TV box into a live-TV organiser, channel-health toolkit and read-only Monty Racing viewer. The following history is based on the project's [delivery register](../../issues/1), commits, pull requests and retained README release notes. Dates refer to Brisbane local dates where known. A merged change is not necessarily a published ZIP; experimental candidates are identified separately.
