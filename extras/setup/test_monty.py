@@ -32,10 +32,11 @@ def data(obj):
 
 class TestMonty(unittest.TestCase):
     def test_only_exact_result_paths(self):
-        for path in ("../keys/token", "runs/2026-01-01/a/forecast.json", "index/2026-01-02.json",
+        for path in ("../keys/token", "runs/2026-01-02/a/forecast.json", "index/2026-01-02.json",
                      "shootout/entries/2026-01-01/chatgpt.json", "https://example.com"):
             self.assertFalse(m.safe_path(path, DAY))
         self.assertTrue(m.safe_path("runs/2026-01-01/run-1/day-board.txt", DAY))
+        self.assertTrue(m.safe_path("runs/2026-01-01/run-1/forecast.json", DAY))
 
     def test_board_hash_and_get_only(self):
         path = "runs/" + DAY + "/run-1/day-board.txt"
@@ -176,14 +177,48 @@ class TestMonty(unittest.TestCase):
         _,_,cards=m.single_race_slip(archive,race)
         self.assertIn("#6",cards[1][0])
         self.assertIn("Rank-only / relaxed",cards[1][1])
-        self.assertIn("#8",cards[2][0])
-        self.assertIn("not a roughie",cards[2][1])
+        self.assertEqual(cards[2][0],"No qualifying roughie")
+        self.assertIn("No $10+",cards[2][1])
         self.assertEqual(cards[3][0],"Boxed trifecta  |  2 – 8 – 6")
         self.assertIn("not official",cards[3][1])
         a["ranked"].append(runner(7,14))
         _,_,cards=m.single_race_slip(archive,race)
         self.assertIn("#7",cards[2][0])
         self.assertIn("Rank-only / relaxed",cards[2][1])
+
+    def test_full_ranked_roughie_checksum_and_same_run(self):
+        race={"meeting":"Fixture","race":"4","scheduled_start":DAY+"T03:00:00Z"}
+        def runner(n,odds):
+            return {"number":str(n),"horse":"Fixture "+str(n),"odds":odds}
+        a=dict(race,model="V6",status="SCORED",bet_type="WIN",scope="whole_day",
+               run_id="fixture-run",captured_at=DAY+"T02:00:00Z",classification="PROVISIONAL",
+               selections=[runner(1,2.5)],ranked=[runner(1,2.5),runner(2,3.3),runner(3,5)],
+               roughies=[runner(2,3.3)])
+        race["assessments"]=[a]
+        path="runs/"+DAY+"/fixture-run/forecast.json"
+        forecast={"schema":"monty.operations.v1","status":"COMPLETED_ASSESSMENTS","date":DAY,"run_id":"fixture-run",
+                  "races":[dict(race,country="AU",scratchings=[{"number":"4"}],
+                        models={"V6":{"status":"SCORED","model_version":"V6",
+                                  "ranked_runners":[runner(1,2.5),runner(2,3.3),runner(3,5),runner(4,11),runner(5,10),runner(6,20)]}})]}
+        idx={"schema":"monty.private-result-index.v1","date":DAY,"status":"COMPLETED_ASSESSMENTS","run_id":"fixture-run",
+             "forecast_path":path,"forecast_sha256":hashlib.sha256(data(forecast)).hexdigest()}
+        files={"daily/"+DAY+"/latest.json":data(idx),path:data(forecast),
+               "sweet-spot/"+DAY+".json":data({"schema":"monty.sweet-spot-ledger.v1","picks":[]}),
+               "daily-roughies/"+DAY+".json":data({"schema":"monty.daily-roughies-ledger.v1","picks":[dict(race,model_version="V6",number="2",horse="Fixture 2",odds=3.3)]}),
+               "slips/"+DAY+".json":data({"schema":"monty.slip-runs.v1","runs":[]})}
+        opener=Opener(files)
+        archive=m.Archive("test",DAY,opener)
+        _,_,cards=m.single_race_slip(archive,race)
+        self.assertEqual(cards[2][0],"#5  Fixture 5  |  $10.00")
+        self.assertIn("Full V6 rank",cards[2][1])
+        self.assertTrue(all(r.get_method()=="GET" for r in opener.calls))
+        opener.mapping[path]=b"corrupt"
+        _,_,cards=m.single_race_slip(archive,race)
+        self.assertEqual(cards[2][0],"No qualifying roughie")
+        idx["run_id"]="other"
+        opener.mapping["daily/"+DAY+"/latest.json"]=data(idx)
+        with self.assertRaises(m.Unavailable):
+            archive.full_ranked(race,a)
 
     def test_next_race_scheduled_and_country_filtered(self):
         now=dt.datetime.fromisoformat(DAY+"T01:00:00+00:00")
