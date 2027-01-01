@@ -601,16 +601,21 @@ def single_race_slip(archive, race, now=None):
                 arrows[3] = confidence_arrow("exotic", {}, rank_only=True)
     return title, subtitle, [(arrow_label(value, arrows[i]), note) for i,(value,note) in enumerate(cards)]
 
-def next_race(archive, now=None):
+def next_race(archive, now=None, after=None):
     now = now or dt.datetime.now(dt.timezone.utc)
     o = archive.ledger("index/{}.json".format(archive.day), "monty.race_index.v1")
     choices = []
+    cutoff = _utc(after.get("scheduled_start")) if after else None
+    previous = (cutoff, clean(after.get("meeting")), clean(after.get("race"))) if cutoff and cutoff > now else None
     for r in o.get("races", {}).values():
         if not isinstance(r, dict) or r.get("country", "AU") != "AU":
             continue
         start = _utc(r.get("scheduled_start"))
         if start and start > now and r.get("meeting") and r.get("race"):
-            choices.append((start, clean(r["meeting"]), clean(r["race"]), r))
+            key = (start, clean(r["meeting"]), clean(r["race"]))
+            if previous and (key <= previous or key[1:] == previous[1:]):
+                continue
+            choices.append((*key, r))
     return min(choices, key=lambda x:x[:3])[3] if choices else None
 
 def next_race_label(r, now=None):
@@ -831,6 +836,7 @@ def launch():
         mode = "menu"
         previous_mode = "menu"
         last_tile = 100
+        current_race = None
         initialized = False
         pages = []
         page = 0
@@ -936,6 +942,24 @@ def launch():
             except Exception:
                 dialog.ok("Monty Racing", "Could not open the configured racing channel.")
 
+        def show_single_race(self, after=None, focus=129):
+            if self.archive.day != day_now():
+                self.archive.day = day_now()
+            race=next_race(self.archive, after=after)
+            if not race:
+                raise Unavailable("No upcoming race in today's published Monty index")
+            title, subtitle, cards = single_race_slip(self.archive, race)
+            self.getControl(120).setLabel(title)
+            self.clearProperty("MontySheet")
+            self.setProperty("MontySingle", "true")
+            self.setProperty("MontyAccent",slip_accent(3))
+            self.getControl(130).setLabel(subtitle)
+            for i, (value, note) in enumerate(cards):
+                self.getControl(131 + i * 2).setLabel(value)
+                self.getControl(132 + i * 2).setLabel(note)
+            self.current_race = race
+            self.change_view("result", focus)
+
         def onClick(self, control):
             if control in (110, 111):
                 self.source(control - 109)
@@ -957,8 +981,17 @@ def launch():
             if control in (125,126):
                 self.show_page(self.page+(-1 if control==125 else 1))
                 return
-            if control == 122:
+            if control in (122,129):
                 self.change_view("menu", self.last_tile)
+                return
+            if control == 127:
+                if self.mode == "result" and self.last_tile == 103 and self.archive:
+                    try:
+                        self.show_single_race(after=self.current_race, focus=127)
+                    except Unavailable as exc:
+                        dialog.ok("Monty Racing", str(exc))
+                    except Exception:
+                        dialog.ok("Monty Racing", "Could not display the next published race. No substitute generated.")
                 return
             if not 100 <= control < 110:
                 return
@@ -991,19 +1024,7 @@ def launch():
                     self.change_view("menu",100)
                     return
                 if key == 3:
-                    race=next_race(self.archive)
-                    if not race:
-                        raise Unavailable("No upcoming race in today's published Monty index")
-                    title, subtitle, cards = single_race_slip(self.archive, race)
-                    self.getControl(120).setLabel(title)
-                    self.clearProperty("MontySheet")
-                    self.setProperty("MontySingle", "true")
-                    self.setProperty("MontyAccent",slip_accent(3))
-                    self.getControl(130).setLabel(subtitle)
-                    for i, (value, note) in enumerate(cards):
-                        self.getControl(131 + i * 2).setLabel(value)
-                        self.getControl(132 + i * 2).setLabel(note)
-                    self.change_view("result", 122)
+                    self.show_single_race()
                     return
                 if key == 9:
                     yesterday = (dt.date.fromisoformat(self.archive.day) - dt.timedelta(days=1)).isoformat()
