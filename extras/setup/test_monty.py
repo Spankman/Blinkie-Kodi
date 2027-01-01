@@ -188,7 +188,7 @@ class TestMonty(unittest.TestCase):
         self.assertIn("#7",cards[2][0])
         self.assertIn("Ranked alternative",cards[2][1])
 
-    def test_both_engines_compete_without_engine_labels(self):
+    def test_both_engines_compete_with_small_engine_labels(self):
         race={"meeting":"Fixture","race":"7"}
         def runner(n,odds,p):
             return dict(number=str(n),horse="Fixture "+str(n),odds=odds,probability=p)
@@ -205,7 +205,8 @@ class TestMonty(unittest.TestCase):
         self.assertIn("#2",cards[0][0])
         self.assertIn("#4",cards[1][0])
         self.assertIn("#6",cards[2][0])
-        self.assertNotRegex(str((subtitle,cards)),r"V[67]|RESEARCH ONLY")
+        self.assertTrue(all(c[1].startswith("V7  |  ") for c in cards))
+        self.assertNotIn("RESEARCH ONLY",str(cards))
         self.assertIn("2 – 1",cards[3][0])
         b["run_id"]="different"
         _,_,cards=m.single_race_slip(ar,race)
@@ -296,6 +297,34 @@ class TestMonty(unittest.TestCase):
         self.assertEqual(pages[1][1][0],("Best Bets","—","—","",""))
         with self.assertRaises(m.Unavailable):
             m.scorecard_pages(a,"lifetime")
+
+    def test_roughie_unclassified_probability_and_race_date(self):
+        self.assertEqual(m.confidence_arrow("roughie",{"probability":.088,"odds":12}),"→")
+        self.assertFalse(m.race_on_day({"meeting":"Gatton","scheduled_start":"2027-01-01T05:12:00Z"},"2027-01-01"))
+        self.assertTrue(m.race_on_day({"meeting":"Gatton","scheduled_start":"2027-01-02T05:12:00Z"},"2027-01-02"))
+        self.assertFalse(m.race_on_day({"meeting":"Fixture","scheduled_start":"2027-01-01T15:12:00Z"},"2027-01-01"))
+
+    def test_results_ticket_native(self):
+        a=MagicMock(day="2026-12-31")
+        a.read.return_value=("MONTY RACING\nRESULTS TICKET\nSWEET SPOT & ROUGHIES\nThursday 31 December 2026\n\nSWEET SPOT · $4–$10\nFixture R5 → — 1. Horse $5.00 · WON · paid $5.00\n\n1 won · 0 placed · from 1\nIN MONTY WE TRUST").encode()
+        pages=m.result_ticket_pages(a)
+        self.assertEqual(pages[0][2][0],("Fixture R5","→  1. Horse $5.00","WON","$5.00"))
+        self.assertEqual(len(pages),2)
+        a.day="2027-01-01"
+        with self.assertRaises(m.Unavailable):
+            m.result_ticket_pages(a)
+
+    def test_silk_exact_match_and_native_png(self):
+        import importlib.util
+        spec=importlib.util.spec_from_file_location("silks",ROOT/"monty_silks.py")
+        silk=importlib.util.module_from_spec(spec);spec.loader.exec_module(silk)
+        words="LIGHT BLUE, BLACK SLEEVES, CERISE ARMBANDS AND CAP"
+        races={"fixture|6":{"2":["Horse",words]}}
+        self.assertEqual(silk.find(races,"Fixture",6,2,"Horse"),words)
+        self.assertIsNone(silk.find(races,"Fixture",6,2,"Wrong Horse"))
+        self.assertIsNone(silk.find(races,"Another",6,2,"Horse"))
+        self.assertTrue(silk.jacket(words).startswith(b"\x89PNG"))
+        self.assertIsNone(silk.jacket("Unknown colours"))
 
     def test_native_slip_allowlist_and_no_dispatch(self):
         self.assertFalse(m.safe_path("best-place/"+DAY+"/2R.png",DAY))
