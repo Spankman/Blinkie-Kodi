@@ -19,13 +19,13 @@ BRISBANE = dt.timezone(dt.timedelta(hours=10))
 MAX_BYTES = 8 * 1024 * 1024
 TILES = (
     ("RMA", "Refresh today’s published slips"),
-    ("Adelaide Theory", "Daily qualifying selections"),
-    ("Place Only", "Place selections"),
+    ("Adelaide Theory", "Today’s qualifying selections"),
+    ("Place Only", "Today’s best place selections"),
     ("Next Race", "Next scheduled race"),
-    ("Best Bets", "Top selections"),
-    ("Sweet Spot", "Published selections"),
-    ("Roughies", "Value selections"),
-    ("Suggested Exotics", "Quinellas, trifectas and first fours"),
+    ("Best Bets", "Today’s top selections"),
+    ("Sweet Spot", "Today’s published selections"),
+    ("Roughies", "Today’s value selections"),
+    ("Suggested Exotics", "Today’s best quinellas, trifectas and first fours"),
     ("Black Book", "Today’s tracked runners"),
     ("Scorecard", "Monty's performance"),
 )
