@@ -495,7 +495,10 @@ def run(first_run=False):
 
 
 if __name__ == "__main__":
-    if "appearance" in sys.argv[1:]:
+    if "transfer-backup" in sys.argv[1:] or "transfer-restore" in sys.argv[1:]:
+        from transfer import launch
+        launch("transfer-restore" in sys.argv[1:])
+    elif "appearance" in sys.argv[1:]:
         from appearance import launch
         launch()
     elif "monty" in sys.argv[1:]:
