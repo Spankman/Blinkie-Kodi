@@ -106,12 +106,18 @@ def label(parent, text, left, top, width, height, font, align="left", color="$VA
 
 
 def button(parent, cid, text, actions, left, top, width, height, navigation, icon=None):
+    for focused in (False,True):
+        condition="Skin.HasSetting(BlinkieAppearanceCustom) + "+("" if focused else "!")+f"Control.HasFocus({cid})"
+        for inset,role in ((0,"Gold" if focused else "Rule"),(3,"Focus" if focused else "Surface")):
+            bg=image(parent,"blinkie/appearance-shape.png",left+inset,top+inset,width-2*inset,height-2*inset,visible=condition)
+            bg.find("texture").set("border","26")
+            bg.find("texture").set("colordiffuse","$VAR[BlinkieUi"+role+"]")
     node = element(parent, "control", {"type": "button", "id": str(cid)},
                    left=left, top=top, width=width, height=height, label=text,
-                   font="font27" if text == "Personalise Appearance" else "font32_title", align="left", aligny="center", textoffsetx=82 if icon else 25,
-                   textcolor="$VAR[BlinkieUiInk]", focusedcolor="$VAR[BlinkieUiInk]", scroll="true", **navigation)
-    element(node, "texturefocus", {"border": "26"}).text = "$VAR[BlinkieUiFocusTile]"
-    element(node, "texturenofocus", {"border": "26"}).text = "$VAR[BlinkieUiTile]"
+                   font="font23_narrow" if text == "Personalise Appearance" else "font32_title", align="left", aligny="center", textoffsetx=82 if icon else 25,
+                   textcolor="$VAR[BlinkieUiInk]", focusedcolor="$VAR[BlinkieUiInk]", scroll="false" if text == "Personalise Appearance" else "true", **navigation)
+    element(node, "texturefocus", {"border": "26","colordiffuse":"$VAR[BlinkieUiOriginalTileTint]"}).text = "blinkie/tile-focus.png"
+    element(node, "texturenofocus", {"border": "26","colordiffuse":"$VAR[BlinkieUiOriginalTileTint]"}).text = "blinkie/tile.png"
     for action, predicate in actions:
         attrs = {"condition": predicate} if predicate else {}
         element(node, "onclick", attrs).text = action
@@ -390,11 +396,15 @@ def apply_skin(skin: Path, artwork: Path):
     for role, default in (
         ("Background","FFE8E8E8"), ("Surface","FFFFFFFF"), ("Ink","FF101010"),
         ("Gold",PALETTE["BlinkieAccent"]), ("Overlay","DBE8E8E8"),
+        ("Rule","FF9B9B9B"), ("Focus","FFD8C185"),
         ("Tile","blinkie/tile.png"), ("FocusTile","blinkie/tile-focus.png"),
     ):
         item=element(includes,"variable",{"name":"BlinkieUi"+role})
         element(item,"value",{"condition":custom}).text="$INFO[Skin.String(BlinkieAppearance"+role+")]"
         element(item,"value").text=default
+    item=element(includes,"variable",{"name":"BlinkieUiOriginalTileTint"})
+    element(item,"value",{"condition":custom}).text="00FFFFFF"
+    element(item,"value").text="FFFFFFFF"
     # Native playback remains dark; browsing and modal controls use light surfaces.
     light_ui = "[" + PAPER + " | System.HasActiveModalDialog]"
     for name, light, dark in (
