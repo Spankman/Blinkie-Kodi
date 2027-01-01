@@ -515,7 +515,10 @@ def run():
         colorful=sum(1 for i in range(0,len(raw),3) if max(raw[i:i+3])-min(raw[i:i+3])>80)/(len(raw)//3)
         check("monty_next_race_retains_video",colorful>.25,round(colorful,3))
         rpc("Input.Back")
-        eventually(focused,lambda value:value=="Next Race",seconds=10)
+        # Both controls share the display label; wait for the actual menu tile
+        # instead of accepting the still-focused in-slip button before redraw.
+        eventually(lambda:rpc("XBMC.GetInfoBooleans",{"booleans":["Control.HasFocus(103)"]}).get("Control.HasFocus(103)",False),seconds=15)
+        check("monty_next_race_returns_to_menu",focused()=="Next Race",focused())
         # Every category uses native Kodi labels rather than a pasted PNG.
         def see_slip(label, name):
             eventually(focused,lambda value:value==label,seconds=10)
