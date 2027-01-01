@@ -400,11 +400,18 @@ def run():
         check("large_monty_card",eventually(lambda:focus_card(17),seconds=15))
         rpc("Input.Left")
         rpc("Input.Down")
-        for row in range(8):
-            pair=(row*2,row*2+1) if row%2==0 else (row*2+1,row*2)
+        for row in range(9):
+            pair=(18,19) if row==8 else ((row*2,row*2+1) if row%2==0 else (row*2+1,row*2))
             for step,i in enumerate(pair):
                 if step: rpc("Input.Right" if row%2==0 else "Input.Left")
                 check(f"large_focus_card_{i}",eventually(lambda:focus_card(i),seconds=15),focused())
+                if i in (18,19):
+                    subprocess.run(["import","-window","root",str(RESULTS/f"transfer-focus-{i}.png")],check=True,timeout=15)
+                    rpc("Input.Select")
+                    active="Window.IsActive(12000)"
+                    check(f"transfer_menu_{i}",eventually(lambda:rpc("XBMC.GetInfoBooleans",{"booleans":[active]}).get(active,False),seconds=15))
+                    rpc("Input.Back")
+                    check(f"transfer_cancel_{i}",eventually(lambda:focus_card(i),seconds=15))
                 if i==15:
                     subprocess.run(["import","-window","root",str(RESULTS/"appearance-focus-card.png")],check=True,timeout=15)
             rpc("Input.Down")
@@ -440,8 +447,12 @@ def run():
         c=pixel(light_home,20,1000)
         check("appearance_light_home_colour",close_colour(c,selected),c)
         # Focus fill must be visible (not the plain background).
-        c=pixel(light_home,920,935)
-        check("appearance_home_card_present",not close_colour(c,selected),c)
+        # A scrollable Home can show Appearance one row higher. Check the
+        # actual focus-fill colour at either legal row position, rather than
+        # testing a hard-coded coordinate that may now belong to Restore.
+        samples=[pixel(light_home,920,y) for y in (850,935)]
+        check("appearance_home_card_present",any(close_colour(c,(169,192,207)) for c in samples),samples)
+        rpc("Input.Down")
         rpc("Input.Down")
         rpc("Input.Right")
         check("appearance_monty_focus",focused()=="Monty Racing",focused())
@@ -468,6 +479,7 @@ def run():
         eventually(focused,lambda value:value=="Appearance",seconds=15)
         # Return to default Home focus before the rest of the regression.
         if focused()=="Appearance":
+            rpc("Input.Down")
             rpc("Input.Down")
         check("appearance_reset_home_focus",focused()=="Home",focused())
         time.sleep(1)
@@ -758,4 +770,5 @@ def main(results, packages):
 
 if __name__=="__main__":
     main(*sys.argv[1:])
+
 

@@ -67,6 +67,10 @@ HOME_ENTRIES = [
 HOME_BASE = 9100
 HOME_TILE = HOME_BASE + len(HOME_ENTRIES) - 1
 MONTY_TILE = HOME_TILE + 1
+TRANSFER_ENTRIES = (("Backup", "settings", "blinkie/icons/backup", "RunScript(script.blinkie.setup,transfer-backup)"),
+                    ("Restore", "settings", "blinkie/icons/restore", "RunScript(script.blinkie.setup,transfer-restore)"))
+BACKUP_TILE = MONTY_TILE + 1
+RESTORE_TILE = MONTY_TILE + 2
 COLUMNS = 2
 TILE_W, TILE_H, STEP_X, STEP_Y = 430, 75, 450, 84
 GRID_LEFT, GRID_TOP = 72, 306
@@ -189,6 +193,7 @@ def home_focus_card(controls):
     items=[(HOME_BASE+i,home_tile_label(title),icon)
            for i,(title,_,icon,_) in enumerate(HOME_ENTRIES)]
     items.append((MONTY_TILE,"Monty Racing","blinkie/icons/monty"))
+    items.extend((BACKUP_TILE+i,title,icon) for i,(title,_,icon,_) in enumerate(TRANSFER_ENTRIES))
     for i,(cid,title,icon) in enumerate(items):
         condition=f"Control.HasFocus({cid})"
         if cid==HOME_TILE:
@@ -233,8 +238,18 @@ def home(xml):
            GRID_LEFT + STEP_X, 218, TILE_W, 76,
            {"onleft": HOME_TILE, "onup": HOME_BASE + count - 1, "ondown": HOME_BASE + 1},
            "blinkie/icons/monty")
-    for index, (title, _, icon, action) in enumerate(HOME_ENTRIES[:-1]):
-        row, col = divmod(index, COLUMNS)
+    grid=element(controls,"control",{"type":"grouplist","id":"9190"},left=GRID_LEFT,top=GRID_TOP,
+                 width=2*STEP_X,height=8*STEP_Y-9,itemgap=STEP_Y-TILE_H,
+                 orientation="vertical",usecontrolcoords="false",scrolltime=180,
+                 onup=HOME_TILE,ondown=HOME_TILE,onleft=HOME_TILE,onright=MONTY_TILE)
+    items=[(HOME_BASE+i,*v) for i,v in enumerate(HOME_ENTRIES[:-1])]
+    items.extend((BACKUP_TILE+i,*v) for i,v in enumerate(TRANSFER_ENTRIES))
+    for index,(cid,title,_,icon,action) in enumerate(items):
+        row,col=divmod(index,COLUMNS)
+        if col==0:
+            group=element(grid,"control",{"type":"group","id":str(9200+row)},width=2*STEP_X,height=TILE_H,
+                          defaultcontrol=cid)
+
         text = home_tile_label(title)
         if title in DESTINATIONS:
             actions = destination_actions(*DESTINATIONS[title], DEFAULT_ADDONS.get(title))
@@ -242,15 +257,12 @@ def home(xml):
             actions = [(action, None)]
         if title == "Now Playing":
             actions = [("Fullscreen", "Player.HasMedia"), ("ActivateWindow(playercontrols)", "!Player.HasMedia")]
-        row_count = min(COLUMNS, count - row * COLUMNS)
-        navigation = {
-            "onleft": HOME_BASE + row * COLUMNS + (col - 1) % row_count,
-            "onright": HOME_BASE + row * COLUMNS + (col + 1) % row_count,
-            "onup": HOME_BASE + (row - 1) * COLUMNS + col if row else HOME_TILE,
-            "ondown": HOME_BASE + index + COLUMNS if index + COLUMNS < count else HOME_TILE,
+        navigation={
+            "onleft":items[index^1][0], "onright":items[index^1][0],
+            "onup":items[index-2][0] if row else HOME_TILE,
+            "ondown":items[index+2][0] if index+2<len(items) else HOME_TILE,
         }
-        button(controls, HOME_BASE + index, text, actions, GRID_LEFT + col * STEP_X,
-               GRID_TOP + row * STEP_Y, TILE_W, TILE_H, navigation, icon)
+        button(group,cid,text,actions,col*STEP_X,0,TILE_W,TILE_H,navigation,icon)
     write_xml(root, xml / "Home.xml")
 
 
@@ -361,6 +373,8 @@ def category_variables(includes):
     for category, window in windows.items():
         element(native_var, "value", {"condition": window}).text = f"blinkie/categories/{category}.jpg"
     element(home_var, "value", {"condition": f"Control.HasFocus({MONTY_TILE})"}).text = "blinkie/home-focus/sports.jpg"
+    for i in (BACKUP_TILE,RESTORE_TILE):
+        element(home_var,"value",{"condition":f"Control.HasFocus({i})"}).text="blinkie/home-focus/settings.jpg"
     element(home_var, "value").text = "blinkie/home-focus/home.jpg"
     element(native_var, "value").text = "$VAR[BlinkieWallpaper]"
     for suffix in (1, 2):

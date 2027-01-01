@@ -35,7 +35,7 @@ CATEGORIES = {
     "settings": ("blinkie", False, "settings"),
 }
 # Extra icon-only glyphs for Home tiles without their own backdrop.
-EXTRA_GLYPHS = ("paw", "video-library", "music-library", "now-playing", "edit", "power", "paintbrush")
+EXTRA_GLYPHS = ("paw", "video-library", "music-library", "now-playing", "edit", "power", "paintbrush", "backup", "restore")
 
 
 # ---------------------------------------------------------------- emblems
@@ -146,6 +146,12 @@ def glyph(name, size=512):
         m = pen.rotate(-45, resample=Image.Resampling.BICUBIC)
         d = ImageDraw.Draw(m)
         d.rounded_rectangle(box(8, 88, 60, 94), radius=2 * u, fill=255)
+    elif name in ("backup","restore"):
+        # Archive tray and directional transfer arrow.
+        d.line(box(12,59,12,88,88,88,88,59),fill=255,width=round(7*u),joint="curve")
+        d.line(box(50,15,50,65),fill=255,width=round(8*u))
+        points=(27,43,50,68,73,43) if name=="restore" else (27,36,50,12,73,36)
+        d.line(box(*points),fill=255,width=round(8*u),joint="curve")
     elif name == "paintbrush":
         # A broad bristle head, ferrule and tapered handle, tilted naturally.
         d.rounded_rectangle(box(43, 9, 57, 59), radius=6*u, fill=255)
