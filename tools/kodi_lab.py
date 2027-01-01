@@ -196,6 +196,7 @@ def inject_synthetic_monty():
     # Preserve the real pairing path, with no network requests and no real credentials.
     src=src.replace("request=pairing_request, clock=time.time", "request=_lab_pairing_request, clock=time.time",1)
     src=src.replace("self.archive = Archive(token)", "self.archive = _lab_archive()",1)
+    src=src.replace("r=next_race(Archive(self.archive._token))", "r=next_race(_lab_archive())",1)
     auth='''def _lab_pairing_request(endpoint, fields):
     global _lab_pair_started
     if endpoint == DEVICE_ENDPOINT:
@@ -215,9 +216,22 @@ def inject_synthetic_monty():
     root = "runs/" + day + "/synthetic/"
     board = b"SYNTHETIC LAB REPORT - no real selections\\nExample Race | Fixture horse"
     names = ("day-board.txt", "traditional-best-bets.txt")
-    index = {"date":day, "schema":"monty.private-result-index.v1",
+    index = {"date":day, "schema":"monty.private-result-index.v1","status":"COMPLETED_ASSESSMENTS",
              "tickets":{n:root+n for n in names},
              "board_sha256":{n:hashlib.sha256(board).hexdigest() for n in names}}
+    race = {"meeting":"Fixture Park","race":"3","scheduled_start":(dt.datetime.now(dt.timezone.utc)+dt.timedelta(minutes=8)).isoformat()}
+    runner = lambda n,h,o: {"number":n,"horse":h,"odds":o}
+    assessment = dict(race,model="V6",scope="whole_day",status="SCORED",classification="PROVISIONAL",
+                      bet_type="WIN",captured_at=day+"T03:00:00Z",prices_expire_at=day+"T03:05:00Z",
+                      selections=[runner("2","Fixture Best",3.5)],roughies=[runner("8","Fixture Roughie",15)])
+    race["assessments"] = [dict(assessment,captured_at=day+"T01:00:00Z"),assessment]
+    sweet = dict(meeting="Fixture Park",race="3",model="V6",primary_number="4",qualification="STANDARD",
+                 selections=[runner("4","Fixture Sweet",6.5)])
+    exotic = dict(meeting="Fixture Park",race="3",kind="QUINELLA",legs=[{"number":"2"},{"number":"4"}])
+    ledgers = {"index/"+day+".json":{"schema":"monty.race_index.v1","date":day,"races":{"fixture":race}},
+               "sweet-spot/"+day+".json":{"schema":"monty.sweet-spot-ledger.v1","picks":[sweet]},
+               "slips/"+day+".json":{"schema":"monty.slip-runs.v1","runs":[{"run_no":1,"best_exotics":[exotic]}]},
+               "owner-system/"+day+".json":{"schema":"monty.owner-system-ledger.v1","picks":[dict(race,number="2",horse="Fixture Best",odds=3.5,model_version="V6")]}}
     class Fixture:
         def open(self, request, timeout):
             path = request.full_url.split("/contents/",1)[1].split("?",1)[0]
@@ -225,6 +239,8 @@ def inject_synthetic_monty():
                 return io.BytesIO(json.dumps(index).encode())
             if path in (root+n for n in names):
                 return io.BytesIO(board)
+            if path in ledgers:
+                return io.BytesIO(json.dumps(ledgers[path]).encode())
             raise OSError("Synthetic lab only")
     return Archive("synthetic-lab-token", day, Fixture())
 
@@ -378,11 +394,9 @@ def run():
         rpc("Input.Select")
         current=eventually(focused,lambda value:value=="Cancel",seconds=20)
         check("monty_pairing_retry_opens",current=="Cancel",current)
-        current=eventually(focused,lambda value:value=="Back to Monty categories",seconds=40)
-        check("monty_pairing_approval_opens_report",current=="Back to Monty categories",current)
-        time.sleep(2)
-        check("monty_pairing_report_focus_stable",focused()=="Back to Monty categories",focused())
-        rpc("Input.Back")
+        current=eventually(focused,lambda value:value=="OK",seconds=40)
+        check("monty_pairing_approval_refresh_confirmed",current=="OK",current)
+        rpc("Input.Select")
         current=eventually(focused,lambda value:value=="RMA",seconds=15)
         check("monty_pairing_return_to_menu",current=="RMA",current)
         rpc("Input.Right")
@@ -421,8 +435,6 @@ def run():
         eventually(focused,lambda value:value=="Sky Racing 1",seconds=10)
         rpc("Input.Left")
         eventually(focused,lambda value:value=="Adelaide Theory",seconds=10)
-        rpc("Input.Left")
-        eventually(focused,lambda value:value=="RMA",seconds=10)
         rpc("Input.Select")
         time.sleep(2)
         subprocess.run(["import","-window","root",str(RESULTS/"monty-report-transition.png")],check=True,timeout=15)
@@ -453,7 +465,24 @@ def run():
         current=eventually(focused,lambda value:value=="Enlarge video",seconds=15)
         check("monty_return_from_enlarged",current=="Enlarge video",current)
         rpc("Input.Back")
-        eventually(focused,lambda value:value=="RMA",seconds=10)
+        eventually(focused,lambda value:value=="Adelaide Theory",seconds=10)
+        rpc("Input.Down")
+        eventually(focused,lambda value:value=="Next Race",seconds=10)
+        rpc("Input.Select")
+        eventually(focused,lambda value:value=="Back to Monty categories",seconds=20)
+        time.sleep(2)
+        slip_shot=RESULTS/"monty-single-race-slip.png"
+        subprocess.run(["import","-window","root",str(slip_shot)],check=True,timeout=15)
+        for i in range(4):
+            c=f"{810*width//1920}x{132*height//1080}+{65*width//1920}+{(296+i*162)*height//1080}"
+            pixels=subprocess.check_output(["convert",str(slip_shot),"-crop",c,"+repage","-depth","8","rgb:-"],timeout=15)
+            ink=sum(1 for j in range(0,len(pixels),3) if max(pixels[j:j+3])<90)
+            check("monty_single_race_card_"+str(i+1),ink>100,ink)
+        raw=subprocess.check_output(["convert",str(slip_shot),"-crop",crop,"+repage","-depth","8","rgb:-"],timeout=15)
+        colorful=sum(1 for i in range(0,len(raw),3) if max(raw[i:i+3])-min(raw[i:i+3])>80)/(len(raw)//3)
+        check("monty_single_race_retains_video",colorful>.25,round(colorful,3))
+        rpc("Input.Back")
+        eventually(focused,lambda value:value=="Next Race",seconds=10)
         for player in rpc("Player.GetActivePlayers"): rpc("Player.Stop",{"playerid":player["playerid"]})
         rpc("Input.Back")
         eventually(focused,lambda value:value=="Monty Racing",seconds=15)

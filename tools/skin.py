@@ -155,13 +155,13 @@ def cinematic(parent, variable_name, native=False):
     overlay = element(group, "control", {"type": "image"})
     element(overlay, "include").text = "FullScreenDimensions"
     # Backdrops are already dark on the menu side; keep the dogs visible.
-    element(overlay, "texture", {"colordiffuse": "DBF2F2F2" if native else "00FFFFFF"}).text = "colors/white.png"
+    element(overlay, "texture", {"colordiffuse": "DBE8E8E8" if native else "00FFFFFF"}).text = "colors/white.png"
 
 
 def home(xml):
     root = ET.Element("window")
     element(root, "defaultcontrol").text = str(HOME_TILE)
-    element(root, "backgroundcolor").text = "FFF2F2F2"
+    element(root, "backgroundcolor").text = "FFE8E8E8"
     controls = element(root, "controls")
     cinematic(controls, "BlinkieHomeArtwork")
     image(controls, f"blinkie/{LOGO_BADGE}", 72, 36, 300, 169, aspectratio="keep")
@@ -381,9 +381,9 @@ def apply_skin(skin: Path, artwork: Path):
     light_ui = "[" + PAPER + " | System.HasActiveModalDialog]"
     for name, light, dark in (
         ("BlinkieInk", "FF101010", "FFF0F0F0"),
-        ("BlinkieMutedInk", "FF4F4F4F", "FFA0A0A0"),
+        ("BlinkieMutedInk", "FF383838", "FFA0A0A0"),
         ("BlinkieDisabledInk", "FF757575", "40FFFFFF"),
-        ("BlinkiePaperBackground", "FFF2F2F2", PALETTE["BlinkieBackground"]),
+        ("BlinkiePaperBackground", "FFE8E8E8", PALETTE["BlinkieBackground"]),
         ("BlinkiePaperSecondary", "33D9D9D9", PALETTE["BlinkieSecondary"]),
     ):
         item = element(includes, "variable", {"name": name})
@@ -396,7 +396,7 @@ def apply_skin(skin: Path, artwork: Path):
         ("BlinkieSettingsFocusTile", "blinkie/tile-focus.png", "colors/grey.png"),
         ("BlinkieGuidePanel", "blinkie/paper-panel.png", "dialogs/dialog-bg-nobo.png"),
         ("BlinkiePaperFocusTint", "FFFFFFFF", PALETTE["BlinkieAccent"]),
-        ("BlinkiePaperRowFocus", "FFE2D4B0", PALETTE["BlinkieAccent"]),
+        ("BlinkiePaperRowFocus", "FFD8C185", PALETTE["BlinkieAccent"]),
         ("BlinkieButtonTexture", "blinkie/tile.png", "buttons/button-nofo.png"),
         ("BlinkieButtonFocusTexture", "blinkie/tile-focus.png", "buttons/button-fo.png"),
         ("BlinkieDialogButtonTexture", "blinkie/tile.png", "buttons/dialogbutton-nofo.png"),
@@ -468,7 +468,7 @@ def apply_skin(skin: Path, artwork: Path):
                 node.text = f"$VAR[{ink[node.text]}]"
                 changed = True
             if node.get("colordiffuse") == "dialog_tint":
-                node.set("colordiffuse","FFF2F2F2")
+                node.set("colordiffuse","FFE8E8E8")
                 changed = True
             if node.tag == "texture" and (node.text or "").startswith("icons/") and not (node.text or "").startswith("icons/pvr/"):
                 if node.get("colordiffuse") in (None, "white", "grey", "lightgrey"):
@@ -479,10 +479,10 @@ def apply_skin(skin: Path, artwork: Path):
             if dialog is not None:
                 for t in dialog.iter("texture"):
                     if t.get("colordiffuse") == "dialog_tint":
-                        t.set("colordiffuse","FFF2F2F2")
+                        t.set("colordiffuse","FFE8E8E8")
                     elif t.text == "colors/white70.png":
                         t.text = "colors/white.png"
-                        t.set("colordiffuse","FFE2D4B0")
+                        t.set("colordiffuse","FFD8C185")
                 for c in dialog.iter("control"):
                     if c.get("type") == "label":
                         color = c.find("textcolor")
