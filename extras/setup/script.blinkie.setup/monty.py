@@ -1041,7 +1041,7 @@ def launch():
                 meet=re.fullmatch(r"(.+) R(\d+)",row[0])
                 horse=re.match(r"(?:[↑→↓]\s+)?(?:\+\s+)?(\d+)\. (.+?)(?: \$[0-9].*)?$",row[1])
                 identities.append((meet[1],meet[2],[{"number":horse[1],"horse":horse[2]}]) if meet and horse else ("","",[]))
-                self.setProperty("MontyResultColor"+str(i),"FF26723D" if row[2].startswith("WON") else "FF343434")
+                self.setProperty("MontyResultColor"+str(i), self.getProperty("AppearanceFF287A44" if row[2].startswith("WON") else "AppearanceFF484848") if getattr(self,"custom_appearance",False) else ("FF26723D" if row[2].startswith("WON") else "FF343434"))
             self.set_silks(identities,getattr(self,"page_archive",self.archive))
             self.setProperty("MontyPageCount",str(len(self.pages)))
             self.getControl(128).setLabel("Page {} of {}".format(self.page+1,len(self.pages)))
@@ -1087,6 +1087,19 @@ def launch():
                         stable = 0
 
         def onInit(self):
+            from appearance import PREFIX
+            self.custom_appearance=xbmc.getCondVisibility("Skin.HasSetting("+PREFIX+"Custom)")
+            self.setProperty("AppearanceCustom","true" if self.custom_appearance else "false")
+            self.setProperty("AppearanceOriginalTileTint","00FFFFFF" if self.custom_appearance else "FFFFFFFF")
+            for role in ("Gold","Rule","Focus","Surface"):
+                self.setProperty("AppearanceRole"+role,xbmc.getInfoLabel("Skin.String("+PREFIX+role+")") if self.custom_appearance else "FFFFFFFF")
+            roles = {'FF101010': 'Ink', 'FF202020': 'Ink', 'FF383838': 'Muted', 'FF414141': 'Muted', 'FF484848': 'Muted', 'FF494949': 'Muted', 'FF4B4B4B': 'Muted', 'FF505050': 'Muted', 'FF545454': 'Muted', 'FF800020': 'Maroon', 'FF205CB6': 'Blue', 'FF287A44': 'Green', 'FF383B40': 'Charcoal', 'FFA8862C': 'Gold', 'FFB6B6B6': 'Rule', 'FF6B6B6B': 'Rule', 'FFD9D9D9': 'Rule', 'FFE8E8E8': 'Background', 'FFEDEDED': 'Surface', 'FFF7F7F7': 'Row'}
+            for original,role in roles.items():
+                value=xbmc.getInfoLabel("Skin.String("+PREFIX+role+")") if self.custom_appearance else ""
+                self.setProperty("Appearance"+original,value or original)
+            for prop,role,fallback in (("AppearanceCard","Tile","monty-card.png"),("AppearanceCardFocus","FocusTile","monty-card-focus.png")):
+                value=xbmc.getInfoLabel("Skin.String("+PREFIX+role+")") if self.custom_appearance else ""
+                self.setProperty(prop,value or fallback)
             if not self.initialized:
                 self.initialized = True
                 self.change_view("menu", 100)

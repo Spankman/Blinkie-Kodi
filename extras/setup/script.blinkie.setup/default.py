@@ -495,7 +495,10 @@ def run(first_run=False):
 
 
 if __name__ == "__main__":
-    if "monty" in sys.argv[1:]:
+    if "appearance" in sys.argv[1:]:
+        from appearance import launch
+        launch()
+    elif "monty" in sys.argv[1:]:
         from monty import launch
         launch()
     elif "ready-lineup" in sys.argv[1:]:

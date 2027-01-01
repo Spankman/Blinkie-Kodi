@@ -166,8 +166,9 @@ def validate_skin(archive, addon_id, release, publish):
             "Missing full-screen Home background")
     for index, (_, _, icon, _) in enumerate(HOME_ENTRIES):
         button = buttons[str(HOME_BASE + index)]
-        for texture in (f"{icon}.png", button.findtext("texturefocus"), button.findtext("texturenofocus")):
+        for texture in (f"{icon}.png", "blinkie/tile-focus.png", "blinkie/tile.png"):
             require(media(texture) in entries, f"Missing Home texture {texture}")
+    require("RunScript(script.blinkie.setup,appearance)" in actions, "Appearance tile unreachable")
     require("RunScript(script.blinkie.setup,monty)" in actions, "Monty dashboard unreachable")
     require("ActivateWindow(1170)" in actions, "Viewing hub unreachable")
     hub = read_xml("Custom_1170_Blinkie")
@@ -221,12 +222,12 @@ def validate_setup_package(package):
     # Explicit allowlist: the runtime depends on Monty as well as the
     # pre-existing setup modules. Never accept arbitrary new packaged files.
     modules = ("default.py", "channelinfo.py", "health.py", "duplicates.py",
-               "smart.py", "lineup.py", "monty.py", "monty_silks.py", "racing_sources.py")
+               "smart.py", "lineup.py", "monty.py", "monty_silks.py", "racing_sources.py", "appearance.py")
     expected = {f"{SETUP_ID}/{name}" for name in
                 ("addon.xml", *modules, "resources/blinkie-live-tv-back.xml",
                  "resources/skins/default/1080i/MontyDashboard.xml",
-                 "resources/skins/default/1080i/MontyPairing.xml")}
-    media = ("monty-pairing-qr.png", "monty-card.png", "monty-card-focus.png", *(f"monty-icon-{i}.png" for i in range(10)))
+                 "resources/skins/default/1080i/MontyPairing.xml", "resources/skins/default/1080i/Appearance.xml")}
+    media = ("appearance-shape.png", "monty-pairing-qr.png", "monty-card.png", "monty-card-focus.png", *(f"monty-icon-{i}.png" for i in range(10)))
     expected.update(f"{SETUP_ID}/resources/skins/default/media/{name}" for name in media)
     logo_path = f"{SETUP_ID}/resources/skins/default/media/monty-vision-official.jpg"
     expected.add(logo_path)
@@ -237,6 +238,8 @@ def validate_setup_package(package):
         with Image.open(BytesIO(package.read(f"{SETUP_ID}/resources/skins/default/media/{name}"))) as image:
             require(image.format == "PNG", "Monty dashboard texture must be PNG")
             image.verify()
+    appearance=ET.fromstring(package.read(f"{SETUP_ID}/resources/skins/default/1080i/Appearance.xml"))
+    require(set(controls(appearance))=={str(i) for i in (*range(100,110),123,124,125)}, "Appearance swatches or controls missing")
     pairing = ET.fromstring(package.read(f"{SETUP_ID}/resources/skins/default/1080i/MontyPairing.xml"))
     require(pairing.find("./controls/control[@type='image'][texture='monty-pairing-qr.png']") is not None,
             "Monty pairing QR missing")

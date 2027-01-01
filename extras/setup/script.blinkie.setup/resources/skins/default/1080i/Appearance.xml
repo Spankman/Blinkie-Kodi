@@ -1,0 +1,664 @@
+<?xml version='1.0' encoding='utf-8'?>
+<window>
+  <defaultcontrol always="true">100</defaultcontrol>
+  <backgroundcolor>FFF2F1EE</backgroundcolor>
+  <controls>
+    <control type="image">
+      <left>0</left>
+      <top>0</top>
+      <width>1920</width>
+      <height>1080</height>
+      <texture colordiffuse="FFF2F1EE">colors/white.png</texture>
+    </control>
+    <control type="label">
+      <left>65</left>
+      <top>35</top>
+      <width>1800</width>
+      <height>90</height>
+      <label>Personalise Appearance</label>
+      <font>font52_title</font>
+      <textcolor>FF101010</textcolor>
+      <aligny>center</aligny>
+    </control>
+    <control type="label">
+      <left>65</left>
+      <top>125</top>
+      <width>1760</width>
+      <height>54</height>
+      <label>Choose from ten coordinated light colour schemes.</label>
+      <font>font32</font>
+      <textcolor>FF101010</textcolor>
+      <aligny>center</aligny>
+    </control>
+    <control type="image">
+      <left>65</left>
+      <top>205</top>
+      <width>410</width>
+      <height>94</height>
+      <texture colordiffuse="FF98938B" border="26">appearance-shape.png</texture>
+    </control>
+    <control type="image">
+      <left>65</left>
+      <top>205</top>
+      <width>410</width>
+      <height>94</height>
+      <visible>Control.HasFocus(100)</visible>
+      <texture colordiffuse="FF967A36" border="26">appearance-shape.png</texture>
+    </control>
+    <control type="image">
+      <left>69</left>
+      <top>209</top>
+      <width>402</width>
+      <height>86</height>
+      <texture colordiffuse="$INFO[Window.Property(Swatch0)]" border="26">appearance-shape.png</texture>
+    </control>
+    <control type="button" id="100">
+      <left>65</left>
+      <top>205</top>
+      <width>410</width>
+      <height>94</height>
+      <label>Original grey</label>
+      <font>font32_title</font>
+      <textcolor>$INFO[Window.Property(SwatchInk0)]</textcolor>
+      <focusedcolor>$INFO[Window.Property(SwatchInk0)]</focusedcolor>
+      <align>center</align>
+      <aligny>center</aligny>
+      <onup>100</onup>
+      <ondown>102</ondown>
+      <onleft>100</onleft>
+      <onright>101</onright>
+      <texturenofocus>-</texturenofocus>
+      <texturefocus>-</texturefocus>
+    </control>
+    <control type="image">
+      <left>500</left>
+      <top>205</top>
+      <width>410</width>
+      <height>94</height>
+      <texture colordiffuse="FF98938B" border="26">appearance-shape.png</texture>
+    </control>
+    <control type="image">
+      <left>500</left>
+      <top>205</top>
+      <width>410</width>
+      <height>94</height>
+      <visible>Control.HasFocus(101)</visible>
+      <texture colordiffuse="FF967A36" border="26">appearance-shape.png</texture>
+    </control>
+    <control type="image">
+      <left>504</left>
+      <top>209</top>
+      <width>402</width>
+      <height>86</height>
+      <texture colordiffuse="$INFO[Window.Property(Swatch1)]" border="26">appearance-shape.png</texture>
+    </control>
+    <control type="button" id="101">
+      <left>500</left>
+      <top>205</top>
+      <width>410</width>
+      <height>94</height>
+      <label>Pearl</label>
+      <font>font32_title</font>
+      <textcolor>$INFO[Window.Property(SwatchInk1)]</textcolor>
+      <focusedcolor>$INFO[Window.Property(SwatchInk1)]</focusedcolor>
+      <align>center</align>
+      <aligny>center</aligny>
+      <onup>101</onup>
+      <ondown>103</ondown>
+      <onleft>100</onleft>
+      <onright>101</onright>
+      <texturenofocus>-</texturenofocus>
+      <texturefocus>-</texturefocus>
+    </control>
+    <control type="image">
+      <left>65</left>
+      <top>315</top>
+      <width>410</width>
+      <height>94</height>
+      <texture colordiffuse="FF98938B" border="26">appearance-shape.png</texture>
+    </control>
+    <control type="image">
+      <left>65</left>
+      <top>315</top>
+      <width>410</width>
+      <height>94</height>
+      <visible>Control.HasFocus(102)</visible>
+      <texture colordiffuse="FF967A36" border="26">appearance-shape.png</texture>
+    </control>
+    <control type="image">
+      <left>69</left>
+      <top>319</top>
+      <width>402</width>
+      <height>86</height>
+      <texture colordiffuse="$INFO[Window.Property(Swatch2)]" border="26">appearance-shape.png</texture>
+    </control>
+    <control type="button" id="102">
+      <left>65</left>
+      <top>315</top>
+      <width>410</width>
+      <height>94</height>
+      <label>Champagne</label>
+      <font>font32_title</font>
+      <textcolor>$INFO[Window.Property(SwatchInk2)]</textcolor>
+      <focusedcolor>$INFO[Window.Property(SwatchInk2)]</focusedcolor>
+      <align>center</align>
+      <aligny>center</aligny>
+      <onup>100</onup>
+      <ondown>104</ondown>
+      <onleft>102</onleft>
+      <onright>103</onright>
+      <texturenofocus>-</texturenofocus>
+      <texturefocus>-</texturefocus>
+    </control>
+    <control type="image">
+      <left>500</left>
+      <top>315</top>
+      <width>410</width>
+      <height>94</height>
+      <texture colordiffuse="FF98938B" border="26">appearance-shape.png</texture>
+    </control>
+    <control type="image">
+      <left>500</left>
+      <top>315</top>
+      <width>410</width>
+      <height>94</height>
+      <visible>Control.HasFocus(103)</visible>
+      <texture colordiffuse="FF967A36" border="26">appearance-shape.png</texture>
+    </control>
+    <control type="image">
+      <left>504</left>
+      <top>319</top>
+      <width>402</width>
+      <height>86</height>
+      <texture colordiffuse="$INFO[Window.Property(Swatch3)]" border="26">appearance-shape.png</texture>
+    </control>
+    <control type="button" id="103">
+      <left>500</left>
+      <top>315</top>
+      <width>410</width>
+      <height>94</height>
+      <label>Warm sand</label>
+      <font>font32_title</font>
+      <textcolor>$INFO[Window.Property(SwatchInk3)]</textcolor>
+      <focusedcolor>$INFO[Window.Property(SwatchInk3)]</focusedcolor>
+      <align>center</align>
+      <aligny>center</aligny>
+      <onup>101</onup>
+      <ondown>105</ondown>
+      <onleft>102</onleft>
+      <onright>103</onright>
+      <texturenofocus>-</texturenofocus>
+      <texturefocus>-</texturefocus>
+    </control>
+    <control type="image">
+      <left>65</left>
+      <top>425</top>
+      <width>410</width>
+      <height>94</height>
+      <texture colordiffuse="FF98938B" border="26">appearance-shape.png</texture>
+    </control>
+    <control type="image">
+      <left>65</left>
+      <top>425</top>
+      <width>410</width>
+      <height>94</height>
+      <visible>Control.HasFocus(104)</visible>
+      <texture colordiffuse="FF967A36" border="26">appearance-shape.png</texture>
+    </control>
+    <control type="image">
+      <left>69</left>
+      <top>429</top>
+      <width>402</width>
+      <height>86</height>
+      <texture colordiffuse="$INFO[Window.Property(Swatch4)]" border="26">appearance-shape.png</texture>
+    </control>
+    <control type="button" id="104">
+      <left>65</left>
+      <top>425</top>
+      <width>410</width>
+      <height>94</height>
+      <label>Sage</label>
+      <font>font32_title</font>
+      <textcolor>$INFO[Window.Property(SwatchInk4)]</textcolor>
+      <focusedcolor>$INFO[Window.Property(SwatchInk4)]</focusedcolor>
+      <align>center</align>
+      <aligny>center</aligny>
+      <onup>102</onup>
+      <ondown>106</ondown>
+      <onleft>104</onleft>
+      <onright>105</onright>
+      <texturenofocus>-</texturenofocus>
+      <texturefocus>-</texturefocus>
+    </control>
+    <control type="image">
+      <left>500</left>
+      <top>425</top>
+      <width>410</width>
+      <height>94</height>
+      <texture colordiffuse="FF98938B" border="26">appearance-shape.png</texture>
+    </control>
+    <control type="image">
+      <left>500</left>
+      <top>425</top>
+      <width>410</width>
+      <height>94</height>
+      <visible>Control.HasFocus(105)</visible>
+      <texture colordiffuse="FF967A36" border="26">appearance-shape.png</texture>
+    </control>
+    <control type="image">
+      <left>504</left>
+      <top>429</top>
+      <width>402</width>
+      <height>86</height>
+      <texture colordiffuse="$INFO[Window.Property(Swatch5)]" border="26">appearance-shape.png</texture>
+    </control>
+    <control type="button" id="105">
+      <left>500</left>
+      <top>425</top>
+      <width>410</width>
+      <height>94</height>
+      <label>Mist blue</label>
+      <font>font32_title</font>
+      <textcolor>$INFO[Window.Property(SwatchInk5)]</textcolor>
+      <focusedcolor>$INFO[Window.Property(SwatchInk5)]</focusedcolor>
+      <align>center</align>
+      <aligny>center</aligny>
+      <onup>103</onup>
+      <ondown>107</ondown>
+      <onleft>104</onleft>
+      <onright>105</onright>
+      <texturenofocus>-</texturenofocus>
+      <texturefocus>-</texturefocus>
+    </control>
+    <control type="image">
+      <left>65</left>
+      <top>535</top>
+      <width>410</width>
+      <height>94</height>
+      <texture colordiffuse="FF98938B" border="26">appearance-shape.png</texture>
+    </control>
+    <control type="image">
+      <left>65</left>
+      <top>535</top>
+      <width>410</width>
+      <height>94</height>
+      <visible>Control.HasFocus(106)</visible>
+      <texture colordiffuse="FF967A36" border="26">appearance-shape.png</texture>
+    </control>
+    <control type="image">
+      <left>69</left>
+      <top>539</top>
+      <width>402</width>
+      <height>86</height>
+      <texture colordiffuse="$INFO[Window.Property(Swatch6)]" border="26">appearance-shape.png</texture>
+    </control>
+    <control type="button" id="106">
+      <left>65</left>
+      <top>535</top>
+      <width>410</width>
+      <height>94</height>
+      <label>Lavender</label>
+      <font>font32_title</font>
+      <textcolor>$INFO[Window.Property(SwatchInk6)]</textcolor>
+      <focusedcolor>$INFO[Window.Property(SwatchInk6)]</focusedcolor>
+      <align>center</align>
+      <aligny>center</aligny>
+      <onup>104</onup>
+      <ondown>108</ondown>
+      <onleft>106</onleft>
+      <onright>107</onright>
+      <texturenofocus>-</texturenofocus>
+      <texturefocus>-</texturefocus>
+    </control>
+    <control type="image">
+      <left>500</left>
+      <top>535</top>
+      <width>410</width>
+      <height>94</height>
+      <texture colordiffuse="FF98938B" border="26">appearance-shape.png</texture>
+    </control>
+    <control type="image">
+      <left>500</left>
+      <top>535</top>
+      <width>410</width>
+      <height>94</height>
+      <visible>Control.HasFocus(107)</visible>
+      <texture colordiffuse="FF967A36" border="26">appearance-shape.png</texture>
+    </control>
+    <control type="image">
+      <left>504</left>
+      <top>539</top>
+      <width>402</width>
+      <height>86</height>
+      <texture colordiffuse="$INFO[Window.Property(Swatch7)]" border="26">appearance-shape.png</texture>
+    </control>
+    <control type="button" id="107">
+      <left>500</left>
+      <top>535</top>
+      <width>410</width>
+      <height>94</height>
+      <label>Pale rose</label>
+      <font>font32_title</font>
+      <textcolor>$INFO[Window.Property(SwatchInk7)]</textcolor>
+      <focusedcolor>$INFO[Window.Property(SwatchInk7)]</focusedcolor>
+      <align>center</align>
+      <aligny>center</aligny>
+      <onup>105</onup>
+      <ondown>109</ondown>
+      <onleft>106</onleft>
+      <onright>107</onright>
+      <texturenofocus>-</texturenofocus>
+      <texturefocus>-</texturefocus>
+    </control>
+    <control type="image">
+      <left>65</left>
+      <top>645</top>
+      <width>410</width>
+      <height>94</height>
+      <texture colordiffuse="FF98938B" border="26">appearance-shape.png</texture>
+    </control>
+    <control type="image">
+      <left>65</left>
+      <top>645</top>
+      <width>410</width>
+      <height>94</height>
+      <visible>Control.HasFocus(108)</visible>
+      <texture colordiffuse="FF967A36" border="26">appearance-shape.png</texture>
+    </control>
+    <control type="image">
+      <left>69</left>
+      <top>649</top>
+      <width>402</width>
+      <height>86</height>
+      <texture colordiffuse="$INFO[Window.Property(Swatch8)]" border="26">appearance-shape.png</texture>
+    </control>
+    <control type="button" id="108">
+      <left>65</left>
+      <top>645</top>
+      <width>410</width>
+      <height>94</height>
+      <label>Mint</label>
+      <font>font32_title</font>
+      <textcolor>$INFO[Window.Property(SwatchInk8)]</textcolor>
+      <focusedcolor>$INFO[Window.Property(SwatchInk8)]</focusedcolor>
+      <align>center</align>
+      <aligny>center</aligny>
+      <onup>106</onup>
+      <ondown>123</ondown>
+      <onleft>108</onleft>
+      <onright>109</onright>
+      <texturenofocus>-</texturenofocus>
+      <texturefocus>-</texturefocus>
+    </control>
+    <control type="image">
+      <left>500</left>
+      <top>645</top>
+      <width>410</width>
+      <height>94</height>
+      <texture colordiffuse="FF98938B" border="26">appearance-shape.png</texture>
+    </control>
+    <control type="image">
+      <left>500</left>
+      <top>645</top>
+      <width>410</width>
+      <height>94</height>
+      <visible>Control.HasFocus(109)</visible>
+      <texture colordiffuse="FF967A36" border="26">appearance-shape.png</texture>
+    </control>
+    <control type="image">
+      <left>504</left>
+      <top>649</top>
+      <width>402</width>
+      <height>86</height>
+      <texture colordiffuse="$INFO[Window.Property(Swatch9)]" border="26">appearance-shape.png</texture>
+    </control>
+    <control type="button" id="109">
+      <left>500</left>
+      <top>645</top>
+      <width>410</width>
+      <height>94</height>
+      <label>Cool silver</label>
+      <font>font32_title</font>
+      <textcolor>$INFO[Window.Property(SwatchInk9)]</textcolor>
+      <focusedcolor>$INFO[Window.Property(SwatchInk9)]</focusedcolor>
+      <align>center</align>
+      <aligny>center</aligny>
+      <onup>107</onup>
+      <ondown>124</ondown>
+      <onleft>108</onleft>
+      <onright>109</onright>
+      <texturenofocus>-</texturenofocus>
+      <texturefocus>-</texturefocus>
+    </control>
+    <control type="image">
+      <left>965</left>
+      <top>205</top>
+      <width>880</width>
+      <height>534</height>
+      <texture colordiffuse="$INFO[Window.Property(PreviewRule)]" border="26">appearance-shape.png</texture>
+    </control>
+    <control type="image">
+      <left>969</left>
+      <top>209</top>
+      <width>872</width>
+      <height>526</height>
+      <texture colordiffuse="$INFO[Window.Property(PreviewBackground)]" border="26">appearance-shape.png</texture>
+    </control>
+    <control type="label">
+      <left>1000</left>
+      <top>230</top>
+      <width>810</width>
+      <height>75</height>
+      <label>Blinkie Media Centre</label>
+      <font>font45</font>
+      <textcolor>$INFO[Window.Property(PreviewInk)]</textcolor>
+      <aligny>center</aligny>
+    </control>
+    <control type="label">
+      <left>1000</left>
+      <top>312</top>
+      <width>810</width>
+      <height>55</height>
+      <label>$INFO[Window.Property(PreviewName)]</label>
+      <font>font32</font>
+      <textcolor>$INFO[Window.Property(PreviewMuted)]</textcolor>
+      <aligny>center</aligny>
+    </control>
+    <control type="image">
+      <left>1000</left>
+      <top>389</top>
+      <width>810</width>
+      <height>84</height>
+      <texture colordiffuse="$INFO[Window.Property(PreviewRule)]" border="26">appearance-shape.png</texture>
+    </control>
+    <control type="image">
+      <left>1003</left>
+      <top>392</top>
+      <width>804</width>
+      <height>78</height>
+      <texture colordiffuse="$INFO[Window.Property(PreviewSurface)]" border="26">appearance-shape.png</texture>
+    </control>
+    <control type="label">
+      <left>1030</left>
+      <top>395</top>
+      <width>740</width>
+      <height>72</height>
+      <label>Live TV  •  Monty Racing</label>
+      <font>font32_title</font>
+      <textcolor>$INFO[Window.Property(PreviewInk)]</textcolor>
+      <aligny>center</aligny>
+    </control>
+    <control type="image">
+      <left>1000</left>
+      <top>497</top>
+      <width>810</width>
+      <height>84</height>
+      <texture colordiffuse="$INFO[Window.Property(PreviewGold)]" border="26">appearance-shape.png</texture>
+    </control>
+    <control type="image">
+      <left>1003</left>
+      <top>500</top>
+      <width>804</width>
+      <height>78</height>
+      <texture colordiffuse="$INFO[Window.Property(PreviewFocus)]" border="26">appearance-shape.png</texture>
+    </control>
+    <control type="label">
+      <left>1030</left>
+      <top>503</top>
+      <width>750</width>
+      <height>72</height>
+      <label>Highlighted selection</label>
+      <font>font32_title</font>
+      <textcolor>$INFO[Window.Property(PreviewInk)]</textcolor>
+      <aligny>center</aligny>
+    </control>
+    <control type="image">
+      <left>1000</left>
+      <top>640</top>
+      <width>195</width>
+      <height>8</height>
+      <texture colordiffuse="$INFO[Window.Property(PreviewBlue)]">colors/white.png</texture>
+    </control>
+    <control type="image">
+      <left>1205</left>
+      <top>640</top>
+      <width>195</width>
+      <height>8</height>
+      <texture colordiffuse="$INFO[Window.Property(PreviewGreen)]">colors/white.png</texture>
+    </control>
+    <control type="image">
+      <left>1410</left>
+      <top>640</top>
+      <width>195</width>
+      <height>8</height>
+      <texture colordiffuse="$INFO[Window.Property(PreviewMaroon)]">colors/white.png</texture>
+    </control>
+    <control type="image">
+      <left>1615</left>
+      <top>640</top>
+      <width>195</width>
+      <height>8</height>
+      <texture colordiffuse="$INFO[Window.Property(PreviewCharcoal)]">colors/white.png</texture>
+    </control>
+    <control type="image">
+      <left>65</left>
+      <top>842</top>
+      <width>570</width>
+      <height>112</height>
+      <texture colordiffuse="FF98938B" border="26">appearance-shape.png</texture>
+    </control>
+    <control type="image">
+      <left>65</left>
+      <top>842</top>
+      <width>570</width>
+      <height>112</height>
+      <visible>Control.HasFocus(123)</visible>
+      <texture colordiffuse="FF967A36" border="26">appearance-shape.png</texture>
+    </control>
+    <control type="image">
+      <left>69</left>
+      <top>846</top>
+      <width>562</width>
+      <height>104</height>
+      <texture colordiffuse="FFFFFFFF" border="26">appearance-shape.png</texture>
+    </control>
+    <control type="button" id="123">
+      <left>65</left>
+      <top>842</top>
+      <width>570</width>
+      <height>112</height>
+      <label>Restore default</label>
+      <font>font32_title</font>
+      <textcolor>FF101010</textcolor>
+      <focusedcolor>FF101010</focusedcolor>
+      <align>center</align>
+      <aligny>center</aligny>
+      <onup>108</onup>
+      <ondown>123</ondown>
+      <onleft>123</onleft>
+      <onright>124</onright>
+      <texturenofocus>-</texturenofocus>
+      <texturefocus>-</texturefocus>
+    </control>
+    <control type="image">
+      <left>665</left>
+      <top>842</top>
+      <width>570</width>
+      <height>112</height>
+      <texture colordiffuse="FF98938B" border="26">appearance-shape.png</texture>
+    </control>
+    <control type="image">
+      <left>665</left>
+      <top>842</top>
+      <width>570</width>
+      <height>112</height>
+      <visible>Control.HasFocus(124)</visible>
+      <texture colordiffuse="FF967A36" border="26">appearance-shape.png</texture>
+    </control>
+    <control type="image">
+      <left>669</left>
+      <top>846</top>
+      <width>562</width>
+      <height>104</height>
+      <texture colordiffuse="FFD8C185" border="26">appearance-shape.png</texture>
+    </control>
+    <control type="button" id="124">
+      <left>665</left>
+      <top>842</top>
+      <width>570</width>
+      <height>112</height>
+      <label>Apply</label>
+      <font>font32_title</font>
+      <textcolor>FF101010</textcolor>
+      <focusedcolor>FF101010</focusedcolor>
+      <align>center</align>
+      <aligny>center</aligny>
+      <onup>109</onup>
+      <ondown>124</ondown>
+      <onleft>123</onleft>
+      <onright>125</onright>
+      <texturenofocus>-</texturenofocus>
+      <texturefocus>-</texturefocus>
+    </control>
+    <control type="image">
+      <left>1265</left>
+      <top>842</top>
+      <width>570</width>
+      <height>112</height>
+      <texture colordiffuse="FF98938B" border="26">appearance-shape.png</texture>
+    </control>
+    <control type="image">
+      <left>1265</left>
+      <top>842</top>
+      <width>570</width>
+      <height>112</height>
+      <visible>Control.HasFocus(125)</visible>
+      <texture colordiffuse="FF967A36" border="26">appearance-shape.png</texture>
+    </control>
+    <control type="image">
+      <left>1269</left>
+      <top>846</top>
+      <width>562</width>
+      <height>104</height>
+      <texture colordiffuse="FFFFFFFF" border="26">appearance-shape.png</texture>
+    </control>
+    <control type="button" id="125">
+      <left>1265</left>
+      <top>842</top>
+      <width>570</width>
+      <height>112</height>
+      <label>Cancel</label>
+      <font>font32_title</font>
+      <textcolor>FF101010</textcolor>
+      <focusedcolor>FF101010</focusedcolor>
+      <align>center</align>
+      <aligny>center</aligny>
+      <onup>109</onup>
+      <ondown>125</ondown>
+      <onleft>124</onleft>
+      <onright>125</onright>
+      <texturenofocus>-</texturenofocus>
+      <texturefocus>-</texturefocus>
+    </control>
+  </controls>
+</window>

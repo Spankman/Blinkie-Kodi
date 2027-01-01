@@ -270,6 +270,12 @@ def tile(focused):
     return im.resize((size, size), Image.Resampling.LANCZOS)
 
 
+def appearance_shape():
+    # White-only rounded mask: Kodi tints it at runtime. 9-slice avoids stretched corners.
+    im=Image.new("RGBA",(416,416))
+    ImageDraw.Draw(im).rounded_rectangle((4,4,411,411),radius=88,fill=(255,255,255,255))
+    return im.resize((104,104),Image.Resampling.LANCZOS)
+
 def monty_glyph(index):
     """Ten functional line icons matching the agreed dashboard labels."""
     im=Image.new("RGBA",(320,320))
@@ -368,6 +374,7 @@ def monty_dashboard_media(media: Path, official_logo: Path):
     media.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(official_logo, media / "monty-vision-official.jpg")
     monty_qr_image().save(media / "monty-pairing-qr.png")
+    appearance_shape().save(media / "appearance-shape.png")
     tile(False).save(media / "monty-card.png")
     tile(True).save(media / "monty-card-focus.png")
     for index in range(10):
@@ -410,6 +417,7 @@ def compile_artwork(artwork: Path, media: Path, font_path: Path):
         art.save(media / "categories" / f"{category}.jpg", quality=90, optimize=True)
     for name in list(CATEGORIES) + list(EXTRA_GLYPHS):
         glyph(name, 128).save(media / "icons" / f"{name}.png", optimize=True)
+    appearance_shape().save(media / "appearance-shape.png")
     tile(False).save(media / "tile.png")
     tile(True).save(media / "tile-focus.png")
     paper_media(media)
