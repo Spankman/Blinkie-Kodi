@@ -13,7 +13,7 @@ from PIL import Image
 
 from artwork import CATEGORIES
 from build import GROUP_INSTALLERS, SETUP_ID, SETUP_ZIP, OUT, REPOSITORY_INDEX, REPOSITORY_URL, REPOSITORY_VERSION
-from skin import (DEFAULT_ADDONS, DESTINATIONS, HOME_BASE, HOME_ENTRIES, HOME_TILE, LOGO, LOGO_BADGE,
+from skin import (DEFAULT_ADDONS, DESTINATIONS, HOME_BASE, HOME_ENTRIES, HOME_TILE, TRANSFER_ENTRIES, BACKUP_TILE, RESTORE_TILE, LOGO, LOGO_BADGE,
                   PALETTE, SHARED_LOGO, SHORTCUT_DIALOG, WALLPAPER)
 
 
@@ -24,10 +24,10 @@ def require(condition, message):
 
 def controls(window):
     buttons = {
-        node.get("id"): node for node in window.findall("./controls/control[@type='button']")
+        node.get("id"): node for node in window.findall(".//control[@type='button']")
     }
     require(window.findtext("defaultcontrol") in buttons, "Window default focus is missing")
-    focusable = {node.get("id") for node in window.findall("./controls/control") if node.get("id")}
+    focusable = {node.get("id") for node in window.findall(".//control") if node.get("id")}
     for button in buttons.values():
         for direction in ("onup", "ondown", "onleft", "onright"):
             for action in button.findall(direction):
@@ -172,6 +172,7 @@ def validate_skin(archive, addon_id, release, publish):
     # corresponding small tile, including dynamic shortcut names and Monty.
     focus_items=[(HOME_BASE+i,icon) for i,(_,_,icon,_) in enumerate(HOME_ENTRIES)]
     focus_items.append((HOME_TILE+1,"blinkie/icons/monty"))
+    focus_items.extend((BACKUP_TILE+i,icon) for i,(_,_,icon,_) in enumerate(TRANSFER_ENTRIES))
     for i,(cid,icon) in enumerate(focus_items):
         title=home.find(f"./controls/control[@id='{9400+i}']")
         glyph=home.find(f"./controls/control[@id='{9450+i}']")
@@ -185,6 +186,8 @@ def validate_skin(archive, addon_id, release, publish):
     require(appearance.findtext("font")=="font32_title" and "RunScript(script.blinkie.setup,appearance)" in actions,
             "Appearance tile missing bold title or action")
 
+    require({"RunScript(script.blinkie.setup,transfer-backup)","RunScript(script.blinkie.setup,transfer-restore)"} <= actions,"Transfer actions missing")
+    require(home.find(".//control[@id='9190']").get("type")=="grouplist","Home menu must scroll")
     require("RunScript(script.blinkie.setup,monty)" in actions, "Monty dashboard unreachable")
     require("ActivateWindow(1170)" in actions, "Viewing hub unreachable")
     hub = read_xml("Custom_1170_Blinkie")
@@ -239,7 +242,7 @@ def validate_setup_package(package):
     # Explicit allowlist: the runtime depends on Monty as well as the
     # pre-existing setup modules. Never accept arbitrary new packaged files.
     modules = ("default.py", "channelinfo.py", "health.py", "duplicates.py",
-               "smart.py", "lineup.py", "monty.py", "monty_silks.py", "racing_sources.py", "appearance.py")
+               "smart.py", "lineup.py", "monty.py", "monty_silks.py", "racing_sources.py", "appearance.py", "transfer.py")
     expected = {f"{SETUP_ID}/{name}" for name in
                 ("addon.xml", *modules, "resources/blinkie-live-tv-back.xml",
                  "resources/skins/default/1080i/MontyDashboard.xml",
