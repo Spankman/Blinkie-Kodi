@@ -858,7 +858,7 @@ def launch():
                     return
                 title,subtitle,rows=slip_rows(self.archive,key)
                 self.pages=[(title,subtitle,rows[i:i+5],("Meeting","Selection","Place" if key==2 else "Odds" if key!=7 else "Legs"))
-                            for i in range(0,len(rows),5)] or [(title,subtitle,[("","No published selections","","")],("Meeting","Selection","Odds"))]
+                            for i in range(0,len(rows),5)] or [(title,"No published selections today",[],("Meeting","Selection","Place" if key==2 else "Legs" if key==7 else "Odds"))]
                 self.setProperty("MontyAccent","charcoal" if key==8 else "blue")
                 self.show_page(0)
             except Unavailable as exc:
