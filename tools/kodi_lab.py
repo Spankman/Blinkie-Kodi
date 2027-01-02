@@ -482,7 +482,7 @@ def run():
         rpc("Input.Select")
         time.sleep(1)
         subprocess.run(["import","-window","root",str(RESULTS/"appearance-preview.png")],check=True,timeout=15)
-        for direction in ("Down","Down","Down"):
+        for direction in ("Down","Down","Down","Down"):
             rpc("Input."+direction)
         check("appearance_apply_focus",focused()=="Apply",focused())
         rpc("Input.Select")
@@ -522,7 +522,7 @@ def run():
             rpc("Input."+direction)
         rpc("Input.Select")
         eventually(focused,lambda value:value=="Original grey",seconds=15)
-        for direction in ("Down","Down","Down","Down","Down"):
+        for direction in ("Down","Down","Down","Down","Down","Down"):
             rpc("Input."+direction)
         check("appearance_restore_default_focus",focused()=="Restore default",focused())
         rpc("Input.Select")
@@ -539,6 +539,53 @@ def run():
         subprocess.run(["import","-window","root",str(reset_shot)],check=True,timeout=15)
         c=pixel(reset_shot,20,1000)
         check("appearance_restore_default_colour",close_colour(c,pixel(home_shot,20,1000)),c)
+        # Select each style using the native Appearance dialog. Only synthetic
+        # Monty data is used; no paid capture, external credentials or home runner.
+        def open_appearance():
+            rpc("Addons.ExecuteAddon",{"addonid":"script.blinkie.setup","params":["appearance"],"wait":False})
+            check("styles_dialog",eventually(focused,lambda v:v=="Original grey",seconds=15)=="Original grey")
+            for _ in range(5): rpc("Input.Down")
+            check("styles_classic_row",focused()=="Classic Blinkie",focused())
+        for n,(style,label,base) in enumerate((
+                ("signature","Signature Club",(244,242,236)),
+                ("coastal","Coastal Luxe",(224,238,232)),
+                ("grandstand","Grandstand",(221,226,232)),
+                ("trackside","Trackside Live",(224,232,217))),1):
+            open_appearance()
+            for _ in range(n): rpc("Input.Right")
+            check("style_"+style+"_focus",focused()==label,focused())
+            rpc("Input.Select")
+            rpc("Input.Down")
+            if focused()=="Cancel":rpc("Input.Left")
+            check("style_"+style+"_apply",focused()=="Apply",focused())
+            rpc("Input.Select")
+            check("style_"+style+"_home",eventually(focused,lambda v:v=="Home",seconds=15)=="Home")
+            time.sleep(1)
+            style_shot=RESULTS/("style-"+style+"-home.png")
+            subprocess.run(["import","-window","root",str(style_shot)],check=True,timeout=15)
+            check("style_"+style+"_home_palette",close_colour(pixel(style_shot,20,1000),base))
+            rpc("Input.Right")
+            check("style_"+style+"_monty_tile",eventually(lambda:focus_card(17),seconds=15))
+            rpc("Input.Select")
+            check("style_"+style+"_monty",eventually(focused,lambda v:v=="RMA",seconds=25)=="RMA")
+            mshot=RESULTS/("style-"+style+"-monty.png")
+            subprocess.run(["import","-window","root",str(mshot)],check=True,timeout=15)
+            check("style_"+style+"_monty_palette",close_colour(pixel(mshot,20,20),base))
+            rpc("Input.Back")
+            eventually(focused,lambda v:v=="Monty Racing",seconds=15)
+            rpc("Input.Left")
+            eventually(focused,lambda v:v=="Home",seconds=15)
+        open_appearance()
+        rpc("Input.Select") # Classic Blinkie remembers the original user's palette.
+        rpc("Input.Down")
+        rpc("Input.Select") # Reset to factory grey, then Apply.
+        rpc("Input.Right")
+        rpc("Input.Select")
+        eventually(focused,lambda v:v=="Home",seconds=15)
+        time.sleep(1)
+        restored=RESULTS/"style-classic-restored.png"
+        subprocess.run(["import","-window","root",str(restored)],check=True,timeout=15)
+        check("style_classic_restored",close_colour(pixel(restored,20,1000),pixel(home_shot,20,1000)))
         rpc("Input.Right")
         current=eventually(focused,lambda value:value=="Monty Racing",seconds=15)
         check("home_remote_monty_tile",current=="Monty Racing",current)
@@ -881,6 +928,7 @@ def main(results, packages):
 
 if __name__=="__main__":
     main(*sys.argv[1:])
+
 
 
 
