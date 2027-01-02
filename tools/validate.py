@@ -259,7 +259,7 @@ def validate_setup_package(package):
             require(image.format == "PNG", "Monty dashboard texture must be PNG")
             image.verify()
     appearance=ET.fromstring(package.read(f"{SETUP_ID}/resources/skins/default/1080i/Appearance.xml"))
-    require(set(controls(appearance))=={str(i) for i in (*range(100,110),123,124,125)}, "Appearance swatches or controls missing")
+    require(set(controls(appearance))=={str(i) for i in (*range(100,110),123,124,125,*range(130,135))}, "Appearance swatches or controls missing")
     pairing = ET.fromstring(package.read(f"{SETUP_ID}/resources/skins/default/1080i/MontyPairing.xml"))
     require(pairing.find("./controls/control[@type='image'][texture='monty-pairing-qr.png']") is not None,
             "Monty pairing QR missing")
@@ -414,5 +414,6 @@ if __name__ == "__main__":
     parser.add_argument("--publish", action="store_true")
     args = parser.parse_args()
     main(args.output, args.release, args.publish)
+
 
 
