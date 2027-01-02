@@ -362,7 +362,7 @@ def scroll(stop, screen, next_line, clock_=time.monotonic):
                 real = line["length"] / (gone - START_DELAY)
                 if .6 * SPEED < real < 1.6 * SPEED:      # learn how fast this box really scrolls
                     rate = real if rate is None else (rate + real) / 2
-            if finished or line["at"] > line["length"] + 900:
+            if finished or line["at"] > line["length"] * (1 if rate else 1.2) + 900:
                 screen.show(i, "", "")
                 del moving[i]
         ahead = moving.get(1 - turn)

@@ -179,7 +179,7 @@ class TickerTests(unittest.TestCase):
         for speed in (75, 90, 104):
             for hide in (None, (200, 330)):
                 seen, made = self.play(speed, hide)
-                self.assertGreater(len(made), 8)
+                self.assertGreater(len(made), 6)
                 for when, spans in seen:
                     self.assertLessEqual(len(spans), 2)
                     if len(spans) == 2:
