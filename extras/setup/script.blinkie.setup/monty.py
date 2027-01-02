@@ -1215,6 +1215,8 @@ def launch():
             from appearance import PREFIX
             self.custom_appearance=xbmc.getCondVisibility("Skin.HasSetting("+PREFIX+"Custom)")
             self.setProperty("AppearanceCustom","true" if self.custom_appearance else "false")
+            style=xbmc.getInfoLabel("Skin.String("+PREFIX+"Style)") if self.custom_appearance else "classic"
+            self.setProperty("AppearanceTicker",{"signature":"FF3D1B2A","coastal":"FF153F39","grandstand":"FF14263A","trackside":"FF006B32"}.get(style,"FF282C30"))
             self.setProperty("AppearanceOriginalTileTint","00FFFFFF" if self.custom_appearance else "FFFFFFFF")
             for role in ("Gold","Rule","Focus","Surface"):
                 self.setProperty("AppearanceRole"+role,xbmc.getInfoLabel("Skin.String("+PREFIX+role+")") if self.custom_appearance else "FFFFFFFF")
@@ -1222,6 +1224,7 @@ def launch():
             for original,role in roles.items():
                 value=xbmc.getInfoLabel("Skin.String("+PREFIX+role+")") if self.custom_appearance else ""
                 self.setProperty("Appearance"+original,value or original)
+            self.setProperty("AppearanceRacingLiveInk","FFFFFFFF" if style=="trackside" else self.getProperty("AppearanceFFA8862C"))
             for prop,role,fallback in (("AppearanceCard","Tile","monty-card.png"),("AppearanceCardFocus","FocusTile","monty-card-focus.png")):
                 value=xbmc.getInfoLabel("Skin.String("+PREFIX+role+")") if self.custom_appearance else ""
                 self.setProperty(prop,value or fallback)

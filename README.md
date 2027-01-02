@@ -8,6 +8,14 @@ how Kodi looks and includes an optional first-run Live TV setup. Existing
 add-ons, libraries and TV configuration are not replaced.
 
 
+## Blinkie 0.9.6 / setup 0.1.41 — selectable appearance styles
+
+- Five complete options in Appearance: Classic Blinkie (existing default), Signature Club, Coastal Luxe, Grandstand and Trackside Live. All ten coordinated light backgrounds remain; Classic remembers the previous custom background. Preview, cancel, apply and restore default are separate.
+- Named styles add a dedicated Home artwork panel; Coastal mirrors the Home layout. Original approved Scooter, Blinkie and Chilli artwork, cartoon animations and official Monty logo remain. Native Monty video, controls, slips, ticker and semantic slip colour accents remain.
+- Trackside features bright white, vivid emerald, two-tone raised buttons and panels, and shaded green ticker and live badge accents. It is Blinkie's own broadcast-inspired design, not a replica of Sky Racing graphics.
+- Monty subtitle reads “Smart Tipping Slip | Monty Selections.” Headline and clock are optically aligned; Adelaide Theory and Suggested Exotics titles fit.
+- Ferg approved the release after actual native screenshots. [Package checks](https://github.com/Spankman/Blinkie-Kodi/actions/runs/53255057677) and [native Kodi 21.2 lab](https://github.com/Spankman/Blinkie-Kodi/actions/runs/53255057643) passed (143/143 assertions). Android and live provider checks remain owner-device tasks; the lab used synthetic fixtures. No change to channel data, Monty permissions or provider costs. Rollback 0.9.5 / 0.1.40 retained by the publication workflow.
+
 ## Blinkie 0.9.2 / setup 0.1.36 — published continuous ticker release
 
 - Ferg observed the original native label stopping at the end: Kodi Omega caps normal label scrolling at two cycles. The Monty strip now uses Kodi's native repeating fade label with two entries, including when the feed is unchanged. Refresh remains every ten minutes, at 55 px/s in production, and the ticker remains hidden in full-screen video.

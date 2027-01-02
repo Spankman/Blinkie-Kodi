@@ -44,6 +44,38 @@
       <texture colordiffuse="$INFO[Window.Property(AppearanceFFE8E8E8)]">colors/white.png</texture>
       <visible>!String.IsEqual(Window.Property(MontyView),full) + PVR.IsPlayingTV + Player.HasVideo</visible>
     </control>
+    <control type="image">
+      <left>0</left>
+      <top>0</top>
+      <width>1920</width>
+      <height>10</height>
+      <texture colordiffuse="FF00B94F">colors/white.png</texture>
+      <visible>!String.IsEqual(Window.Property(MontyView),full) + Skin.HasSetting(BlinkieAppearanceCustom) + String.IsEqual(Skin.String(BlinkieAppearanceStyle),trackside)</visible>
+    </control>
+    <control type="image">
+      <left>30</left>
+      <top>158</top>
+      <width>1860</width>
+      <height>5</height>
+      <texture colordiffuse="FF00B94F">colors/white.png</texture>
+      <visible>!String.IsEqual(Window.Property(MontyView),full) + Skin.HasSetting(BlinkieAppearanceCustom) + String.IsEqual(Skin.String(BlinkieAppearanceStyle),trackside)</visible>
+    </control>
+    <control type="image">
+      <left>0</left>
+      <top>5</top>
+      <width>1920</width>
+      <height>5</height>
+      <texture colordiffuse="FF005124">colors/white.png</texture>
+      <visible>!String.IsEqual(Window.Property(MontyView),full) + Skin.HasSetting(BlinkieAppearanceCustom) + String.IsEqual(Skin.String(BlinkieAppearanceStyle),trackside)</visible>
+    </control>
+    <control type="image">
+      <left>30</left>
+      <top>161</top>
+      <width>1860</width>
+      <height>2</height>
+      <texture colordiffuse="FF007535">colors/white.png</texture>
+      <visible>!String.IsEqual(Window.Property(MontyView),full) + Skin.HasSetting(BlinkieAppearanceCustom) + String.IsEqual(Skin.String(BlinkieAppearanceStyle),trackside)</visible>
+    </control>
     <control type="label">
       <left>30</left>
       <top>28</top>
@@ -61,7 +93,7 @@
       <width>1120</width>
       <height>42</height>
       <font>font32</font>
-      <label>Smart Tipping Slip  |  Public Monty Selections</label>
+      <label>Smart Tipping Slip  |  Monty Selections</label>
       <textcolor>$INFO[Window.Property(AppearanceFFA8862C)]</textcolor>
       <aligny>center</aligny>
       <visible>!String.IsEqual(Window.Property(MontyView),full)</visible>
@@ -146,14 +178,14 @@
       <top>176</top>
       <width>315</width>
       <height>143</height>
-      <font>font25_title</font>
+      <font>font20_title</font>
       <label>Adelaide Theory</label>
       <textcolor>$INFO[Window.Property(AppearanceFF101010)]</textcolor>
       <focusedcolor>$INFO[Window.Property(AppearanceFF101010)]</focusedcolor>
       <align>left</align>
       <aligny>top</aligny>
-      <textoffsetx>66</textoffsetx>
-      <textoffsety>22</textoffsety>
+      <textoffsetx>56</textoffsetx>
+      <textoffsety>26</textoffsety>
       <onleft>100</onleft>
       <onright>110</onright>
       <onup>109</onup>
@@ -499,14 +531,14 @@
       <top>672</top>
       <width>315</width>
       <height>143</height>
-      <font>font25_title</font>
+      <font>font20_title</font>
       <label>Suggested Exotics</label>
       <textcolor>$INFO[Window.Property(AppearanceFF101010)]</textcolor>
       <focusedcolor>$INFO[Window.Property(AppearanceFF101010)]</focusedcolor>
       <align>left</align>
       <aligny>top</aligny>
-      <textoffsetx>66</textoffsetx>
-      <textoffsety>22</textoffsety>
+      <textoffsetx>56</textoffsetx>
+      <textoffsety>26</textoffsety>
       <onleft>106</onleft>
       <onright>110</onright>
       <onup>105</onup>
@@ -666,7 +698,7 @@
     </control>
     <control type="label">
       <left>1490</left>
-      <top>28</top>
+      <top>35</top>
       <width>400</width>
       <height>72</height>
       <font>font_MainMenu</font>
@@ -678,7 +710,7 @@
     </control>
     <control type="label">
       <left>1240</left>
-      <top>28</top>
+      <top>35</top>
       <width>400</width>
       <height>72</height>
       <font>font_MainMenu</font>
@@ -688,6 +720,22 @@
       <visible>!String.IsEqual(Window.Property(MontyView),full) + !String.IsEqual(Window.Property(MontyNewsTicker),true)</visible>
       <align>right</align>
     </control>
+    <control type="image">
+      <left>1530</left>
+      <top>123</top>
+      <width>360</width>
+      <height>44</height>
+      <texture colordiffuse="FF006B32">colors/white.png</texture>
+      <visible>!String.IsEqual(Window.Property(MontyView),full) + Skin.HasSetting(BlinkieAppearanceCustom) + String.IsEqual(Skin.String(BlinkieAppearanceStyle),trackside)</visible>
+    </control>
+    <control type="image">
+      <left>1530</left>
+      <top>145</top>
+      <width>360</width>
+      <height>22</height>
+      <texture colordiffuse="FF005124">colors/white.png</texture>
+      <visible>!String.IsEqual(Window.Property(MontyView),full) + Skin.HasSetting(BlinkieAppearanceCustom) + String.IsEqual(Skin.String(BlinkieAppearanceStyle),trackside)</visible>
+    </control>
     <control type="label">
       <left>1490</left>
       <top>125</top>
@@ -695,7 +743,7 @@
       <height>42</height>
       <font>font32_title</font>
       <label>Racing live</label>
-      <textcolor>$INFO[Window.Property(AppearanceFFA8862C)]</textcolor>
+      <textcolor>$INFO[Window.Property(AppearanceRacingLiveInk)]</textcolor>
       <aligny>center</aligny>
       <visible>!String.IsEqual(Window.Property(MontyView),full)</visible>
       <align>right</align>
@@ -2462,7 +2510,7 @@
       <top>998</top>
       <width>1864</width>
       <height>65</height>
-      <texture colordiffuse="FF282C30">colors/white.png</texture>
+      <texture colordiffuse="$INFO[Window.Property(AppearanceTicker)]">colors/white.png</texture>
       <visible>String.IsEqual(Window.Property(MontyNewsTicker),true) + !String.IsEqual(Window.Property(MontyView),full)</visible>
     </control>
     <control type="image">
@@ -2472,6 +2520,14 @@
       <height>3</height>
       <texture colordiffuse="FFB79A55">colors/white.png</texture>
       <visible>String.IsEqual(Window.Property(MontyNewsTicker),true) + !String.IsEqual(Window.Property(MontyView),full)</visible>
+    </control>
+    <control type="image">
+      <left>28</left>
+      <top>1031</top>
+      <width>1864</width>
+      <height>32</height>
+      <texture colordiffuse="FF005124">colors/white.png</texture>
+      <visible>!String.IsEqual(Window.Property(MontyView),full) + Skin.HasSetting(BlinkieAppearanceCustom) + String.IsEqual(Skin.String(BlinkieAppearanceStyle),trackside) + String.IsEqual(Window.Property(MontyNewsTicker),true)</visible>
     </control>
     <control type="fadelabel" id="390">
       <left>116</left>
