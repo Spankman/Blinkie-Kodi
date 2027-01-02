@@ -1,3 +1,12 @@
+## 2 January 2027: First-test channel cleanup and header logo (ChatGPT)
+
+- Candidate setup 0.1.43, skin stays 0.9.6. Ferg instructed removal on the first completed playback failure. Ferg approved release; publication pending. Claude's #59 / setup 0.1.42 was published while testing. Reconciled without losing its ticker feeds or handover; retain 0.1.42 rollback. No private Monty data, home runner or changes to Monty selection logic.
+- Exact supported sources with one safely completed failed, settled timeout, audio-only or no usable video test qualify. Late-opening, interrupted, pending or cancelled tests do not qualify. Allow the full loading window for audio/AV-only. Existing favourite/racing/custom group protection and reversible pause journal retained.
+- Preservation: existing tested working evidence, prior exact-source failures and matching safe saved checkpoints are reused. Legacy attempts without exact safe evidence need one targeted new test; old audio/AV-only results are rechecked because they previously stopped early. Apply saved cleanup now runs without tuning. The Lineup status / verify merge entry reports actual eligible PVR counts and remaining expected exclusions; does not claim async merge completion.
+- Large official logo next to Monty title in every style, retaining ticker logo, optical alignment and unchanged video geometry.
+- Initial GitHub packaging caught an obsolete layout assertion expecting the old right-side logo to displace the clock. Updated the assertion to check both clock positions and actual non-overlap with the new header logo. Local 90 focused tests passed (health, duplicates, header XML). Standalone GitHub package and native CI passed (53266971371 and 53266971397). Combined 0.1.42 + 0.1.43 CI pending. No actual Android device or live provider testing. Existing 0.1.41 is retained as rollback; if #59 publishes first also retain 0.1.42.
+
+
 ## 2 January 2027: 0.9.6 approved for publication (ChatGPT)
 
 - Ferg explicitly approved publication of skin 0.9.6 / setup 0.1.41 after reviewing the final native Trackside screenshots. Candidate source `25aae636` passed [package validation](https://github.com/Spankman/Blinkie-Kodi/actions/runs/53255057677) and [Kodi 21.2 native lab](https://github.com/Spankman/Blinkie-Kodi/actions/runs/53255057643), 143/143 native assertions. Tests use synthetic PVR and archive fixtures, not live Android hardware/providers.

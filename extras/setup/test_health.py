@@ -68,25 +68,38 @@ class HealthTests(unittest.TestCase):
             m.Store(path).clear_ready_checkpoint()
             self.assertEqual(m.Store(path).ready_checkpoint(),{})
 
-    def test_cleanup_failure_history_is_exact_spaced_and_reset_on_video(self):
+    def test_cleanup_failure_history_is_exact_first_test_and_reset_on_video(self):
         m=load()
         with tempfile.TemporaryDirectory() as folder:
             store=m.Store(Path(folder)/"health.db")
             key=m.identity(channel())
-            store.record_cleanup_result(key,"source-a","timeout",True,1000)
+            for state in ("pending","interrupted","cancelled"):
+                store.record_cleanup_result(key,"source-a",state,True,1000)
             store.record_cleanup_result(key,"source-a","failed",False,1000)
             self.assertEqual(store.cleanup_failures(),{})
-            store.record_cleanup_result(key,"source-a","failed",True,1000)
-            store.record_cleanup_result(key,"source-a","failed",True,1100)
-            self.assertEqual(store.cleanup_failures()[key],("source-a",1000,1000,1))
-            store.record_cleanup_result(key,"source-a","failed",True,1900)
-            self.assertEqual(store.cleanup_failures()[key],("source-a",1000,1900,2))
+            for state in ("timeout","failed","audio","signal"):
+                store.record_cleanup_result(key,"source-a",state,True,1000)
+                self.assertEqual(store.cleanup_failures()[key],("source-a",1000,1000,1))
             store.record_cleanup_result(key,"source-b","failed",True,2000)
             self.assertEqual(store.cleanup_failures()[key],("source-b",2000,2000,1))
             store.save(key,"unavailable",2000)
             store.save(key,"played",2001,observed=True)
             self.assertEqual(store.cleanup_failures(),{})
             self.assertEqual(store.records()[key],("unavailable",2000))
+
+    def test_lineup_merge_report_survives_restart_and_checks_actual_ids(self):
+        m=load()
+        with tempfile.TemporaryDirectory() as folder:
+            path=Path(folder)/"health.db"
+            store=m.Store(path)
+            a,b=channel(),channel(cid=2,uid=11,name="Other")
+            with patch.object(m,"merged_playlist_stamp",return_value=100):
+                m.remember_lineup_merge(store,[a,b],{1})
+            store=m.Store(path)
+            with patch.object(m,"merged_playlist_stamp",return_value=101), patch.object(m,"merge_idle"):
+                self.assertIn("not yet confirmed",m.lineup_status(store,[a,b]))
+                self.assertIn("Merge/PVR exclusion verified",m.lineup_status(store,[b]))
+                self.assertIn("2 before | 1 now",m.lineup_status(store,[b]))
 
     def test_store_preserves_explicit_failure_and_isolates_duplicates(self):
         m = load()

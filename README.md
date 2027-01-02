@@ -8,6 +8,14 @@ how Kodi looks and includes an optional first-run Live TV setup. Existing
 add-ons, libraries and TV configuration are not replaced.
 
 
+## Setup 0.1.43 candidate — first-test channel cleanup and Monty header
+
+- Prepare TV lineup now pauses supported, exactly matched sources after one safely completed test without usable video (including a settled timeout). Interrupted, pending and late-opening streams are not treated as failures. Existing protected favourites, racing feeds, custom groups and ambiguous sources remain visible.
+- Apply saved cleanup now in Channel Health uses saved exact-source failure evidence and safe duplicate exclusions without playback testing. Legacy incomplete checkpoints with matching source and timestamp are reusable; old attempts without safe exact-source confirmation need one targeted recheck. Existing working evidence and pauses are retained.
+- Lineup status / verify merge reports the actual eligible visible Kodi TV count, saved pauses and whether planned exclusions have disappeared after IPTV Merge. Pauses remain reversible, not permanent deletion.
+- The official Monty logo appears in the top header in every style, with the ticker logo unchanged and aligned title/clock retained. No racing selection or permission changes.
+- Candidate only; no publication or real Android test yet.
+
 ## Blinkie 0.9.6 / setup 0.1.41 — selectable appearance styles
 
 - Five complete options in Appearance: Classic Blinkie (existing default), Signature Club, Coastal Luxe, Grandstand and Trackside Live. All ten coordinated light backgrounds remain; Classic remembers the previous custom background. Preview, cancel, apply and restore default are separate.
@@ -524,5 +532,5 @@ protections are rechecked independently; nothing is hidden automatically.
 
 ### One-step TV lineup preparation
 
-On upgrade, accept the Prepare TV lineup prompt from Home, or select it in Skin Settings. The scan is resumable and tests due visible streams sequentially. It can take hours on a large lineup. Exact supported duplicate backups and repeat playback failures may be reversibly paused; favourites, racing, custom groups and uncertain or unsupported sources remain protected. A later run may be necessary to verify failures at least 15 minutes apart. Actual streaming access depends on the device, region and provider; the isolated Linux Kodi lab uses synthetic channels, not live provider accounts.
+On upgrade, accept the Prepare TV lineup prompt from Home, or select it in Skin Settings. The scan is resumable and tests due visible streams sequentially. It can take hours on a large lineup. Exact duplicate backups and first completed playback failures on supported sources may be reversibly paused; favourites, racing, custom groups and uncertain or unsupported sources remain protected. Apply saved cleanup now uses existing safe evidence without tuning. Old ambiguous results need one targeted retest. Lineup status / verify merge reports the actual eligible visible channel count and pending exclusions. Actual streaming access depends on the device, region and provider; the isolated Linux Kodi lab uses synthetic channels, not live provider accounts.
 

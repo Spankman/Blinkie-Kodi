@@ -497,7 +497,7 @@ class DuplicateTests(unittest.TestCase):
         self.assertEqual(skipped,2)
         self.assertEqual(len({g for g,_ in q}),len(q))
 
-    def test_failed_quarantine_requires_exact_repeated_failure_and_protects_groups(self):
+    def test_failed_quarantine_requires_exact_first_failure_and_protects_groups(self):
         import sys
         from types import SimpleNamespace
         health,store=MagicMock(),MagicMock()
@@ -511,7 +511,7 @@ class DuplicateTests(unittest.TestCase):
         names={1:"All channels",2:"Australia"}
         with patch.dict(sys.modules,{"lineup":SimpleNamespace(GROUPS={"Australia","Plex Live","Horse Racing"})}):
             store.cleanup_failures.return_value={1:(key,1000,1900,1)}
-            self.assertEqual(m.failed_rows(health,store,[r],groups,set(),names,2000),[])
+            self.assertEqual(m.failed_rows(health,store,[r],groups,set(),names,2000),[r])
             store.cleanup_failures.return_value={1:(key,1000,1900,2)}
             self.assertEqual(m.failed_rows(health,store,[r],groups,set(),names,2000),[r])
             for variant,protected,labels in ((dict(r,name="Sky Racing 1"),set(),names),
@@ -520,6 +520,24 @@ class DuplicateTests(unittest.TestCase):
                 self.assertEqual(m.failed_rows(health,store,[variant],groups,protected,labels,2000),[])
             store.records.return_value={1:("played",1950)}
             self.assertEqual(m.failed_rows(health,store,[r],groups,set(),names,2000),[])
+
+    def test_migrate_exact_saved_timeout_but_retest_legacy_unverified(self):
+        health,store=MagicMock(),MagicMock()
+        health.identity.side_effect=lambda c:c["channelid"]
+        health.status.return_value="untested"
+        store.records.return_value={}
+        a,b,c=[row(x,i,stream_key=bytes(x,"ascii")*32) for i,x in enumerate("abc",1)]
+        source=m.cleanup_source(a)
+        store.ready_checkpoint.return_value={1:(source,"timeout"),2:("old","timeout")}
+        store.duplicate_attempts.return_value={1:("timeout",100),2:("timeout",100),3:("failed",100)}
+        store.cleanup_failures.return_value={}
+        m.import_saved_failures(health,store,[a,b,c],200)
+        store.record_cleanup_result.assert_called_once_with(1,source,"timeout",True,now=100)
+        store.cleanup_failures.return_value={1:(source,100,100,1)}
+        channels=[dict(r["channel"],channel=r["name"]) for r in (a,b,c)]
+        q,skipped=m.ready_queue(health,store,[a,b,c],channels,[],200,store.ready_checkpoint())
+        self.assertEqual({i for i,_ in q},{2,3})
+        self.assertEqual(skipped,1)
 
     def test_prepare_lineup_stops_before_mutation_on_unsafe_tune(self):
         health,store,d=MagicMock(),MagicMock(),MagicMock()
@@ -534,6 +552,30 @@ class DuplicateTests(unittest.TestCase):
             apply.assert_not_called()
             health.launch_merge.assert_not_called()
             d.yesno.assert_called_once()
+
+    def test_apply_saved_cleanup_skips_all_tunes_and_merges_first_failure(self):
+        health,store,d=MagicMock(),MagicMock(),MagicMock()
+        health.xbmc.Player().isPlaying.return_value=False
+        health.rpc.return_value=[]
+        health.status.return_value="untested"
+        store.duplicate_attempts.return_value={}
+        store.records.return_value={}
+        d.yesno.return_value=True
+        a=row("a",1)
+        channels=[a["channel"]]
+        first=([a],channels,[],{},{},{})
+        second=([],channels,[],{},{},{})
+        with patch.object(m,"collect_ready",side_effect=[first,first,second]), \
+             patch.object(m,"ready_queue",return_value=([(1,a)],0)), \
+             patch.object(m,"failed_rows",side_effect=[[a],[]]), \
+             patch.object(m,"apply_failed",return_value=1) as apply, \
+             patch.object(m,"run_queue") as tune:
+            self.assertTrue(m.ready_lineup(health,store,d,saved_only=True))
+            tune.assert_not_called()
+            apply.assert_called_once()
+            health.launch_merge.assert_called_once()
+            health.remember_lineup_merge.assert_called_once_with(store,channels,{1})
+            store.clear_ready_checkpoint.assert_not_called()
 
     def test_prepare_lineup_bulk_applies_and_merges_once(self):
         health,store,d=MagicMock(),MagicMock(),MagicMock()

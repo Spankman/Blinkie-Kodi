@@ -25,6 +25,7 @@ COMMON_VERSION = "0.87.13"
 FIELDS = ["channel", "channeltype", "uniqueid", "clientid", "hidden", "locked", "channelnumber"]
 FRESH = 7 * 86400
 RECHECK = 86400
+CLEANUP_FAILURE_STATES = frozenset(("failed", "timeout", "audio", "signal"))
 RACING = re.compile(r"^(?:racing[. ]com|sky racing|trackside|racing tv|at the races|racing uk|tab racing)(?:\b|$)", re.I)
 
 
@@ -86,6 +87,7 @@ class Store:
                 client INTEGER NOT NULL, uid INTEGER NOT NULL, name TEXT NOT NULL,
                 source_key TEXT NOT NULL, state TEXT NOT NULL,
                 PRIMARY KEY (client, uid, name))""")
+            conn.execute("CREATE TABLE IF NOT EXISTS lineup_merge (id INTEGER PRIMARY KEY, report TEXT NOT NULL)")
             conn.commit()
             return conn
         except Exception:
@@ -154,9 +156,9 @@ class Store:
                         "SELECT client,uid,name,source_key,first,last,count FROM cleanup_failures")}
 
     def record_cleanup_result(self, key, source, state, safe, now=None):
-        # Only a conclusively stopped failed tune counts; never classify
-        # timeouts, audio, unidentified/pending tunes or interruptions as dead.
-        if not key or not source:
+        # One completed, safely settled failed TV playback is enough.
+        # A pending or interrupted tune never qualifies.
+        if not key or not source or not safe:
             return
         now = int(time.time() if now is None else now)
         with closing(self.connect()) as conn, conn:
@@ -164,17 +166,19 @@ class Store:
             if state == "played":
                 conn.execute("DELETE FROM cleanup_failures WHERE client=? AND uid=? AND name=?", key)
                 return
-            if state != "failed" or not safe:
-                return
-            old = conn.execute("SELECT source_key,first,last,count FROM cleanup_failures WHERE client=? AND uid=? AND name=?", key).fetchone()
-            if not old or old[0] != source or now < old[2] or now-old[1] > 86400*7:
-                first,last,count = now,now,1
-            elif now-old[2] >= 900:
-                first,last,count = old[1],now,old[3]+1
-            else:
+            if state not in CLEANUP_FAILURE_STATES:
                 return
             conn.execute("INSERT OR REPLACE INTO cleanup_failures VALUES (?,?,?,?,?,?,?)",
-                         (*key,source,first,last,count))
+                         (*key,source,now,now,1))
+
+    def save_merge_report(self, report):
+        with closing(self.connect()) as conn, conn:
+            conn.execute("INSERT OR REPLACE INTO lineup_merge VALUES (1,?)", (json.dumps(report),))
+
+    def merge_report(self):
+        with closing(self.connect()) as conn:
+            row = conn.execute("SELECT report FROM lineup_merge WHERE id=1").fetchone()
+            return json.loads(row[0]) if row else None
 
     def paused(self):
         with closing(self.connect()) as conn:
@@ -187,6 +191,17 @@ class Store:
 
     def forget_pause(self, slug):
         with closing(self.connect()) as conn, conn:
+            row = conn.execute("SELECT fingerprint FROM paused WHERE slug=?", (slug,)).fetchone()
+            if row:
+                # Restoration is explicit: do not immediately re-pause using
+                # the old test. A new completed test can still fail.
+                prefix = row[0] + ":"
+                keys = conn.execute("SELECT client,uid,name FROM cleanup_failures WHERE substr(source_key,1,?)=?",
+                                    (len(prefix),prefix)).fetchall()
+                for key in keys:
+                    conn.execute("DELETE FROM duplicate_tests WHERE client=? AND uid=? AND name=?",key)
+                    conn.execute("DELETE FROM ready_checkpoint WHERE client=? AND uid=? AND name=?",key)
+                    conn.execute("DELETE FROM cleanup_failures WHERE client=? AND uid=? AND name=?",key)
             conn.execute("DELETE FROM paused WHERE slug=?", (slug,))
 
 
@@ -245,6 +260,47 @@ def launch_merge():
     if xbmc.Player().isPlaying() or rpc("Player.GetActivePlayers"):
         raise RuntimeError("Stop playback before merging.")
     xbmc.executebuiltin("RunPlugin(plugin://{}/?_=merge)".format(MERGE))
+
+
+def merged_playlist_stamp():
+    addon = merge_addon()
+    path = Path(xbmcvfs.translatePath(addon.getAddonInfo("profile"))) / "playlist.m3u8"
+    try:
+        return path.stat().st_mtime_ns
+    except OSError:
+        return None
+
+
+def remember_lineup_merge(store, before, excluded):
+    store.save_merge_report({"before": len(before), "excluded": [list(identity(c)) for c in before
+                             if c["channelid"] in excluded and identity(c)],
+                             "stamp": merged_playlist_stamp()})
+
+
+def lineup_status(store, all_channels):
+    attempts = store.duplicate_attempts()
+    records = store.records()
+    working = sum(status(records.get(identity(c))) in ("played","confirmed") for c in all_channels)
+    tested = sum(identity(c) in attempts for c in all_channels)
+    paused = store.paused()
+    duplicate = sum("(duplicate backup)" in x[3] for x in paused)
+    failed = sum("playback failure)" in x[3] for x in paused)
+    lines = ["Eligible visible TV channels: {} | Recent working: {} | Recorded tests: {}".format(len(all_channels),working,tested),
+             "Paused duplicates: {} | Paused playback failures: {} | Total paused: {}".format(duplicate,failed,len(paused))]
+    report = store.merge_report()
+    if report:
+        present = {identity(c) for c in all_channels}
+        outstanding = sum(tuple(k) in present for k in report["excluded"])
+        try:
+            merge_idle()
+            refreshed = report["stamp"] is not None and merged_playlist_stamp() not in (None, report["stamp"])
+        except (OSError, RuntimeError):
+            refreshed = False
+        lines.append("Last cleanup: {} before | {} now | {} of {} exclusions still visible.".format(
+            report["before"],len(all_channels),outstanding,len(report["excluded"])))
+        lines.append("Merge/PVR exclusion verified." if refreshed and not outstanding else
+                     "Merge/PVR refresh not yet confirmed. Recheck after IPTV Merge finishes.")
+    return "\n".join(lines)
 
 
 def merge_rows(path=None):
@@ -607,6 +663,8 @@ def menu():
                 ("merge", "Run IPTV Merge now"),
                 ("about", "About Channel Health"),
                 ("ready", "Prepare TV lineup (one step)"),
+                ("saved", "Apply saved cleanup now (no playback tests)"),
+                ("lineupstatus", "Lineup status / verify merge"),
             ]
             choice = d.select(TITLE, [label for _,label in options], preselect=previous)
             if choice < 0:
@@ -625,6 +683,13 @@ def menu():
                     action = {"ready":duplicates.ready_lineup,"cleanup":duplicates.cleanup_menu,"duplicates":duplicates.menu}[key]
                     if action(sys.modules[__name__], store, d):
                         return
+                elif key == "saved":
+                    import duplicates
+                    import sys
+                    if duplicates.ready_lineup(sys.modules[__name__], store, d, saved_only=True):
+                        return
+                elif key == "lineupstatus":
+                    d.ok(TITLE, lineup_status(store, all_channels))
                 elif key == "restore":
                     if restore_menu(store, d):
                         return
