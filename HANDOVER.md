@@ -1,3 +1,9 @@
+## 2 January 2027: 0.9.6 approved for publication (ChatGPT)
+
+- Ferg explicitly approved publication of skin 0.9.6 / setup 0.1.41 after reviewing the final native Trackside screenshots. Candidate source `25aae636` passed [package validation](https://github.com/Spankman/Blinkie-Kodi/actions/runs/53255057677) and [Kodi 21.2 native lab](https://github.com/Spankman/Blinkie-Kodi/actions/runs/53255057643), 143/143 native assertions. Tests use synthetic PVR and archive fixtures, not live Android hardware/providers.
+- Trackside now uses bright broadcast-white, saturated green, its own two-tone raised tiles, dark green lower shading and ticker/live badge accents. Classic and the other four-choice selector architecture remain; Classic restores the prior individual palette, and reset remains separate. Original approved pet art, movements and Monty logo retained. Adelaide Theory / Suggested Exotics fit correctly, Monty subtitle is “Smart Tipping Slip | Monty Selections”, and title / clock optical centres align (0.5 px in the native reference).
+- No changes to Monty selections, permissions, data charges, Sky source or channel data. Keep 0.9.5 / 0.1.40 rollback ZIPs. Publish through existing versioned repository and verify anonymous download bytes and metadata. Android owner-device checks remain open.
+
 ## 2 January 2027: Selectable appearance styles (ChatGPT)
 
 - Candidate skin 0.9.6 / setup 0.1.41, branch `feature/blinkie-selectable-styles-096`. Not merged or published. Builds on Claude's 0.9.5 / 0.1.40 including the latest ticker, race screen and channel behavior.
