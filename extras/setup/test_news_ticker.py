@@ -146,6 +146,7 @@ class TickerTests(unittest.TestCase):
         feeds, _ = self.feeds(); feed = n.lines(feeds)
         for x in [next(feed) for _ in range(8)]:
             self.assertGreaterEqual(n.width(x), n.SHORTEST)
+            self.assertNotIn(" " * 13, x)                # never padded with blanks: the bar would go empty
         def dead(url): raise OSError
         self.assertIn("Warnings feed is not answering", next(n.lines(n.Feeds(dead))))
 

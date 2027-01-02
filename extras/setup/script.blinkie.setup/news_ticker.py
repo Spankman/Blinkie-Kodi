@@ -323,8 +323,9 @@ def strips(tag, colour, items):
 
 def lines(feeds):
     """Every line in turn, for ever. Short sections share a line."""
+    line = ""                      # what is left at the end of a round runs on into the next, so the bar is never empty
     while True:
-        line, anything = "", False
+        anything = False
         for tag, colour, items in sections(feeds):
             try:
                 ready = strips(tag, colour, items())
@@ -336,9 +337,10 @@ def lines(feeds):
                 if width(line) >= SHORTEST:
                     yield line
                     line = ""
-        if line or not anything:
-            line = line or "News feeds are not answering. Trying again shortly."
+        if not anything:
+            line = "News feeds are not answering. Trying again shortly."
             yield line + " " * max(0, math.ceil((SHORTEST - width(line)) / width(" ")))
+            line = ""
 
 
 def scroll(stop, screen, next_line, clock_=time.monotonic):
