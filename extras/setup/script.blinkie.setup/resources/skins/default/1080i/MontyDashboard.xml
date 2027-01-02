@@ -68,41 +68,41 @@
     </control>
     <control type="image">
       <left>42</left>
-      <top>177</top>
+      <top>176</top>
       <width>430</width>
-      <height>150</height>
+      <height>143</height>
       <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleRule)]">appearance-shape.png</texture>
       <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(100) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
     </control>
     <control type="image">
       <left>45</left>
-      <top>180</top>
+      <top>179</top>
       <width>424</width>
-      <height>144</height>
+      <height>138</height>
       <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleSurface)]">appearance-shape.png</texture>
       <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(100) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
     </control>
     <control type="image">
       <left>42</left>
-      <top>177</top>
+      <top>176</top>
       <width>430</width>
-      <height>150</height>
+      <height>143</height>
       <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleGold)]">appearance-shape.png</texture>
       <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(100) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
     </control>
     <control type="image">
       <left>45</left>
-      <top>180</top>
+      <top>179</top>
       <width>424</width>
-      <height>144</height>
+      <height>138</height>
       <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleFocus)]">appearance-shape.png</texture>
       <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(100) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
     </control>
     <control type="button" id="100">
       <left>42</left>
-      <top>177</top>
+      <top>176</top>
       <width>430</width>
-      <height>150</height>
+      <height>143</height>
       <font>font32_title</font>
       <label>RMA</label>
       <textcolor>$INFO[Window.Property(AppearanceFF101010)]</textcolor>
@@ -121,18 +121,18 @@
     </control>
     <control type="image">
       <left>57</left>
-      <top>197</top>
+      <top>195</top>
       <width>45</width>
-      <height>45</height>
+      <height>43</height>
       <texture>monty-icon-0.png</texture>
       <aspectratio>keep</aspectratio>
       <visible>!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)</visible>
     </control>
     <control type="label">
       <left>65</left>
-      <top>261</top>
+      <top>256</top>
       <width>390</width>
-      <height>49</height>
+      <height>47</height>
       <font>font20_title</font>
       <label>Refresh today’s published slips</label>
       <textcolor>$INFO[Window.Property(AppearanceFF484848)]</textcolor>
@@ -142,41 +142,41 @@
     </control>
     <control type="image">
       <left>487</left>
-      <top>177</top>
+      <top>176</top>
       <width>430</width>
-      <height>150</height>
+      <height>143</height>
       <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleRule)]">appearance-shape.png</texture>
       <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(101) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
     </control>
     <control type="image">
       <left>490</left>
-      <top>180</top>
+      <top>179</top>
       <width>424</width>
-      <height>144</height>
+      <height>138</height>
       <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleSurface)]">appearance-shape.png</texture>
       <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(101) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
     </control>
     <control type="image">
       <left>487</left>
-      <top>177</top>
+      <top>176</top>
       <width>430</width>
-      <height>150</height>
+      <height>143</height>
       <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleGold)]">appearance-shape.png</texture>
       <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(101) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
     </control>
     <control type="image">
       <left>490</left>
-      <top>180</top>
+      <top>179</top>
       <width>424</width>
-      <height>144</height>
+      <height>138</height>
       <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleFocus)]">appearance-shape.png</texture>
       <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(101) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
     </control>
     <control type="button" id="101">
       <left>487</left>
-      <top>177</top>
+      <top>176</top>
       <width>430</width>
-      <height>150</height>
+      <height>143</height>
       <font>font32_title</font>
       <label>Adelaide Theory</label>
       <textcolor>$INFO[Window.Property(AppearanceFF101010)]</textcolor>
@@ -195,18 +195,18 @@
     </control>
     <control type="image">
       <left>502</left>
-      <top>197</top>
+      <top>195</top>
       <width>45</width>
-      <height>45</height>
+      <height>43</height>
       <texture>monty-icon-1.png</texture>
       <aspectratio>keep</aspectratio>
       <visible>!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)</visible>
     </control>
     <control type="label">
       <left>510</left>
-      <top>261</top>
+      <top>256</top>
       <width>390</width>
-      <height>49</height>
+      <height>47</height>
       <font>font20_title</font>
       <label>Today’s qualifying selections</label>
       <textcolor>$INFO[Window.Property(AppearanceFF484848)]</textcolor>
@@ -216,41 +216,41 @@
     </control>
     <control type="image">
       <left>42</left>
-      <top>350</top>
+      <top>341</top>
       <width>430</width>
-      <height>150</height>
+      <height>143</height>
       <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleRule)]">appearance-shape.png</texture>
       <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(102) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
     </control>
     <control type="image">
       <left>45</left>
-      <top>353</top>
+      <top>344</top>
       <width>424</width>
-      <height>144</height>
+      <height>138</height>
       <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleSurface)]">appearance-shape.png</texture>
       <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(102) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
     </control>
     <control type="image">
       <left>42</left>
-      <top>350</top>
+      <top>341</top>
       <width>430</width>
-      <height>150</height>
+      <height>143</height>
       <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleGold)]">appearance-shape.png</texture>
       <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(102) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
     </control>
     <control type="image">
       <left>45</left>
-      <top>353</top>
+      <top>344</top>
       <width>424</width>
-      <height>144</height>
+      <height>138</height>
       <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleFocus)]">appearance-shape.png</texture>
       <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(102) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
     </control>
     <control type="button" id="102">
       <left>42</left>
-      <top>350</top>
+      <top>341</top>
       <width>430</width>
-      <height>150</height>
+      <height>143</height>
       <font>font32_title</font>
       <label>Place Only</label>
       <textcolor>$INFO[Window.Property(AppearanceFF101010)]</textcolor>
@@ -269,18 +269,18 @@
     </control>
     <control type="image">
       <left>57</left>
-      <top>370</top>
+      <top>361</top>
       <width>45</width>
-      <height>45</height>
+      <height>43</height>
       <texture>monty-icon-2.png</texture>
       <aspectratio>keep</aspectratio>
       <visible>!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)</visible>
     </control>
     <control type="label">
       <left>65</left>
-      <top>434</top>
+      <top>422</top>
       <width>390</width>
-      <height>49</height>
+      <height>47</height>
       <font>font20_title</font>
       <label>Today’s best place selections</label>
       <textcolor>$INFO[Window.Property(AppearanceFF484848)]</textcolor>
@@ -290,41 +290,41 @@
     </control>
     <control type="image">
       <left>487</left>
-      <top>350</top>
+      <top>341</top>
       <width>430</width>
-      <height>150</height>
+      <height>143</height>
       <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleRule)]">appearance-shape.png</texture>
       <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(103) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
     </control>
     <control type="image">
       <left>490</left>
-      <top>353</top>
+      <top>344</top>
       <width>424</width>
-      <height>144</height>
+      <height>138</height>
       <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleSurface)]">appearance-shape.png</texture>
       <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(103) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
     </control>
     <control type="image">
       <left>487</left>
-      <top>350</top>
+      <top>341</top>
       <width>430</width>
-      <height>150</height>
+      <height>143</height>
       <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleGold)]">appearance-shape.png</texture>
       <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(103) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
     </control>
     <control type="image">
       <left>490</left>
-      <top>353</top>
+      <top>344</top>
       <width>424</width>
-      <height>144</height>
+      <height>138</height>
       <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleFocus)]">appearance-shape.png</texture>
       <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(103) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
     </control>
     <control type="button" id="103">
       <left>487</left>
-      <top>350</top>
+      <top>341</top>
       <width>430</width>
-      <height>150</height>
+      <height>143</height>
       <font>font32_title</font>
       <label>Next Race</label>
       <textcolor>$INFO[Window.Property(AppearanceFF101010)]</textcolor>
@@ -343,18 +343,18 @@
     </control>
     <control type="image">
       <left>502</left>
-      <top>370</top>
+      <top>361</top>
       <width>45</width>
-      <height>45</height>
+      <height>43</height>
       <texture>monty-icon-3.png</texture>
       <aspectratio>keep</aspectratio>
       <visible>!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)</visible>
     </control>
     <control type="label" id="139">
       <left>510</left>
-      <top>434</top>
+      <top>422</top>
       <width>390</width>
-      <height>49</height>
+      <height>47</height>
       <font>font27</font>
       <label>Next scheduled race</label>
       <textcolor>$INFO[Window.Property(AppearanceFF383838)]</textcolor>
@@ -364,41 +364,41 @@
     </control>
     <control type="image">
       <left>42</left>
-      <top>523</top>
+      <top>507</top>
       <width>430</width>
-      <height>150</height>
+      <height>143</height>
       <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleRule)]">appearance-shape.png</texture>
       <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(104) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
     </control>
     <control type="image">
       <left>45</left>
-      <top>526</top>
+      <top>510</top>
       <width>424</width>
-      <height>144</height>
+      <height>138</height>
       <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleSurface)]">appearance-shape.png</texture>
       <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(104) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
     </control>
     <control type="image">
       <left>42</left>
-      <top>523</top>
+      <top>507</top>
       <width>430</width>
-      <height>150</height>
+      <height>143</height>
       <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleGold)]">appearance-shape.png</texture>
       <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(104) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
     </control>
     <control type="image">
       <left>45</left>
-      <top>526</top>
+      <top>510</top>
       <width>424</width>
-      <height>144</height>
+      <height>138</height>
       <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleFocus)]">appearance-shape.png</texture>
       <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(104) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
     </control>
     <control type="button" id="104">
       <left>42</left>
-      <top>523</top>
+      <top>507</top>
       <width>430</width>
-      <height>150</height>
+      <height>143</height>
       <font>font32_title</font>
       <label>Best Bets</label>
       <textcolor>$INFO[Window.Property(AppearanceFF101010)]</textcolor>
@@ -417,18 +417,18 @@
     </control>
     <control type="image">
       <left>57</left>
-      <top>543</top>
+      <top>526</top>
       <width>45</width>
-      <height>45</height>
+      <height>43</height>
       <texture>monty-icon-4.png</texture>
       <aspectratio>keep</aspectratio>
       <visible>!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)</visible>
     </control>
     <control type="label">
       <left>65</left>
-      <top>607</top>
+      <top>587</top>
       <width>390</width>
-      <height>49</height>
+      <height>47</height>
       <font>font20_title</font>
       <label>Today’s top selections</label>
       <textcolor>$INFO[Window.Property(AppearanceFF484848)]</textcolor>
@@ -438,41 +438,41 @@
     </control>
     <control type="image">
       <left>487</left>
-      <top>523</top>
+      <top>507</top>
       <width>430</width>
-      <height>150</height>
+      <height>143</height>
       <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleRule)]">appearance-shape.png</texture>
       <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(105) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
     </control>
     <control type="image">
       <left>490</left>
-      <top>526</top>
+      <top>510</top>
       <width>424</width>
-      <height>144</height>
+      <height>138</height>
       <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleSurface)]">appearance-shape.png</texture>
       <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(105) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
     </control>
     <control type="image">
       <left>487</left>
-      <top>523</top>
+      <top>507</top>
       <width>430</width>
-      <height>150</height>
+      <height>143</height>
       <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleGold)]">appearance-shape.png</texture>
       <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(105) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
     </control>
     <control type="image">
       <left>490</left>
-      <top>526</top>
+      <top>510</top>
       <width>424</width>
-      <height>144</height>
+      <height>138</height>
       <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleFocus)]">appearance-shape.png</texture>
       <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(105) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
     </control>
     <control type="button" id="105">
       <left>487</left>
-      <top>523</top>
+      <top>507</top>
       <width>430</width>
-      <height>150</height>
+      <height>143</height>
       <font>font32_title</font>
       <label>Sweet Spot</label>
       <textcolor>$INFO[Window.Property(AppearanceFF101010)]</textcolor>
@@ -491,18 +491,18 @@
     </control>
     <control type="image">
       <left>502</left>
-      <top>543</top>
+      <top>526</top>
       <width>45</width>
-      <height>45</height>
+      <height>43</height>
       <texture>monty-icon-5.png</texture>
       <aspectratio>keep</aspectratio>
       <visible>!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)</visible>
     </control>
     <control type="label">
       <left>510</left>
-      <top>607</top>
+      <top>587</top>
       <width>390</width>
-      <height>49</height>
+      <height>47</height>
       <font>font20_title</font>
       <label>Today’s published selections</label>
       <textcolor>$INFO[Window.Property(AppearanceFF484848)]</textcolor>
@@ -512,41 +512,41 @@
     </control>
     <control type="image">
       <left>42</left>
-      <top>696</top>
+      <top>672</top>
       <width>430</width>
-      <height>150</height>
+      <height>143</height>
       <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleRule)]">appearance-shape.png</texture>
       <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(106) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
     </control>
     <control type="image">
       <left>45</left>
-      <top>699</top>
+      <top>675</top>
       <width>424</width>
-      <height>144</height>
+      <height>138</height>
       <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleSurface)]">appearance-shape.png</texture>
       <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(106) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
     </control>
     <control type="image">
       <left>42</left>
-      <top>696</top>
+      <top>672</top>
       <width>430</width>
-      <height>150</height>
+      <height>143</height>
       <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleGold)]">appearance-shape.png</texture>
       <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(106) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
     </control>
     <control type="image">
       <left>45</left>
-      <top>699</top>
+      <top>675</top>
       <width>424</width>
-      <height>144</height>
+      <height>138</height>
       <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleFocus)]">appearance-shape.png</texture>
       <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(106) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
     </control>
     <control type="button" id="106">
       <left>42</left>
-      <top>696</top>
+      <top>672</top>
       <width>430</width>
-      <height>150</height>
+      <height>143</height>
       <font>font32_title</font>
       <label>Roughies</label>
       <textcolor>$INFO[Window.Property(AppearanceFF101010)]</textcolor>
@@ -565,18 +565,18 @@
     </control>
     <control type="image">
       <left>57</left>
-      <top>716</top>
+      <top>691</top>
       <width>45</width>
-      <height>45</height>
+      <height>43</height>
       <texture>monty-icon-6.png</texture>
       <aspectratio>keep</aspectratio>
       <visible>!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)</visible>
     </control>
     <control type="label">
       <left>65</left>
-      <top>780</top>
+      <top>752</top>
       <width>390</width>
-      <height>49</height>
+      <height>47</height>
       <font>font20_title</font>
       <label>Today’s value selections</label>
       <textcolor>$INFO[Window.Property(AppearanceFF484848)]</textcolor>
@@ -586,41 +586,41 @@
     </control>
     <control type="image">
       <left>487</left>
-      <top>696</top>
+      <top>672</top>
       <width>430</width>
-      <height>150</height>
+      <height>143</height>
       <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleRule)]">appearance-shape.png</texture>
       <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(107) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
     </control>
     <control type="image">
       <left>490</left>
-      <top>699</top>
+      <top>675</top>
       <width>424</width>
-      <height>144</height>
+      <height>138</height>
       <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleSurface)]">appearance-shape.png</texture>
       <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(107) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
     </control>
     <control type="image">
       <left>487</left>
-      <top>696</top>
+      <top>672</top>
       <width>430</width>
-      <height>150</height>
+      <height>143</height>
       <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleGold)]">appearance-shape.png</texture>
       <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(107) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
     </control>
     <control type="image">
       <left>490</left>
-      <top>699</top>
+      <top>675</top>
       <width>424</width>
-      <height>144</height>
+      <height>138</height>
       <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleFocus)]">appearance-shape.png</texture>
       <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(107) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
     </control>
     <control type="button" id="107">
       <left>487</left>
-      <top>696</top>
+      <top>672</top>
       <width>430</width>
-      <height>150</height>
+      <height>143</height>
       <font>font32_title</font>
       <label>Suggested Exotics</label>
       <textcolor>$INFO[Window.Property(AppearanceFF101010)]</textcolor>
@@ -639,18 +639,18 @@
     </control>
     <control type="image">
       <left>502</left>
-      <top>716</top>
+      <top>691</top>
       <width>45</width>
-      <height>45</height>
+      <height>43</height>
       <texture>monty-icon-7.png</texture>
       <aspectratio>keep</aspectratio>
       <visible>!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)</visible>
     </control>
     <control type="label">
       <left>510</left>
-      <top>780</top>
+      <top>752</top>
       <width>390</width>
-      <height>25</height>
+      <height>24</height>
       <font>font20_title</font>
       <label>Today’s best quinellas, trifectas</label>
       <textcolor>$INFO[Window.Property(AppearanceFF484848)]</textcolor>
@@ -660,9 +660,9 @@
     </control>
     <control type="label">
       <left>510</left>
-      <top>805</top>
+      <top>776</top>
       <width>390</width>
-      <height>25</height>
+      <height>24</height>
       <font>font20_title</font>
       <label>and first fours</label>
       <textcolor>$INFO[Window.Property(AppearanceFF484848)]</textcolor>
@@ -672,41 +672,41 @@
     </control>
     <control type="image">
       <left>42</left>
-      <top>869</top>
+      <top>837</top>
       <width>430</width>
-      <height>150</height>
+      <height>143</height>
       <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleRule)]">appearance-shape.png</texture>
       <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(108) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
     </control>
     <control type="image">
       <left>45</left>
-      <top>872</top>
+      <top>840</top>
       <width>424</width>
-      <height>144</height>
+      <height>138</height>
       <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleSurface)]">appearance-shape.png</texture>
       <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(108) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
     </control>
     <control type="image">
       <left>42</left>
-      <top>869</top>
+      <top>837</top>
       <width>430</width>
-      <height>150</height>
+      <height>143</height>
       <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleGold)]">appearance-shape.png</texture>
       <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(108) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
     </control>
     <control type="image">
       <left>45</left>
-      <top>872</top>
+      <top>840</top>
       <width>424</width>
-      <height>144</height>
+      <height>138</height>
       <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleFocus)]">appearance-shape.png</texture>
       <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(108) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
     </control>
     <control type="button" id="108">
       <left>42</left>
-      <top>869</top>
+      <top>837</top>
       <width>430</width>
-      <height>150</height>
+      <height>143</height>
       <font>font32_title</font>
       <label>Black Book</label>
       <textcolor>$INFO[Window.Property(AppearanceFF101010)]</textcolor>
@@ -725,18 +725,18 @@
     </control>
     <control type="image">
       <left>57</left>
-      <top>889</top>
+      <top>856</top>
       <width>45</width>
-      <height>45</height>
+      <height>43</height>
       <texture>monty-icon-8.png</texture>
       <aspectratio>keep</aspectratio>
       <visible>!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)</visible>
     </control>
     <control type="label">
       <left>65</left>
-      <top>953</top>
+      <top>917</top>
       <width>390</width>
-      <height>49</height>
+      <height>47</height>
       <font>font20_title</font>
       <label>Today’s tracked runners</label>
       <textcolor>$INFO[Window.Property(AppearanceFF484848)]</textcolor>
@@ -746,41 +746,41 @@
     </control>
     <control type="image">
       <left>487</left>
-      <top>869</top>
+      <top>837</top>
       <width>430</width>
-      <height>150</height>
+      <height>143</height>
       <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleRule)]">appearance-shape.png</texture>
       <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(109) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
     </control>
     <control type="image">
       <left>490</left>
-      <top>872</top>
+      <top>840</top>
       <width>424</width>
-      <height>144</height>
+      <height>138</height>
       <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleSurface)]">appearance-shape.png</texture>
       <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(109) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
     </control>
     <control type="image">
       <left>487</left>
-      <top>869</top>
+      <top>837</top>
       <width>430</width>
-      <height>150</height>
+      <height>143</height>
       <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleGold)]">appearance-shape.png</texture>
       <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(109) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
     </control>
     <control type="image">
       <left>490</left>
-      <top>872</top>
+      <top>840</top>
       <width>424</width>
-      <height>144</height>
+      <height>138</height>
       <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleFocus)]">appearance-shape.png</texture>
       <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(109) + [!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)]</visible>
     </control>
     <control type="button" id="109">
       <left>487</left>
-      <top>869</top>
+      <top>837</top>
       <width>430</width>
-      <height>150</height>
+      <height>143</height>
       <font>font32_title</font>
       <label>Scorecard</label>
       <textcolor>$INFO[Window.Property(AppearanceFF101010)]</textcolor>
@@ -799,18 +799,18 @@
     </control>
     <control type="image">
       <left>502</left>
-      <top>889</top>
+      <top>856</top>
       <width>45</width>
-      <height>45</height>
+      <height>43</height>
       <texture>monty-icon-9.png</texture>
       <aspectratio>keep</aspectratio>
       <visible>!String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontyView),full)</visible>
     </control>
     <control type="label">
       <left>510</left>
-      <top>953</top>
+      <top>917</top>
       <width>390</width>
-      <height>49</height>
+      <height>47</height>
       <font>font20_title</font>
       <label>Monty's performance</label>
       <textcolor>$INFO[Window.Property(AppearanceFF484848)]</textcolor>
@@ -825,7 +825,7 @@
       <height>132</height>
       <texture>monty-vision-official.jpg</texture>
       <aspectratio>keep</aspectratio>
-      <visible>!String.IsEqual(Window.Property(MontyView),full)</visible>
+      <visible>!String.IsEqual(Window.Property(MontyView),full) + !String.IsEqual(Window.Property(MontyNewsTicker),true)</visible>
     </control>
     <control type="label">
       <left>930</left>
@@ -1088,7 +1088,7 @@
       <left>42</left>
       <top>170</top>
       <width>860</width>
-      <height>70</height>
+      <height>67</height>
       <font>font32_title</font>
       <label />
       <textcolor>$INFO[Window.Property(AppearanceFF101010)]</textcolor>
@@ -1097,9 +1097,9 @@
     </control>
     <control type="textbox" id="121">
       <left>42</left>
-      <top>251</top>
+      <top>247</top>
       <width>815</width>
-      <height>683</height>
+      <height>652</height>
       <font>font27</font>
       <textcolor>$INFO[Window.Property(AppearanceFF101010)]</textcolor>
       <pagecontrol>123</pagecontrol>
@@ -1107,9 +1107,9 @@
     </control>
     <control type="scrollbar" id="123">
       <left>865</left>
-      <top>251</top>
+      <top>247</top>
       <width>22</width>
-      <height>683</height>
+      <height>652</height>
       <orientation>vertical</orientation>
       <showonepage>true</showonepage>
       <onleft>122</onleft>
@@ -1125,9 +1125,9 @@
     </control>
     <control type="label" id="130">
       <left>42</left>
-      <top>234</top>
+      <top>231</top>
       <width>860</width>
-      <height>45</height>
+      <height>43</height>
       <font>font27</font>
       <label />
       <textcolor>$INFO[Window.Property(AppearanceFF505050)]</textcolor>
@@ -1136,17 +1136,17 @@
     </control>
     <control type="image">
       <left>42</left>
-      <top>287</top>
+      <top>281</top>
       <width>860</width>
-      <height>152</height>
+      <height>145</height>
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true)</visible>
       <texture border="26">$INFO[Window.Property(AppearanceCard)]</texture>
     </control>
     <control type="label">
       <left>65</left>
-      <top>296</top>
+      <top>290</top>
       <width>810</width>
-      <height>36</height>
+      <height>34</height>
       <font>font32_title</font>
       <label>Best Bet</label>
       <textcolor>$INFO[Window.Property(AppearanceFF800020)]</textcolor>
@@ -1155,9 +1155,9 @@
     </control>
     <control type="label" id="131">
       <left>130</left>
-      <top>333</top>
+      <top>325</top>
       <width>745</width>
-      <height>51</height>
+      <height>49</height>
       <font>font32_title</font>
       <label />
       <textcolor>$INFO[Window.Property(AppearanceFF101010)]</textcolor>
@@ -1167,9 +1167,9 @@
     </control>
     <control type="label" id="132">
       <left>65</left>
-      <top>388</top>
+      <top>378</top>
       <width>810</width>
-      <height>40</height>
+      <height>38</height>
       <font>font27</font>
       <label />
       <textcolor>$INFO[Window.Property(AppearanceFF4B4B4B)]</textcolor>
@@ -1179,17 +1179,17 @@
     </control>
     <control type="image">
       <left>42</left>
-      <top>449</top>
+      <top>436</top>
       <width>860</width>
-      <height>152</height>
+      <height>145</height>
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true)</visible>
       <texture border="26">$INFO[Window.Property(AppearanceCard)]</texture>
     </control>
     <control type="label">
       <left>65</left>
-      <top>458</top>
+      <top>445</top>
       <width>810</width>
-      <height>36</height>
+      <height>34</height>
       <font>font32_title</font>
       <label>Sweet Spot</label>
       <textcolor>$INFO[Window.Property(AppearanceFF800020)]</textcolor>
@@ -1198,9 +1198,9 @@
     </control>
     <control type="label" id="133">
       <left>130</left>
-      <top>495</top>
+      <top>480</top>
       <width>745</width>
-      <height>51</height>
+      <height>49</height>
       <font>font32_title</font>
       <label />
       <textcolor>$INFO[Window.Property(AppearanceFF101010)]</textcolor>
@@ -1210,9 +1210,9 @@
     </control>
     <control type="label" id="134">
       <left>65</left>
-      <top>550</top>
+      <top>532</top>
       <width>810</width>
-      <height>40</height>
+      <height>38</height>
       <font>font27</font>
       <label />
       <textcolor>$INFO[Window.Property(AppearanceFF4B4B4B)]</textcolor>
@@ -1222,17 +1222,17 @@
     </control>
     <control type="image">
       <left>42</left>
-      <top>611</top>
+      <top>591</top>
       <width>860</width>
-      <height>152</height>
+      <height>145</height>
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true)</visible>
       <texture border="26">$INFO[Window.Property(AppearanceCard)]</texture>
     </control>
     <control type="label">
       <left>65</left>
-      <top>620</top>
+      <top>599</top>
       <width>810</width>
-      <height>36</height>
+      <height>34</height>
       <font>font32_title</font>
       <label>Best Roughie</label>
       <textcolor>$INFO[Window.Property(AppearanceFF800020)]</textcolor>
@@ -1241,9 +1241,9 @@
     </control>
     <control type="label" id="135">
       <left>130</left>
-      <top>657</top>
+      <top>635</top>
       <width>745</width>
-      <height>51</height>
+      <height>49</height>
       <font>font32_title</font>
       <label />
       <textcolor>$INFO[Window.Property(AppearanceFF101010)]</textcolor>
@@ -1253,9 +1253,9 @@
     </control>
     <control type="label" id="136">
       <left>65</left>
-      <top>712</top>
+      <top>687</top>
       <width>810</width>
-      <height>40</height>
+      <height>38</height>
       <font>font27</font>
       <label />
       <textcolor>$INFO[Window.Property(AppearanceFF4B4B4B)]</textcolor>
@@ -1265,17 +1265,17 @@
     </control>
     <control type="image">
       <left>42</left>
-      <top>773</top>
+      <top>745</top>
       <width>860</width>
-      <height>152</height>
+      <height>145</height>
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true)</visible>
       <texture border="26">$INFO[Window.Property(AppearanceCard)]</texture>
     </control>
     <control type="label">
       <left>65</left>
-      <top>782</top>
+      <top>754</top>
       <width>810</width>
-      <height>36</height>
+      <height>34</height>
       <font>font32_title</font>
       <label>Best Exotic</label>
       <textcolor>$INFO[Window.Property(AppearanceFF800020)]</textcolor>
@@ -1284,9 +1284,9 @@
     </control>
     <control type="label" id="137">
       <left>65</left>
-      <top>819</top>
+      <top>789</top>
       <width>810</width>
-      <height>51</height>
+      <height>49</height>
       <font>font32_title</font>
       <label />
       <textcolor>$INFO[Window.Property(AppearanceFF101010)]</textcolor>
@@ -1296,9 +1296,9 @@
     </control>
     <control type="label" id="138">
       <left>65</left>
-      <top>874</top>
+      <top>842</top>
       <width>810</width>
-      <height>40</height>
+      <height>38</height>
       <font>font27</font>
       <label />
       <textcolor>$INFO[Window.Property(AppearanceFF4B4B4B)]</textcolor>
@@ -1340,7 +1340,7 @@
     </control>
     <control type="image">
       <left>42</left>
-      <top>938</top>
+      <top>903</top>
       <width>860</width>
       <height>8</height>
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontyAccent),blue)</visible>
@@ -1348,7 +1348,7 @@
     </control>
     <control type="image">
       <left>42</left>
-      <top>938</top>
+      <top>903</top>
       <width>860</width>
       <height>8</height>
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontyAccent),green)</visible>
@@ -1356,7 +1356,7 @@
     </control>
     <control type="image">
       <left>42</left>
-      <top>938</top>
+      <top>903</top>
       <width>860</width>
       <height>8</height>
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontyAccent),maroon)</visible>
@@ -1364,7 +1364,7 @@
     </control>
     <control type="image">
       <left>42</left>
-      <top>938</top>
+      <top>903</top>
       <width>860</width>
       <height>8</height>
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontyAccent),charcoal)</visible>
@@ -1372,15 +1372,15 @@
     </control>
     <control type="image">
       <left>42</left>
-      <top>244</top>
+      <top>240</top>
       <width>860</width>
-      <height>686</height>
+      <height>655</height>
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table)</visible>
       <texture colordiffuse="$INFO[Window.Property(AppearanceFFF7F7F7)]">colors/white.png</texture>
     </control>
     <control type="image">
       <left>42</left>
-      <top>283</top>
+      <top>277</top>
       <width>860</width>
       <height>4</height>
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + String.IsEqual(Window.Property(MontyAccent),blue)</visible>
@@ -1388,7 +1388,7 @@
     </control>
     <control type="image">
       <left>42</left>
-      <top>283</top>
+      <top>277</top>
       <width>860</width>
       <height>4</height>
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + String.IsEqual(Window.Property(MontyAccent),green)</visible>
@@ -1396,7 +1396,7 @@
     </control>
     <control type="image">
       <left>42</left>
-      <top>283</top>
+      <top>277</top>
       <width>860</width>
       <height>4</height>
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + String.IsEqual(Window.Property(MontyAccent),maroon)</visible>
@@ -1404,7 +1404,7 @@
     </control>
     <control type="image">
       <left>42</left>
-      <top>283</top>
+      <top>277</top>
       <width>860</width>
       <height>4</height>
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + String.IsEqual(Window.Property(MontyAccent),charcoal)</visible>
@@ -1412,9 +1412,9 @@
     </control>
     <control type="label" id="140">
       <left>60</left>
-      <top>240</top>
+      <top>236</top>
       <width>820</width>
-      <height>40</height>
+      <height>38</height>
       <font>font27</font>
       <label />
       <textcolor>$INFO[Window.Property(AppearanceFF414141)]</textcolor>
@@ -1423,9 +1423,9 @@
     </control>
     <control type="label" id="141">
       <left>60</left>
-      <top>290</top>
+      <top>284</top>
       <width>220</width>
-      <height>46</height>
+      <height>44</height>
       <font>font32_title</font>
       <label />
       <textcolor>$INFO[Window.Property(AppearanceFF101010)]</textcolor>
@@ -1433,9 +1433,9 @@
     </control>
     <control type="label" id="142">
       <left>285</left>
-      <top>290</top>
+      <top>284</top>
       <width>320</width>
-      <height>46</height>
+      <height>44</height>
       <font>font32_title</font>
       <label />
       <textcolor>$INFO[Window.Property(AppearanceFF101010)]</textcolor>
@@ -1443,9 +1443,9 @@
     </control>
     <control type="label" id="143">
       <left>615</left>
-      <top>290</top>
+      <top>284</top>
       <width>265</width>
-      <height>46</height>
+      <height>44</height>
       <font>font32_title</font>
       <label />
       <textcolor>$INFO[Window.Property(AppearanceFF101010)]</textcolor>
@@ -1453,7 +1453,7 @@
     </control>
     <control type="image">
       <left>57</left>
-      <top>445</top>
+      <top>432</top>
       <width>830</width>
       <height>2</height>
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table)</visible>
@@ -1461,9 +1461,9 @@
     </control>
     <control type="label" id="150">
       <left>60</left>
-      <top>348</top>
+      <top>340</top>
       <width>170</width>
-      <height>46</height>
+      <height>44</height>
       <font>font27</font>
       <label />
       <textcolor>$INFO[Window.Property(AppearanceFF202020)]</textcolor>
@@ -1472,9 +1472,9 @@
     </control>
     <control type="label" id="151">
       <left>285</left>
-      <top>348</top>
+      <top>340</top>
       <width>320</width>
-      <height>46</height>
+      <height>44</height>
       <font>font32_title</font>
       <label />
       <textcolor>$INFO[Window.Property(AppearanceFF101010)]</textcolor>
@@ -1483,9 +1483,9 @@
     </control>
     <control type="label" id="152">
       <left>615</left>
-      <top>348</top>
+      <top>340</top>
       <width>265</width>
-      <height>46</height>
+      <height>44</height>
       <font>font32_title</font>
       <label />
       <textcolor>$INFO[Window.Property(MontyResultColor0)]</textcolor>
@@ -1494,9 +1494,9 @@
     </control>
     <control type="label" id="153">
       <left>285</left>
-      <top>396</top>
+      <top>385</top>
       <width>590</width>
-      <height>46</height>
+      <height>44</height>
       <font>font27</font>
       <label />
       <textcolor>$INFO[Window.Property(AppearanceFF484848)]</textcolor>
@@ -1505,15 +1505,15 @@
     </control>
     <control type="image">
       <left>42</left>
-      <top>447</top>
+      <top>434</top>
       <width>860</width>
-      <height>106</height>
+      <height>101</height>
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table)</visible>
       <texture colordiffuse="$INFO[Window.Property(AppearanceFFEDEDED)]">colors/white.png</texture>
     </control>
     <control type="image">
       <left>57</left>
-      <top>553</top>
+      <top>535</top>
       <width>830</width>
       <height>2</height>
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table)</visible>
@@ -1521,9 +1521,9 @@
     </control>
     <control type="label" id="154">
       <left>60</left>
-      <top>456</top>
+      <top>443</top>
       <width>170</width>
-      <height>46</height>
+      <height>44</height>
       <font>font27</font>
       <label />
       <textcolor>$INFO[Window.Property(AppearanceFF202020)]</textcolor>
@@ -1532,9 +1532,9 @@
     </control>
     <control type="label" id="155">
       <left>285</left>
-      <top>456</top>
+      <top>443</top>
       <width>320</width>
-      <height>46</height>
+      <height>44</height>
       <font>font32_title</font>
       <label />
       <textcolor>$INFO[Window.Property(AppearanceFF101010)]</textcolor>
@@ -1543,9 +1543,9 @@
     </control>
     <control type="label" id="156">
       <left>615</left>
-      <top>456</top>
+      <top>443</top>
       <width>265</width>
-      <height>46</height>
+      <height>44</height>
       <font>font32_title</font>
       <label />
       <textcolor>$INFO[Window.Property(MontyResultColor1)]</textcolor>
@@ -1554,9 +1554,9 @@
     </control>
     <control type="label" id="157">
       <left>285</left>
-      <top>504</top>
+      <top>489</top>
       <width>590</width>
-      <height>46</height>
+      <height>44</height>
       <font>font27</font>
       <label />
       <textcolor>$INFO[Window.Property(AppearanceFF484848)]</textcolor>
@@ -1565,7 +1565,7 @@
     </control>
     <control type="image">
       <left>57</left>
-      <top>661</top>
+      <top>638</top>
       <width>830</width>
       <height>2</height>
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table)</visible>
@@ -1573,9 +1573,9 @@
     </control>
     <control type="label" id="158">
       <left>60</left>
-      <top>564</top>
+      <top>546</top>
       <width>170</width>
-      <height>46</height>
+      <height>44</height>
       <font>font27</font>
       <label />
       <textcolor>$INFO[Window.Property(AppearanceFF202020)]</textcolor>
@@ -1584,9 +1584,9 @@
     </control>
     <control type="label" id="159">
       <left>285</left>
-      <top>564</top>
+      <top>546</top>
       <width>320</width>
-      <height>46</height>
+      <height>44</height>
       <font>font32_title</font>
       <label />
       <textcolor>$INFO[Window.Property(AppearanceFF101010)]</textcolor>
@@ -1595,9 +1595,9 @@
     </control>
     <control type="label" id="160">
       <left>615</left>
-      <top>564</top>
+      <top>546</top>
       <width>265</width>
-      <height>46</height>
+      <height>44</height>
       <font>font32_title</font>
       <label />
       <textcolor>$INFO[Window.Property(MontyResultColor2)]</textcolor>
@@ -1606,9 +1606,9 @@
     </control>
     <control type="label" id="161">
       <left>285</left>
-      <top>612</top>
+      <top>592</top>
       <width>590</width>
-      <height>46</height>
+      <height>44</height>
       <font>font27</font>
       <label />
       <textcolor>$INFO[Window.Property(AppearanceFF484848)]</textcolor>
@@ -1617,15 +1617,15 @@
     </control>
     <control type="image">
       <left>42</left>
-      <top>663</top>
+      <top>640</top>
       <width>860</width>
-      <height>106</height>
+      <height>101</height>
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table)</visible>
       <texture colordiffuse="$INFO[Window.Property(AppearanceFFEDEDED)]">colors/white.png</texture>
     </control>
     <control type="image">
       <left>57</left>
-      <top>769</top>
+      <top>742</top>
       <width>830</width>
       <height>2</height>
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table)</visible>
@@ -1633,9 +1633,9 @@
     </control>
     <control type="label" id="162">
       <left>60</left>
-      <top>672</top>
+      <top>649</top>
       <width>170</width>
-      <height>46</height>
+      <height>44</height>
       <font>font27</font>
       <label />
       <textcolor>$INFO[Window.Property(AppearanceFF202020)]</textcolor>
@@ -1644,9 +1644,9 @@
     </control>
     <control type="label" id="163">
       <left>285</left>
-      <top>672</top>
+      <top>649</top>
       <width>320</width>
-      <height>46</height>
+      <height>44</height>
       <font>font32_title</font>
       <label />
       <textcolor>$INFO[Window.Property(AppearanceFF101010)]</textcolor>
@@ -1655,9 +1655,9 @@
     </control>
     <control type="label" id="164">
       <left>615</left>
-      <top>672</top>
+      <top>649</top>
       <width>265</width>
-      <height>46</height>
+      <height>44</height>
       <font>font32_title</font>
       <label />
       <textcolor>$INFO[Window.Property(MontyResultColor3)]</textcolor>
@@ -1666,9 +1666,9 @@
     </control>
     <control type="label" id="165">
       <left>285</left>
-      <top>720</top>
+      <top>695</top>
       <width>590</width>
-      <height>46</height>
+      <height>44</height>
       <font>font27</font>
       <label />
       <textcolor>$INFO[Window.Property(AppearanceFF484848)]</textcolor>
@@ -1677,7 +1677,7 @@
     </control>
     <control type="image">
       <left>57</left>
-      <top>877</top>
+      <top>845</top>
       <width>830</width>
       <height>2</height>
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table)</visible>
@@ -1685,9 +1685,9 @@
     </control>
     <control type="label" id="166">
       <left>60</left>
-      <top>780</top>
+      <top>752</top>
       <width>170</width>
-      <height>46</height>
+      <height>44</height>
       <font>font27</font>
       <label />
       <textcolor>$INFO[Window.Property(AppearanceFF202020)]</textcolor>
@@ -1696,9 +1696,9 @@
     </control>
     <control type="label" id="167">
       <left>285</left>
-      <top>780</top>
+      <top>752</top>
       <width>320</width>
-      <height>46</height>
+      <height>44</height>
       <font>font32_title</font>
       <label />
       <textcolor>$INFO[Window.Property(AppearanceFF101010)]</textcolor>
@@ -1707,9 +1707,9 @@
     </control>
     <control type="label" id="168">
       <left>615</left>
-      <top>780</top>
+      <top>752</top>
       <width>265</width>
-      <height>46</height>
+      <height>44</height>
       <font>font32_title</font>
       <label />
       <textcolor>$INFO[Window.Property(MontyResultColor4)]</textcolor>
@@ -1718,9 +1718,9 @@
     </control>
     <control type="label" id="169">
       <left>285</left>
-      <top>828</top>
+      <top>798</top>
       <width>590</width>
-      <height>46</height>
+      <height>44</height>
       <font>font27</font>
       <label />
       <textcolor>$INFO[Window.Property(AppearanceFF484848)]</textcolor>
@@ -1729,41 +1729,41 @@
     </control>
     <control type="image">
       <left>42</left>
-      <top>890</top>
+      <top>857</top>
       <width>288</width>
-      <height>46</height>
+      <height>44</height>
       <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleRule)]">appearance-shape.png</texture>
       <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(125) + [String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table)]</visible>
     </control>
     <control type="image">
       <left>45</left>
-      <top>893</top>
+      <top>860</top>
       <width>282</width>
-      <height>40</height>
+      <height>38</height>
       <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleSurface)]">appearance-shape.png</texture>
       <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(125) + [String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table)]</visible>
     </control>
     <control type="image">
       <left>42</left>
-      <top>890</top>
+      <top>857</top>
       <width>288</width>
-      <height>46</height>
+      <height>44</height>
       <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleGold)]">appearance-shape.png</texture>
       <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(125) + [String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table)]</visible>
     </control>
     <control type="image">
       <left>45</left>
-      <top>893</top>
+      <top>860</top>
       <width>282</width>
-      <height>40</height>
+      <height>38</height>
       <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleFocus)]">appearance-shape.png</texture>
       <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(125) + [String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table)]</visible>
     </control>
     <control type="button" id="125">
       <left>42</left>
-      <top>890</top>
+      <top>857</top>
       <width>288</width>
-      <height>46</height>
+      <height>44</height>
       <font>font27</font>
       <label>Previous page</label>
       <textcolor>$INFO[Window.Property(AppearanceFF101010)]</textcolor>
@@ -1780,41 +1780,41 @@
     </control>
     <control type="image">
       <left>614</left>
-      <top>890</top>
+      <top>857</top>
       <width>288</width>
-      <height>46</height>
+      <height>44</height>
       <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleRule)]">appearance-shape.png</texture>
       <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(126) + [String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table)]</visible>
     </control>
     <control type="image">
       <left>617</left>
-      <top>893</top>
+      <top>860</top>
       <width>282</width>
-      <height>40</height>
+      <height>38</height>
       <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleSurface)]">appearance-shape.png</texture>
       <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(126) + [String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table)]</visible>
     </control>
     <control type="image">
       <left>614</left>
-      <top>890</top>
+      <top>857</top>
       <width>288</width>
-      <height>46</height>
+      <height>44</height>
       <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleGold)]">appearance-shape.png</texture>
       <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(126) + [String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table)]</visible>
     </control>
     <control type="image">
       <left>617</left>
-      <top>893</top>
+      <top>860</top>
       <width>282</width>
-      <height>40</height>
+      <height>38</height>
       <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleFocus)]">appearance-shape.png</texture>
       <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(126) + [String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table)]</visible>
     </control>
     <control type="button" id="126">
       <left>614</left>
-      <top>890</top>
+      <top>857</top>
       <width>288</width>
-      <height>46</height>
+      <height>44</height>
       <font>font27</font>
       <label>Next page</label>
       <textcolor>$INFO[Window.Property(AppearanceFF101010)]</textcolor>
@@ -1831,9 +1831,9 @@
     </control>
     <control type="label" id="128">
       <left>330</left>
-      <top>890</top>
+      <top>857</top>
       <width>284</width>
-      <height>46</height>
+      <height>44</height>
       <font>font27</font>
       <label />
       <textcolor>$INFO[Window.Property(AppearanceFF484848)]</textcolor>
@@ -1843,9 +1843,9 @@
     </control>
     <control type="label" id="180">
       <left>615</left>
-      <top>396</top>
+      <top>385</top>
       <width>265</width>
-      <height>46</height>
+      <height>44</height>
       <font>font27</font>
       <label />
       <textcolor>$INFO[Window.Property(AppearanceFF484848)]</textcolor>
@@ -1854,9 +1854,9 @@
     </control>
     <control type="label" id="181">
       <left>615</left>
-      <top>504</top>
+      <top>489</top>
       <width>265</width>
-      <height>46</height>
+      <height>44</height>
       <font>font27</font>
       <label />
       <textcolor>$INFO[Window.Property(AppearanceFF484848)]</textcolor>
@@ -1865,9 +1865,9 @@
     </control>
     <control type="label" id="182">
       <left>615</left>
-      <top>612</top>
+      <top>592</top>
       <width>265</width>
-      <height>46</height>
+      <height>44</height>
       <font>font27</font>
       <label />
       <textcolor>$INFO[Window.Property(AppearanceFF484848)]</textcolor>
@@ -1876,9 +1876,9 @@
     </control>
     <control type="label" id="183">
       <left>615</left>
-      <top>720</top>
+      <top>695</top>
       <width>265</width>
-      <height>46</height>
+      <height>44</height>
       <font>font27</font>
       <label />
       <textcolor>$INFO[Window.Property(AppearanceFF484848)]</textcolor>
@@ -1887,9 +1887,9 @@
     </control>
     <control type="label" id="184">
       <left>615</left>
-      <top>828</top>
+      <top>798</top>
       <width>265</width>
-      <height>46</height>
+      <height>44</height>
       <font>font27</font>
       <label />
       <textcolor>$INFO[Window.Property(AppearanceFF484848)]</textcolor>
@@ -1898,41 +1898,41 @@
     </control>
     <control type="image">
       <left>42</left>
-      <top>953</top>
+      <top>917</top>
       <width>860</width>
-      <height>72</height>
+      <height>69</height>
       <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleRule)]">appearance-shape.png</texture>
       <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(122) + [String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontySingle),true)]</visible>
     </control>
     <control type="image">
       <left>45</left>
-      <top>956</top>
+      <top>920</top>
       <width>854</width>
-      <height>66</height>
+      <height>63</height>
       <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleSurface)]">appearance-shape.png</texture>
       <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(122) + [String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontySingle),true)]</visible>
     </control>
     <control type="image">
       <left>42</left>
-      <top>953</top>
+      <top>917</top>
       <width>860</width>
-      <height>72</height>
+      <height>69</height>
       <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleGold)]">appearance-shape.png</texture>
       <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(122) + [String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontySingle),true)]</visible>
     </control>
     <control type="image">
       <left>45</left>
-      <top>956</top>
+      <top>920</top>
       <width>854</width>
-      <height>66</height>
+      <height>63</height>
       <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleFocus)]">appearance-shape.png</texture>
       <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(122) + [String.IsEqual(Window.Property(MontyView),result) + !String.IsEqual(Window.Property(MontySingle),true)]</visible>
     </control>
     <control type="button" id="122">
       <left>42</left>
-      <top>953</top>
+      <top>917</top>
       <width>860</width>
-      <height>72</height>
+      <height>69</height>
       <font>font32_title</font>
       <label>Back to Monty categories</label>
       <textcolor>$INFO[Window.Property(AppearanceFF101010)]</textcolor>
@@ -1955,41 +1955,41 @@
     </control>
     <control type="image">
       <left>42</left>
-      <top>953</top>
+      <top>917</top>
       <width>500</width>
-      <height>72</height>
+      <height>69</height>
       <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleRule)]">appearance-shape.png</texture>
       <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(129) + [String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true)]</visible>
     </control>
     <control type="image">
       <left>45</left>
-      <top>956</top>
+      <top>920</top>
       <width>494</width>
-      <height>66</height>
+      <height>63</height>
       <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleSurface)]">appearance-shape.png</texture>
       <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(129) + [String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true)]</visible>
     </control>
     <control type="image">
       <left>42</left>
-      <top>953</top>
+      <top>917</top>
       <width>500</width>
-      <height>72</height>
+      <height>69</height>
       <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleGold)]">appearance-shape.png</texture>
       <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(129) + [String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true)]</visible>
     </control>
     <control type="image">
       <left>45</left>
-      <top>956</top>
+      <top>920</top>
       <width>494</width>
-      <height>66</height>
+      <height>63</height>
       <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleFocus)]">appearance-shape.png</texture>
       <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(129) + [String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true)]</visible>
     </control>
     <control type="button" id="129">
       <left>42</left>
-      <top>953</top>
+      <top>917</top>
       <width>500</width>
-      <height>72</height>
+      <height>69</height>
       <font>font32_title</font>
       <label>Back to Monty categories</label>
       <textcolor>$INFO[Window.Property(AppearanceFF101010)]</textcolor>
@@ -2006,41 +2006,41 @@
     </control>
     <control type="image">
       <left>554</left>
-      <top>953</top>
+      <top>917</top>
       <width>348</width>
-      <height>72</height>
+      <height>69</height>
       <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleRule)]">appearance-shape.png</texture>
       <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(127) + [String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true)]</visible>
     </control>
     <control type="image">
       <left>557</left>
-      <top>956</top>
+      <top>920</top>
       <width>342</width>
-      <height>66</height>
+      <height>63</height>
       <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleSurface)]">appearance-shape.png</texture>
       <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + !Control.HasFocus(127) + [String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true)]</visible>
     </control>
     <control type="image">
       <left>554</left>
-      <top>953</top>
+      <top>917</top>
       <width>348</width>
-      <height>72</height>
+      <height>69</height>
       <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleGold)]">appearance-shape.png</texture>
       <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(127) + [String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true)]</visible>
     </control>
     <control type="image">
       <left>557</left>
-      <top>956</top>
+      <top>920</top>
       <width>342</width>
-      <height>66</height>
+      <height>63</height>
       <texture border="26" colordiffuse="$INFO[Window.Property(AppearanceRoleFocus)]">appearance-shape.png</texture>
       <visible>String.IsEqual(Window.Property(AppearanceCustom),true) + Control.HasFocus(127) + [String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true)]</visible>
     </control>
     <control type="button" id="127">
       <left>554</left>
-      <top>953</top>
+      <top>917</top>
       <width>348</width>
-      <height>72</height>
+      <height>69</height>
       <font>font32_title</font>
       <label>Next Race</label>
       <textcolor>$INFO[Window.Property(AppearanceFF101010)]</textcolor>
@@ -2092,108 +2092,108 @@
     </control>
     <control type="image">
       <left>65</left>
-      <top>330</top>
+      <top>322</top>
       <width>55</width>
-      <height>58</height>
+      <height>55</height>
       <aspectratio>keep</aspectratio>
       <texture>$INFO[Window.Property(MontySilk00)]</texture>
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true) + !String.IsEmpty(Window.Property(MontySilk00))</visible>
     </control>
     <control type="image">
       <left>65</left>
-      <top>492</top>
+      <top>477</top>
       <width>55</width>
-      <height>58</height>
+      <height>55</height>
       <aspectratio>keep</aspectratio>
       <texture>$INFO[Window.Property(MontySilk10)]</texture>
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true) + !String.IsEmpty(Window.Property(MontySilk10))</visible>
     </control>
     <control type="image">
       <left>65</left>
-      <top>654</top>
+      <top>632</top>
       <width>55</width>
-      <height>58</height>
+      <height>55</height>
       <aspectratio>keep</aspectratio>
       <texture>$INFO[Window.Property(MontySilk20)]</texture>
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true) + !String.IsEmpty(Window.Property(MontySilk20))</visible>
     </control>
     <control type="image">
       <left>650</left>
-      <top>775</top>
+      <top>747</top>
       <width>46</width>
-      <height>46</height>
+      <height>44</height>
       <aspectratio>keep</aspectratio>
       <texture>$INFO[Window.Property(MontySilk30)]</texture>
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true) + !String.IsEmpty(Window.Property(MontySilk30))</visible>
     </control>
     <control type="image">
       <left>704</left>
-      <top>775</top>
+      <top>747</top>
       <width>46</width>
-      <height>46</height>
+      <height>44</height>
       <aspectratio>keep</aspectratio>
       <texture>$INFO[Window.Property(MontySilk31)]</texture>
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true) + !String.IsEmpty(Window.Property(MontySilk31))</visible>
     </control>
     <control type="image">
       <left>758</left>
-      <top>775</top>
+      <top>747</top>
       <width>46</width>
-      <height>46</height>
+      <height>44</height>
       <aspectratio>keep</aspectratio>
       <texture>$INFO[Window.Property(MontySilk32)]</texture>
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true) + !String.IsEmpty(Window.Property(MontySilk32))</visible>
     </control>
     <control type="image">
       <left>812</left>
-      <top>775</top>
+      <top>747</top>
       <width>46</width>
-      <height>46</height>
+      <height>44</height>
       <aspectratio>keep</aspectratio>
       <texture>$INFO[Window.Property(MontySilk33)]</texture>
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true) + !String.IsEmpty(Window.Property(MontySilk33))</visible>
     </control>
     <control type="image">
       <left>231</left>
-      <top>343</top>
+      <top>335</top>
       <width>50</width>
-      <height>54</height>
+      <height>52</height>
       <aspectratio>keep</aspectratio>
       <texture>$INFO[Window.Property(MontySilk00)]</texture>
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + !String.IsEqual(Window.Property(MontyResults),true) + !String.IsEmpty(Window.Property(MontySilk00)) + !String.IsEqual(Window.Property(MontyResultsSummary),true)</visible>
     </control>
     <control type="image">
       <left>231</left>
-      <top>451</top>
+      <top>438</top>
       <width>50</width>
-      <height>54</height>
+      <height>52</height>
       <aspectratio>keep</aspectratio>
       <texture>$INFO[Window.Property(MontySilk10)]</texture>
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + !String.IsEqual(Window.Property(MontyResults),true) + !String.IsEmpty(Window.Property(MontySilk10)) + !String.IsEqual(Window.Property(MontyResultsSummary),true)</visible>
     </control>
     <control type="image">
       <left>231</left>
-      <top>559</top>
+      <top>541</top>
       <width>50</width>
-      <height>54</height>
+      <height>52</height>
       <aspectratio>keep</aspectratio>
       <texture>$INFO[Window.Property(MontySilk20)]</texture>
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + !String.IsEqual(Window.Property(MontyResults),true) + !String.IsEmpty(Window.Property(MontySilk20)) + !String.IsEqual(Window.Property(MontyResultsSummary),true)</visible>
     </control>
     <control type="image">
       <left>231</left>
-      <top>667</top>
+      <top>644</top>
       <width>50</width>
-      <height>54</height>
+      <height>52</height>
       <aspectratio>keep</aspectratio>
       <texture>$INFO[Window.Property(MontySilk30)]</texture>
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + !String.IsEqual(Window.Property(MontyResults),true) + !String.IsEmpty(Window.Property(MontySilk30)) + !String.IsEqual(Window.Property(MontyResultsSummary),true)</visible>
     </control>
     <control type="image">
       <left>231</left>
-      <top>775</top>
+      <top>747</top>
       <width>50</width>
-      <height>54</height>
+      <height>52</height>
       <aspectratio>keep</aspectratio>
       <texture>$INFO[Window.Property(MontySilk40)]</texture>
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + !String.IsEqual(Window.Property(MontyResults),true) + !String.IsEmpty(Window.Property(MontySilk40)) + !String.IsEqual(Window.Property(MontyResultsSummary),true)</visible>
@@ -2210,9 +2210,9 @@
     </control>
     <control type="label">
       <left>60</left>
-      <top>290</top>
+      <top>284</top>
       <width>557</width>
-      <height>46</height>
+      <height>44</height>
       <font>font32_title</font>
       <label>Meeting / Selection</label>
       <textcolor>$INFO[Window.Property(AppearanceFF101010)]</textcolor>
@@ -2222,9 +2222,9 @@
     </control>
     <control type="label">
       <left>625</left>
-      <top>290</top>
+      <top>284</top>
       <width>255</width>
-      <height>46</height>
+      <height>44</height>
       <font>font32_title</font>
       <label>Result / Paid</label>
       <textcolor>$INFO[Window.Property(AppearanceFF101010)]</textcolor>
@@ -2234,9 +2234,9 @@
     </control>
     <control type="label" id="300">
       <left>60</left>
-      <top>348</top>
+      <top>340</top>
       <width>550</width>
-      <height>43</height>
+      <height>41</height>
       <font>font27</font>
       <label />
       <textcolor>$INFO[Window.Property(AppearanceFF494949)]</textcolor>
@@ -2246,9 +2246,9 @@
     </control>
     <control type="label" id="301">
       <left>120</left>
-      <top>393</top>
+      <top>383</top>
       <width>490</width>
-      <height>48</height>
+      <height>46</height>
       <font>font32_title</font>
       <label />
       <textcolor>$INFO[Window.Property(AppearanceFF101010)]</textcolor>
@@ -2258,9 +2258,9 @@
     </control>
     <control type="label" id="302">
       <left>625</left>
-      <top>348</top>
+      <top>340</top>
       <width>255</width>
-      <height>43</height>
+      <height>41</height>
       <font>font32_title</font>
       <label />
       <textcolor>$INFO[Window.Property(MontyResultColor0)]</textcolor>
@@ -2270,9 +2270,9 @@
     </control>
     <control type="label" id="303">
       <left>625</left>
-      <top>393</top>
+      <top>383</top>
       <width>255</width>
-      <height>48</height>
+      <height>46</height>
       <font>font27</font>
       <label />
       <textcolor>$INFO[Window.Property(AppearanceFF484848)]</textcolor>
@@ -2282,18 +2282,18 @@
     </control>
     <control type="image">
       <left>65</left>
-      <top>390</top>
+      <top>380</top>
       <width>49</width>
-      <height>54</height>
+      <height>52</height>
       <aspectratio>keep</aspectratio>
       <texture>$INFO[Window.Property(MontySilk00)]</texture>
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + String.IsEqual(Window.Property(MontyResults),true) + !String.IsEmpty(Window.Property(MontySilk00))</visible>
     </control>
     <control type="label" id="304">
       <left>60</left>
-      <top>456</top>
+      <top>443</top>
       <width>550</width>
-      <height>43</height>
+      <height>41</height>
       <font>font27</font>
       <label />
       <textcolor>$INFO[Window.Property(AppearanceFF494949)]</textcolor>
@@ -2303,9 +2303,9 @@
     </control>
     <control type="label" id="305">
       <left>120</left>
-      <top>501</top>
+      <top>486</top>
       <width>490</width>
-      <height>48</height>
+      <height>46</height>
       <font>font32_title</font>
       <label />
       <textcolor>$INFO[Window.Property(AppearanceFF101010)]</textcolor>
@@ -2315,9 +2315,9 @@
     </control>
     <control type="label" id="306">
       <left>625</left>
-      <top>456</top>
+      <top>443</top>
       <width>255</width>
-      <height>43</height>
+      <height>41</height>
       <font>font32_title</font>
       <label />
       <textcolor>$INFO[Window.Property(MontyResultColor1)]</textcolor>
@@ -2327,9 +2327,9 @@
     </control>
     <control type="label" id="307">
       <left>625</left>
-      <top>501</top>
+      <top>486</top>
       <width>255</width>
-      <height>48</height>
+      <height>46</height>
       <font>font27</font>
       <label />
       <textcolor>$INFO[Window.Property(AppearanceFF484848)]</textcolor>
@@ -2339,18 +2339,18 @@
     </control>
     <control type="image">
       <left>65</left>
-      <top>498</top>
+      <top>483</top>
       <width>49</width>
-      <height>54</height>
+      <height>52</height>
       <aspectratio>keep</aspectratio>
       <texture>$INFO[Window.Property(MontySilk10)]</texture>
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + String.IsEqual(Window.Property(MontyResults),true) + !String.IsEmpty(Window.Property(MontySilk10))</visible>
     </control>
     <control type="label" id="308">
       <left>60</left>
-      <top>564</top>
+      <top>546</top>
       <width>550</width>
-      <height>43</height>
+      <height>41</height>
       <font>font27</font>
       <label />
       <textcolor>$INFO[Window.Property(AppearanceFF494949)]</textcolor>
@@ -2360,9 +2360,9 @@
     </control>
     <control type="label" id="309">
       <left>120</left>
-      <top>609</top>
+      <top>589</top>
       <width>490</width>
-      <height>48</height>
+      <height>46</height>
       <font>font32_title</font>
       <label />
       <textcolor>$INFO[Window.Property(AppearanceFF101010)]</textcolor>
@@ -2372,9 +2372,9 @@
     </control>
     <control type="label" id="310">
       <left>625</left>
-      <top>564</top>
+      <top>546</top>
       <width>255</width>
-      <height>43</height>
+      <height>41</height>
       <font>font32_title</font>
       <label />
       <textcolor>$INFO[Window.Property(MontyResultColor2)]</textcolor>
@@ -2384,9 +2384,9 @@
     </control>
     <control type="label" id="311">
       <left>625</left>
-      <top>609</top>
+      <top>589</top>
       <width>255</width>
-      <height>48</height>
+      <height>46</height>
       <font>font27</font>
       <label />
       <textcolor>$INFO[Window.Property(AppearanceFF484848)]</textcolor>
@@ -2396,18 +2396,18 @@
     </control>
     <control type="image">
       <left>65</left>
-      <top>606</top>
+      <top>586</top>
       <width>49</width>
-      <height>54</height>
+      <height>52</height>
       <aspectratio>keep</aspectratio>
       <texture>$INFO[Window.Property(MontySilk20)]</texture>
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + String.IsEqual(Window.Property(MontyResults),true) + !String.IsEmpty(Window.Property(MontySilk20))</visible>
     </control>
     <control type="label" id="312">
       <left>60</left>
-      <top>672</top>
+      <top>649</top>
       <width>550</width>
-      <height>43</height>
+      <height>41</height>
       <font>font27</font>
       <label />
       <textcolor>$INFO[Window.Property(AppearanceFF494949)]</textcolor>
@@ -2417,9 +2417,9 @@
     </control>
     <control type="label" id="313">
       <left>120</left>
-      <top>717</top>
+      <top>692</top>
       <width>490</width>
-      <height>48</height>
+      <height>46</height>
       <font>font32_title</font>
       <label />
       <textcolor>$INFO[Window.Property(AppearanceFF101010)]</textcolor>
@@ -2429,9 +2429,9 @@
     </control>
     <control type="label" id="314">
       <left>625</left>
-      <top>672</top>
+      <top>649</top>
       <width>255</width>
-      <height>43</height>
+      <height>41</height>
       <font>font32_title</font>
       <label />
       <textcolor>$INFO[Window.Property(MontyResultColor3)]</textcolor>
@@ -2441,9 +2441,9 @@
     </control>
     <control type="label" id="315">
       <left>625</left>
-      <top>717</top>
+      <top>692</top>
       <width>255</width>
-      <height>48</height>
+      <height>46</height>
       <font>font27</font>
       <label />
       <textcolor>$INFO[Window.Property(AppearanceFF484848)]</textcolor>
@@ -2453,18 +2453,18 @@
     </control>
     <control type="image">
       <left>65</left>
-      <top>714</top>
+      <top>689</top>
       <width>49</width>
-      <height>54</height>
+      <height>52</height>
       <aspectratio>keep</aspectratio>
       <texture>$INFO[Window.Property(MontySilk30)]</texture>
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + String.IsEqual(Window.Property(MontyResults),true) + !String.IsEmpty(Window.Property(MontySilk30))</visible>
     </control>
     <control type="label" id="316">
       <left>60</left>
-      <top>780</top>
+      <top>752</top>
       <width>550</width>
-      <height>43</height>
+      <height>41</height>
       <font>font27</font>
       <label />
       <textcolor>$INFO[Window.Property(AppearanceFF494949)]</textcolor>
@@ -2474,9 +2474,9 @@
     </control>
     <control type="label" id="317">
       <left>120</left>
-      <top>825</top>
+      <top>795</top>
       <width>490</width>
-      <height>48</height>
+      <height>46</height>
       <font>font32_title</font>
       <label />
       <textcolor>$INFO[Window.Property(AppearanceFF101010)]</textcolor>
@@ -2486,9 +2486,9 @@
     </control>
     <control type="label" id="318">
       <left>625</left>
-      <top>780</top>
+      <top>752</top>
       <width>255</width>
-      <height>43</height>
+      <height>41</height>
       <font>font32_title</font>
       <label />
       <textcolor>$INFO[Window.Property(MontyResultColor4)]</textcolor>
@@ -2498,9 +2498,9 @@
     </control>
     <control type="label" id="319">
       <left>625</left>
-      <top>825</top>
+      <top>795</top>
       <width>255</width>
-      <height>48</height>
+      <height>46</height>
       <font>font27</font>
       <label />
       <textcolor>$INFO[Window.Property(AppearanceFF484848)]</textcolor>
@@ -2510,18 +2510,18 @@
     </control>
     <control type="image">
       <left>65</left>
-      <top>822</top>
+      <top>792</top>
       <width>49</width>
-      <height>54</height>
+      <height>52</height>
       <aspectratio>keep</aspectratio>
       <texture>$INFO[Window.Property(MontySilk40)]</texture>
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + String.IsEqual(Window.Property(MontyResults),true) + !String.IsEmpty(Window.Property(MontySilk40))</visible>
     </control>
     <control type="label">
       <left>60</left>
-      <top>290</top>
+      <top>284</top>
       <width>820</width>
-      <height>48</height>
+      <height>46</height>
       <font>font32_title</font>
       <textcolor>$INFO[Window.Property(AppearanceFF101010)]</textcolor>
       <label>Official totals</label>
@@ -2531,9 +2531,9 @@
     </control>
     <control type="label" id="320">
       <left>60</left>
-      <top>370</top>
+      <top>361</top>
       <width>385</width>
-      <height>48</height>
+      <height>46</height>
       <font>font32_title</font>
       <textcolor>$INFO[Window.Property(AppearanceFF101010)]</textcolor>
       <label />
@@ -2543,9 +2543,9 @@
     </control>
     <control type="label" id="321">
       <left>465</left>
-      <top>370</top>
+      <top>361</top>
       <width>410</width>
-      <height>48</height>
+      <height>46</height>
       <font>font32_title</font>
       <textcolor>$INFO[Window.Property(AppearanceFF101010)]</textcolor>
       <label />
@@ -2555,9 +2555,9 @@
     </control>
     <control type="label" id="322">
       <left>60</left>
-      <top>478</top>
+      <top>464</top>
       <width>385</width>
-      <height>48</height>
+      <height>46</height>
       <font>font32_title</font>
       <textcolor>$INFO[Window.Property(AppearanceFF101010)]</textcolor>
       <label />
@@ -2567,9 +2567,9 @@
     </control>
     <control type="label" id="323">
       <left>465</left>
-      <top>478</top>
+      <top>464</top>
       <width>410</width>
-      <height>48</height>
+      <height>46</height>
       <font>font32_title</font>
       <textcolor>$INFO[Window.Property(AppearanceFF101010)]</textcolor>
       <label />
@@ -2579,9 +2579,9 @@
     </control>
     <control type="label" id="324">
       <left>60</left>
-      <top>586</top>
+      <top>567</top>
       <width>385</width>
-      <height>48</height>
+      <height>46</height>
       <font>font32_title</font>
       <textcolor>$INFO[Window.Property(AppearanceFF101010)]</textcolor>
       <label />
@@ -2591,9 +2591,9 @@
     </control>
     <control type="label" id="325">
       <left>465</left>
-      <top>586</top>
+      <top>567</top>
       <width>410</width>
-      <height>48</height>
+      <height>46</height>
       <font>font32_title</font>
       <textcolor>$INFO[Window.Property(AppearanceFF101010)]</textcolor>
       <label />
@@ -2603,9 +2603,9 @@
     </control>
     <control type="label" id="326">
       <left>60</left>
-      <top>694</top>
+      <top>670</top>
       <width>385</width>
-      <height>48</height>
+      <height>46</height>
       <font>font32_title</font>
       <textcolor>$INFO[Window.Property(AppearanceFF101010)]</textcolor>
       <label />
@@ -2615,9 +2615,9 @@
     </control>
     <control type="label" id="327">
       <left>465</left>
-      <top>694</top>
+      <top>670</top>
       <width>410</width>
-      <height>48</height>
+      <height>46</height>
       <font>font32_title</font>
       <textcolor>$INFO[Window.Property(AppearanceFF101010)]</textcolor>
       <label />
@@ -2627,9 +2627,9 @@
     </control>
     <control type="label" id="328">
       <left>60</left>
-      <top>802</top>
+      <top>773</top>
       <width>385</width>
-      <height>48</height>
+      <height>46</height>
       <font>font32_title</font>
       <textcolor>$INFO[Window.Property(AppearanceFF101010)]</textcolor>
       <label />
@@ -2639,15 +2639,54 @@
     </control>
     <control type="label" id="329">
       <left>465</left>
-      <top>802</top>
+      <top>773</top>
       <width>410</width>
-      <height>48</height>
+      <height>46</height>
       <font>font32_title</font>
       <textcolor>$INFO[Window.Property(AppearanceFF101010)]</textcolor>
       <label />
       <aligny>center</aligny>
       <scroll>false</scroll>
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySheet),table) + String.IsEqual(Window.Property(MontyResultsSummary),true)</visible>
+    </control>
+    <control type="image">
+      <left>28</left>
+      <top>998</top>
+      <width>1864</width>
+      <height>65</height>
+      <texture colordiffuse="FF282C30">colors/white.png</texture>
+      <visible>String.IsEqual(Window.Property(MontyNewsTicker),true) + !String.IsEqual(Window.Property(MontyView),full)</visible>
+    </control>
+    <control type="image">
+      <left>28</left>
+      <top>998</top>
+      <width>1864</width>
+      <height>3</height>
+      <texture colordiffuse="FFB79A55">colors/white.png</texture>
+      <visible>String.IsEqual(Window.Property(MontyNewsTicker),true) + !String.IsEqual(Window.Property(MontyView),full)</visible>
+    </control>
+    <control type="label">
+      <left>116</left>
+      <top>1001</top>
+      <width>1755</width>
+      <height>62</height>
+      <font>font27</font>
+      <label>$INFO[Window.Property(MontyNewsText)]</label>
+      <textcolor>FFF5F5F5</textcolor>
+      <aligny>center</aligny>
+      <scroll>true</scroll>
+      <scrollspeed>55</scrollspeed>
+      <scrollsuffix>      |      </scrollsuffix>
+      <visible>String.IsEqual(Window.Property(MontyNewsTicker),true) + !String.IsEqual(Window.Property(MontyView),full)</visible>
+    </control>
+    <control type="image">
+      <left>34</left>
+      <top>1003</top>
+      <width>66</width>
+      <height>56</height>
+      <texture>monty-vision-official.jpg</texture>
+      <aspectratio>keep</aspectratio>
+      <visible>String.IsEqual(Window.Property(MontyNewsTicker),true) + !String.IsEqual(Window.Property(MontyView),full)</visible>
     </control>
   </controls>
 </window>

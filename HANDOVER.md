@@ -1,3 +1,10 @@
+## 2 January 2027: Monty ticker candidate 0.9.1 (ChatGPT)
+
+- Ferg approved continuing and releasing after checks. Explicitly excludes next race and previous result text; Sky already carries them.
+- Draft PR #51 initially failed both package builds because the strict ZIP allowlist was not updated for the ticker module and settings XML. Corrected the allowlist, preserved strict validation, added a synthetic-feed native scroll and fullscreen regression test, and bumped skin/setup versions to 0.9.1/0.1.34. Retain 0.9.0/0.1.33 rollback ZIPs, pinned to the previously verified live downloads.
+- No home runner, model, auth, capture or racing-selection changes. No paid services or extra Monty credits.
+- Do not report published until both candidate package/runtime checks are green and live Pages publication verifies. Android and live source connectivity are not guaranteed by synthetic fixtures.
+
 # Handover log
 
 Newest first. Every AI that changes Blinkie adds an entry here before finishing (see [AGENTS.md](AGENTS.md)).

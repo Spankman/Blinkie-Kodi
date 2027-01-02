@@ -242,9 +242,9 @@ def validate_setup_package(package):
     # Explicit allowlist: the runtime depends on Monty as well as the
     # pre-existing setup modules. Never accept arbitrary new packaged files.
     modules = ("default.py", "channelinfo.py", "health.py", "duplicates.py",
-               "smart.py", "lineup.py", "monty.py", "monty_silks.py", "racing_sources.py", "appearance.py", "transfer.py")
+               "smart.py", "lineup.py", "monty.py", "monty_silks.py", "racing_sources.py", "appearance.py", "transfer.py", "news_ticker.py")
     expected = {f"{SETUP_ID}/{name}" for name in
-                ("addon.xml", *modules, "resources/blinkie-live-tv-back.xml",
+                ("addon.xml", *modules, "resources/settings.xml", "resources/blinkie-live-tv-back.xml",
                  "resources/skins/default/1080i/MontyDashboard.xml",
                  "resources/skins/default/1080i/MontyPairing.xml", "resources/skins/default/1080i/Appearance.xml")}
     media = ("appearance-shape.png", "monty-pairing-qr.png", "monty-card.png", "monty-card-focus.png", *(f"monty-icon-{i}.png" for i in range(10)))
@@ -284,6 +284,12 @@ def validate_setup_package(package):
                 for i in range(150,170)), "Monty native table cells missing")
     require(menu.find("./controls/control[@type='label'][@id='139']") is not None,
             "Monty next-race countdown control missing")
+    ticker = [c for c in menu.findall("./controls/control[@type='label']") if c.findtext("label") == "$INFO[Window.Property(MontyNewsText)]"]
+    require(len(ticker) == 1 and ticker[0].findtext("scroll") == "true", "Monty scrolling ticker missing")
+    require(any(c.findtext("texture") == "monty-vision-official.jpg" and c.findtext("left") == "34"
+                for c in menu.findall("./controls/control[@type='image']")), "Monty ticker logo missing")
+    settings = ET.fromstring(package.read(f"{SETUP_ID}/resources/settings.xml"))
+    require(settings.find(".//setting[@id='monty_news_ticker']") is not None, "Monty ticker setting missing")
     keymap = ET.fromstring(package.read(f"{SETUP_ID}/resources/blinkie-live-tv-back.xml"))
     require(keymap.tag == "keymap" and [child.tag for child in keymap] == ["FullscreenLiveTV"],
             "Back keymap must apply only to full-screen live TV")
