@@ -50,7 +50,7 @@ NEARBY = ("yeppoon", "capricorn", "central coast", "fitzroy", "keppel", "rockham
 DULL = re.compile(r"court list|weather (report|forecast)|air quality|\btides?\b|funeral notice|for sale|real estate|horoscope|race (tips|results)", re.I)
 
 RESULT = re.compile(r"\b(beats?|defeats|defeated|stops|stopped|knocks? out|knocked out|outpoints?|outpointed|outclass(es|ed)|retains|dethrones|finishes|shuts out|loses to|KO.?s|TKO.?s|draw in|claims world title|wins .*(title|belt|decision))\b", re.I)
-NOT_RESULT = re.compile(r"\b(could|would|will|should|if|how|why|when|who|can|ever|best|of the year|20\d\d|predict\w*|odds|preview|says?|claims he|MMA|UFC|Rizin|kickbox\w*|\?)", re.I)
+NOT_RESULT = re.compile(r"\b(could|would|will|should|if|how|why|when|who|can|ever|best|of the year|20\d\d|predict\w*|odds|preview|says?|claims he|MMA|UFC|Rizin|kickbox\w*|boxing day|police|vehicles?|drivers?)\b|\?", re.I)
 
 
 def fetch(url):
@@ -174,7 +174,7 @@ def event(league, home, away, state, detail, when, now, cricket=False):
     if not scored or off:
         return (1, "{}: {} v {}, {}".format(league, home[0], away[0], detail.lower())) if off else None
     if cricket:
-        text = " v ".join((name + " " + str(score)).strip() for name, score in (home, away))
+        text = " v ".join((name + " " + (re.sub(r", target \d+", "", str(score)) if state == "post" else str(score))).strip() for name, score in (home, away))
     else:
         text = "{} {}, {} {}".format(home[0], home[1], away[0], away[1])
     ending = "" if cricket and state == "in" else " (" + ("full time" if state == "post" and not cricket else detail) + ")"

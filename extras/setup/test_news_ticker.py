@@ -73,16 +73,17 @@ class TickerTests(unittest.TestCase):
 
     def test_boxing_is_results_only_and_each_bout_once(self):
         data = rss(("Gaballo stops Ioka in one round - Panay News", 1), ("Reymart Gaballo beats Kazuto Ioka by stoppage - Inquirer", 2), ("Tszyu on beating Lara - BN24", 2),
-                   ("Could Tszyu beat Lara? - Fox Sports", 2), ("Dzambekov wins 2026 Knockout of the Year - CBS", 3), ("Opetaia defeats Smith on points - Fox Sports", 4), ("Old beats News - X", 99))
+                   ("Could Tszyu beat Lara? - Fox Sports", 2), ("Dzambekov wins 2026 Knockout of the Year - CBS", 3), ("Opetaia defeats Smith on points - Fox Sports", 4), ("Old beats News - X", 99),
+                   ("400 vehicles stopped during Boxing Day checks - Tribune", 1))
         self.assertEqual(n.bouts(data, NOW), ["Gaballo stops Ioka in one round (Panay News)", "Opetaia defeats Smith on points (Fox Sports)"])
 
     def test_last_nights_results_are_kept_once(self):
-        game = match("post", ("Heat", "159/2"), ("Hurricanes", "155/7"), -19, "Result", summary="Heat won by 8 wkts")
+        game = match("post", ("Heat", "159/2 (17.4/20 ov, target 156)"), ("Hurricanes", "155/7"), -19, "Result", summary="Heat won by 8 wkts")
         def get(url):
             if "cricket/8044" in url: return board(game) if "dates=20270101" in url else board()
             return b'{"sports": []}' if url == n.CRICKET else board()
         feeds = n.Feeds(get, lambda: NOW)
-        self.assertEqual(n.scores(feeds), [(1, "BBL: Heat 159/2 v Hurricanes 155/7 (Heat won by 8 wkts)")])
+        self.assertEqual(n.scores(feeds), [(1, "BBL: Heat 159/2 (17.4/20 ov) v Hurricanes 155/7 (Heat won by 8 wkts)")])
 
     def test_only_the_owners_sports(self):
         self.assertFalse(any(x in path for _, path in n.LEAGUES for x in ("soccer", "basketball", "tennis")))
