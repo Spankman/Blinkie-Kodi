@@ -1215,6 +1215,8 @@ def launch():
             from appearance import PREFIX
             self.custom_appearance=xbmc.getCondVisibility("Skin.HasSetting("+PREFIX+"Custom)")
             self.setProperty("AppearanceCustom","true" if self.custom_appearance else "false")
+            style=xbmc.getInfoLabel("Skin.String("+PREFIX+"Style)") if self.custom_appearance else "classic"
+            self.setProperty("AppearanceTicker",{"signature":"FF3D1B2A","coastal":"FF153F39","grandstand":"FF14263A","trackside":"FF0C402B"}.get(style,"FF282C30"))
             self.setProperty("AppearanceOriginalTileTint","00FFFFFF" if self.custom_appearance else "FFFFFFFF")
             for role in ("Gold","Rule","Focus","Surface"):
                 self.setProperty("AppearanceRole"+role,xbmc.getInfoLabel("Skin.String("+PREFIX+role+")") if self.custom_appearance else "FFFFFFFF")
