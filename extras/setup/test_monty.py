@@ -238,6 +238,30 @@ class TestMonty(unittest.TestCase):
         self.assertEqual(m.confidence_arrow("best",{"classification":"PROVISIONAL"}),"→")
         self.assertEqual(m.confidence_arrow("blackbook",{}),"")
 
+    def test_single_race_confidence_is_exact_runner_and_model_only(self):
+        race = {"meeting": "Fixture", "race": "1"}
+        best = dict(number="1", horse="Correct", odds=4.0)
+        rough = dict(number="2", horse="Rough", odds=12.0)
+        a = dict(race, model="V6", status="SCORED", bet_type="WIN", run_id="run",
+                 captured_at=DAY+"T02:00:00Z", classification="RESEARCH ONLY",
+                 selections=[best], roughies=[rough],
+                 ranked=[dict(best, confidence_arrow="↑"), dict(rough, probability=.08)])
+        race["assessments"] = [a]
+        ar = MagicMock(day=DAY)
+        ar.ledger.return_value = {"picks": [], "runs": []}
+        cards = m.single_race_slip(ar, race)[2]
+        self.assertTrue(cards[0][0].startswith("↑"))
+        self.assertTrue(cards[2][0].startswith("↓"))
+        # Neither a different horse with the same number nor different quote
+        # can lend its confidence to a selection.
+        a["ranked"] = [dict(best, horse="Wrong", arrow="↑"), dict(rough, odds=15, probability=.08)]
+        cards = m.single_race_slip(ar, race)[2]
+        self.assertTrue(cards[0][0].startswith("#1"))
+        self.assertIn("Confidence not published", cards[0][1])
+        self.assertIn("Confidence not published", cards[2][1])
+        self.assertEqual(m.confidence_arrow("best", {"arrow":"↓", "qualification":"STANDARD"}), "↓")
+        self.assertEqual(m.confidence_arrow("best", {"arrow":"bogus"}), "")
+
     def test_next_race_scheduled_and_country_filtered(self):
         now=dt.datetime.fromisoformat(DAY+"T01:00:00+00:00")
         a=MagicMock(day=DAY)
@@ -422,3 +446,4 @@ class TestMonty(unittest.TestCase):
         for b in buttons:
             for d in ("onleft","onright","onup","ondown"):
                 self.assertIn(b.findtext(d),ids)
+

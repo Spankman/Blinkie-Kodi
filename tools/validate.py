@@ -284,8 +284,9 @@ def validate_setup_package(package):
                 for i in range(150,170)), "Monty native table cells missing")
     require(menu.find("./controls/control[@type='label'][@id='139']") is not None,
             "Monty next-race countdown control missing")
-    ticker = [c for c in menu.findall("./controls/control[@type='label']") if c.findtext("label") == "$INFO[Window.Property(MontyNewsText)]"]
-    require(len(ticker) == 1 and ticker[0].findtext("scroll") == "true", "Monty scrolling ticker missing")
+    ticker = [c for c in menu.findall("./controls/control[@type='fadelabel']") if c.findtext("label") == "$INFO[Window.Property(MontyNewsText)]"]
+    require(len(ticker) == 1 and ticker[0].findtext("scroll") == "true"
+            and ticker[0].findtext("scrollout") == "true" and len(ticker[0].findall("label")) == 2, "Monty repeating ticker missing")
     require(any(c.findtext("texture") == "monty-vision-official.jpg" and c.findtext("left") == "34"
                 for c in menu.findall("./controls/control[@type='image']")), "Monty ticker logo missing")
     settings = ET.fromstring(package.read(f"{SETUP_ID}/resources/settings.xml"))
@@ -413,4 +414,5 @@ if __name__ == "__main__":
     parser.add_argument("--publish", action="store_true")
     args = parser.parse_args()
     main(args.output, args.release, args.publish)
+
 

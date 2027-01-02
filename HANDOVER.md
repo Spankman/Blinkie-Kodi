@@ -1,3 +1,11 @@
+## 2 January 2027: Continuous Monty ticker and confidence fix (ChatGPT)
+
+- Candidate 0.9.2 / setup 0.1.36, not yet published. Ferg reported ticker stopping, requested Public Monty Selections heading and missing arrows.
+- Kodi Omega source confirms ordinary label has a two-cycle cap; use native fade label with two repeating entries, retaining feed refresh at ten minutes and production speed 55 px/s. Native lab accelerates only the extracted test copy to 220 px/s and checks unchanged text still moves after 100 seconds.
+- Prefer published confidence arrow; enrich only from same assessment, exact horse/number and quote, never cross-engine or cross-run. Saved picks from #52 retain low arrow. Unknown confidence is explicitly identified on single-race cards. No selection creation or new credentials/costs.
+- Base is #52 (0.1.35), live deployment run 53231516275 verified. Prior skin 0.9.1/setup 0.1.35 preserved on next deployment via ZIP/manifest validation (previous hashes not available).
+- Local tests: 32 Monty and 8 ticker synthetic tests passed. Require GitHub package + native runtime before merging/publishing; do not claim Android testing. No home runner, full-screen playback or channel database change.
+
 ## 2 January 2027: every one-race card is filled (Claude)
 
 - **Version:** setup add-on 0.1.35. The skin stays 0.9.1. **Not published until Ferg says yes.**
@@ -86,3 +94,4 @@ Copy this for each entry:
 ## Up to 1 January 2027 (ChatGPT)
 
 Blinkie up to skin 0.8.9 was built before this log existed. See the closed pull requests, `README.md` and issue #1.
+

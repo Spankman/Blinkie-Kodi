@@ -4,6 +4,7 @@ from pathlib import Path
 import sys
 import threading
 import unittest
+from unittest.mock import patch
 import xml.etree.ElementTree as ET
 
 sys.path.insert(0, str(Path(__file__).parent / "script.blinkie.setup"))
@@ -34,9 +35,28 @@ class TickerTests(unittest.TestCase):
     def test_stop(self):
         stop=threading.Event();stop.set()
         self.assertEqual(n.collect(stop,lambda u:self.fail(),NOW),"")
+    def test_refresh_keeps_same_text_stable_and_updates_changed_feed(self):
+        stop=threading.Event()
+        published=[]
+        def wait(seconds):
+            self.assertEqual(seconds,600)
+            if len(published)==2:
+                stop.set()
+        with patch.object(stop,"wait",side_effect=wait), patch.object(n,"collect",side_effect=["first","first","updated"]):
+            n.run(stop,published.append)
+        self.assertEqual(published,["first","updated"])
+
     def test_geometry(self):
         root=ET.parse(Path(__file__).parent/"script.blinkie.setup/resources/skins/default/1080i/MontyDashboard.xml").getroot()
         ctrls=root.find("controls")
+        ticker=[c for c in ctrls if c.findtext("label")=="$INFO[Window.Property(MontyNewsText)]"]
+        self.assertEqual(len(ticker),1)
+        self.assertEqual(ticker[0].get("type"),"fadelabel")
+        self.assertEqual(len(ticker[0].findall("label")),2)
+        self.assertEqual(ticker[0].findtext("scrollout"),"true")
+        self.assertEqual(ticker[0].findtext("pauseatend"),"0")
+        self.assertEqual(ticker[0].findtext("scrollspeed"),"55")
+        self.assertTrue(any(c.findtext("label")=="Smart Tipping Slip  |  Public Monty Selections" for c in ctrls))
         strip=[c for c in ctrls if "MontyNewsTicker" in c.findtext("visible","") and c.findtext("top")=="998"]
         self.assertEqual(len(strip),2)
         for c in ctrls:
@@ -47,3 +67,4 @@ class TickerTests(unittest.TestCase):
         self.assertTrue(all("full" in c.findtext("visible","") for c in logos))
 
 if __name__=="__main__": unittest.main()
+
