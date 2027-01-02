@@ -269,6 +269,25 @@ def inject_synthetic_monty():
 '''
     addon.write_text(src.replace("def launch():", helper+"def launch():",1))
 
+def inject_synthetic_news():
+    # Only the extracted lab copy is changed. No network, real or private news.
+    addon=ADDONS/"script.blinkie.setup"/"news_ticker.py"
+    with addon.open("a") as f:
+        f.write("""
+def _lab_news_fetch(url):
+    now=dt.datetime.now(dt.timezone.utc)
+    if url == WEATHER:
+        local=now.astimezone(dt.timezone(dt.timedelta(hours=10)))
+        return json.dumps({"current":{"time":local.strftime("%Y-%m-%dT%H:%M"),"temperature_2m":28,"weather_code":2},"daily":{"time":[local.date().isoformat()],"temperature_2m_min":[22],"temperature_2m_max":[30]}}).encode()
+    stamp=email.utils.format_datetime(now)
+    label="Synthetic Australian news headline" if url == NEWS else "Synthetic Australian sporting headline"
+    return ("<rss><channel><item><title>"+label+"</title><pubDate>"+stamp+"</pubDate></item></channel></rss>").encode()
+_lab_news_run=run
+def run(stop,publish):
+    return _lab_news_run(stop,publish,get=_lab_news_fetch)
+""")
+
+
 def inject_synthetic_cleanup():
     # Native PVR playback is real; substitute only the provider identity adapter.
     # Production mutation safety is tested separately with offline fake providers.
@@ -284,6 +303,7 @@ def inject_synthetic_cleanup():
 def run():
     folder=prepare()
     inject_synthetic_monty()
+    inject_synthetic_news()
     inject_synthetic_cleanup()
     class Handler(http.server.SimpleHTTPRequestHandler):
         def __init__(self,*a,**k): super().__init__(*a,directory=str(folder),**k)
@@ -493,11 +513,27 @@ def run():
         rpc("Input.Select")
         current=eventually(focused,lambda value:value=="RMA",seconds=25)
         check("monty_dashboard_runtime_focus",current=="RMA",current)
+        def ticker_text():
+            return rpc("XBMC.GetInfoLabels",{"labels":["Window.Property(MontyNewsText)"]}).get("Window.Property(MontyNewsText)","")
+        value=eventually(ticker_text,lambda v:"Synthetic Australian news headline" in v and "Yeppoon" in v and "Synthetic Australian sporting headline" in v,seconds=20)
+        check("monty_ticker_fixture_feeds",bool(value),value[:250])
         shot=RESULTS/"monty-dashboard.png"
         subprocess.run(["import","-window","root",str(shot)],check=True,timeout=15)
         rgb=subprocess.check_output(["convert",str(shot),"-depth","8","rgb:-"],timeout=15)
         gold=sum(1 for i in range(0,len(rgb),3) if 150<=rgb[i]<=205 and 105<=rgb[i+1]<=170 and 40<=rgb[i+2]<=105 and rgb[i]>rgb[i+1]+15 and rgb[i+1]>rgb[i+2]+25)
         check("monty_metallic_gold_visible",gold>1000,gold)
+        ticker_crop=f"{1740*hw//1920}x{52*hh//1080}+{116*hw//1920}+{1004*hh//1080}"
+        def ticker_pixels(path):
+            return subprocess.check_output(["convert",str(path),"-crop",ticker_crop,"+repage","-depth","8","rgb:-"],timeout=15)
+        first=ticker_pixels(shot)
+        dark=sum(1 for i in range(0,len(first),3) if max(first[i:i+3])<65)/(len(first)//3)
+        check("monty_ticker_dark_strip",dark>.65,round(dark,3))
+        time.sleep(3)
+        ticker_shot=RESULTS/"monty-ticker-scroll.png"
+        subprocess.run(["import","-window","root",str(ticker_shot)],check=True,timeout=15)
+        second=ticker_pixels(ticker_shot)
+        changed=sum(a!=b for a,b in zip(first,second))/len(first)
+        check("monty_ticker_scroll_moves",changed>.015,round(changed,3))
         rpc("Input.Select")
         current=eventually(focused,lambda value:value=="Cancel",seconds=20)
         check("monty_pairing_cancel_focus",current=="Cancel",current)
@@ -586,6 +622,9 @@ def run():
         raw=subprocess.check_output(["convert",str(full_shot),"-depth","8","rgb:-"],timeout=15)
         colorful=sum(1 for i in range(0,len(raw),3) if max(raw[i:i+3])-min(raw[i:i+3])>80)/(len(raw)//3)
         check("monty_enlarged_video",colorful>.5,round(colorful,3))
+        fullscreen_strip=ticker_pixels(full_shot)
+        dark=sum(1 for i in range(0,len(fullscreen_strip),3) if max(fullscreen_strip[i:i+3])<65)/(len(fullscreen_strip)//3)
+        check("monty_ticker_hidden_in_fullscreen",dark<.65,round(dark,3))
         rpc("Input.Back")
         current=eventually(focused,lambda value:value=="Enlarge video",seconds=15)
         check("monty_return_from_enlarged",current=="Enlarge video",current)

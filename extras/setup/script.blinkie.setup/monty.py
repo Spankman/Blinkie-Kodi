@@ -1115,7 +1115,13 @@ def launch():
                 import news_ticker
                 self.news_stop=threading.Event()
                 self.news_worker=None
-                if xbmcaddon.Addon().getSettingBool("monty_news_ticker"):
+                # Legacy settings schema is supported by Omega; fail safely
+                # on an older/missing setting rather than preventing Monty opening.
+                try:
+                    news_enabled=xbmcaddon.Addon().getSetting("monty_news_ticker").lower() != "false"
+                except Exception:
+                    news_enabled=True
+                if news_enabled:
                     self.setProperty("MontyNewsTicker","true")
                     self.setProperty("MontyNewsText","Loading Australian news, weather and sport…")
                     self.news_worker=threading.Thread(

@@ -8,7 +8,16 @@ how Kodi looks and includes an optional first-run Live TV setup. Existing
 add-ons, libraries and TV configuration are not replaced.
 
 
-## Blinkie 0.9.0 / setup 0.1.33 — transfer candidate (not released)
+## Blinkie 0.9.1 / setup 0.1.34 — owner-approved ticker candidate
+
+- Cumulative update: includes the 0.9.0 backup/restore and all earlier features. Existing user settings are retained by normal Kodi add-on updates.
+- Fixed Monty logo at the bottom left; native right-to-left Australian news, Yeppoon weather and sport headline ticker. No race results/next-race text (Sky already displays them).
+- Optional toggle in Blinkie Live TV Setup settings; enlarged Sky video stays free of the ticker.
+- Read-only public feeds refresh every ten minutes, independently of Monty, and fail individually without fabricating stories or race selections. No new Monty credits or permissions.
+- Personal-use sources: SBS Australian news RSS, Guardian Australia sport RSS, Open-Meteo weather (town-level forecast). No live sports score feed or official warning feed is bundled.
+- The package allowlist includes only the additional ticker module and setting; the native runtime lab exercises scrolling using synthetic fixtures. Live provider availability and Android rendering are separate checks. Release only after package/runtime checks and verified Pages publication.
+
+## Blinkie 0.9.0 / setup 0.1.33 — transfer release
 
 Ferg wanted to move his existing Android Kodi installation to another box without repeating the channel cleanup. The Home page now has full-size **Backup** and **Restore** tiles below Power and Appearance, with matching large focus cards and icons. The menu is a scrollable two-column list; no reduction to the existing tile size. Kodi 21.2 runtime navigation is an acceptance gate.
 
