@@ -106,7 +106,7 @@ def collect(stop, get=fetch, now=None):
                 result.append(tag + "  ·  " + item + ("  (" + source + ")" if source else ""))
         else:
             result.append(tag + "  ·  Feed temporarily unavailable")
-    return "      ◆      ".join(result)
+    return "      |      ".join(result)
 
 
 def run(stop, publish, get=fetch, interval=REFRESH):

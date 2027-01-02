@@ -2676,7 +2676,7 @@
       <aligny>center</aligny>
       <scroll>true</scroll>
       <scrollspeed>55</scrollspeed>
-      <scrollsuffix>      ◆      </scrollsuffix>
+      <scrollsuffix>      |      </scrollsuffix>
       <visible>String.IsEqual(Window.Property(MontyNewsTicker),true) + !String.IsEqual(Window.Property(MontyView),full)</visible>
     </control>
     <control type="image">
