@@ -17,7 +17,7 @@ from setup_skin import apply_setup
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "docs"
-VERSION = "0.9.4"
+VERSION = "0.9.5"
 REPOSITORY_VERSION = "0.2.1"
 REPOSITORY_URL = "https://spankman.github.io/Blinkie-Kodi/"
 REPOSITORY_INDEX = f"catalogue-{REPOSITORY_VERSION}/addons.xml"

@@ -275,24 +275,23 @@ def inject_synthetic_monty():
 def inject_synthetic_news():
     # Only the extracted lab copy is changed. No network, real or private news.
     addon=ADDONS/"script.blinkie.setup"/"news_ticker.py"
-    # Speed up only the extracted lab control, to observe several full circuits.
-    # The packaged production control retains 55 px/s.
-    dashboard=addon.parent/"resources/skins/default/1080i/MontyDashboard.xml"
-    xml=dashboard.read_text()
-    start=xml.index('<control type="fadelabel">')
-    end=xml.index('</control>',start)
-    assert "MontyNewsText" in xml[start:end]
-    dashboard.write_text(xml[:start]+xml[start:end].replace("<scrollspeed>55</scrollspeed>","<scrollspeed>220</scrollspeed>")+xml[end:])
+    # Runs at the real speed: the strips change on a timer that depends on it.
     with addon.open("a") as f:
         f.write("""
 def _lab_news_fetch(url):
     now=dt.datetime.now(dt.timezone.utc)
     if url == WEATHER:
-        local=now.astimezone(dt.timezone(dt.timedelta(hours=10)))
-        return json.dumps({"current":{"time":local.strftime("%Y-%m-%dT%H:%M"),"temperature_2m":28,"weather_code":2},"daily":{"time":[local.date().isoformat()],"temperature_2m_min":[22],"temperature_2m_max":[30]}}).encode()
-    stamp=email.utils.format_datetime(now)
-    label="Synthetic Australian news headline" if url == NEWS else "Synthetic Australian sporting headline"
-    return ("<rss><channel><item><title>"+label+"</title><pubDate>"+stamp+"</pubDate></item></channel></rss>").encode()
+        days=[(now.astimezone(BRISBANE).date()+dt.timedelta(days=i)).isoformat() for i in (0,1)]
+        return json.dumps({"current":{"time":now.astimezone(BRISBANE).strftime("%Y-%m-%dT%H:%M"),"temperature_2m":28,"weather_code":2,"wind_gusts_10m":20},"daily":{"time":days,"weather_code":[2,61],"temperature_2m_min":[22,21],"temperature_2m_max":[30,29],"precipitation_probability_max":[20,60]}}).encode()
+    if url == CRICKET:
+        return b'{"sports":[]}'
+    if url.startswith(SCORES.split("{}")[0]):
+        team=lambda side,name,score: {"homeAway":side,"score":score,"team":{"displayName":name,"shortDisplayName":name}}
+        kind={"type":{"state":"in","shortDetail":"45'","description":"Live"}}
+        return json.dumps({"events":[{"date":now.isoformat(),"status":kind,"competitions":[{"competitors":[team("home","Synthetic Home","2"),team("away","Synthetic Away","1")]}]}] if "rugby-league" in url else []}).encode()
+    label="Synthetic Australian sporting headline" if url == SPORT else "Synthetic Australian news headline"
+    if url in (YEPPOON,MOUNT_ISA): label="Synthetic local headline - Example Paper"
+    return ("<rss><channel><item><title>"+label+"</title><pubDate>"+email.utils.format_datetime(now)+"</pubDate></item></channel></rss>").encode()
 _lab_news_run=run
 def run(stop,publish):
     return _lab_news_run(stop,publish,get=_lab_news_fetch)
@@ -526,8 +525,8 @@ def run():
         check("monty_dashboard_runtime_focus",current=="RMA",current)
         def ticker_text():
             return rpc("XBMC.GetInfoLabels",{"labels":["Window.Property(MontyNewsText)"]}).get("Window.Property(MontyNewsText)","")
-        value=eventually(ticker_text,lambda v:"Synthetic Australian news headline" in v and "Yeppoon" in v and "Synthetic Australian sporting headline" in v,seconds=20)
-        check("monty_ticker_fixture_feeds",bool(value),value[:250])
+        value=eventually(ticker_text,lambda v:"Yeppoon 28" in v or "Synthetic" in v,seconds=20)
+        check("monty_ticker_starts",bool(value),value[:250])
         shot=RESULTS/"monty-dashboard.png"
         subprocess.run(["import","-window","root",str(shot)],check=True,timeout=15)
         rgb=subprocess.check_output(["convert",str(shot),"-depth","8","rgb:-"],timeout=15)
@@ -545,20 +544,23 @@ def run():
         ticker_second_pixels=ticker_pixels(ticker_shot)
         changed=sum(a!=b for a,b in zip(ticker_first_pixels,ticker_second_pixels))/len(ticker_first_pixels)
         check("monty_ticker_scroll_moves",changed>.015,round(changed,3))
-        # A normal Kodi label stops after two loops. At 220px/s, the
-        # bounded synthetic feed has completed several circuits by 100s.
-        # Assert that the *unchanged* feed is still visibly moving.
-        phase("monty_ticker_repeat")
-        time.sleep(100)
-        late=[]
-        for i in range(4):
-            late_shot=RESULTS/f"monty-ticker-loop-{i}.png"
-            subprocess.run(["import","-window","root",str(late_shot)],check=True,timeout=15)
-            late.append(ticker_pixels(late_shot))
-            time.sleep(2)
-        changes=[sum(a!=b for a,b in zip(x,y))/len(x) for x,y in zip(late,late[1:])]
-        check("monty_ticker_moves_after_multiple_loops",sum(c>.015 for c in changes)>=2,[round(c,3) for c in changes])
-        check("monty_ticker_same_feed_still_active",ticker_text()==value)
+        # Each section is its own strip. Watch long enough to see them change, each one moving.
+        phase("monty_ticker_sections")
+        seen,moving=set(),[]
+        until=time.monotonic()+150
+        while time.monotonic()<until:
+            text=ticker_text()
+            seen.update(w for w in ("Yeppoon 28","Synthetic Australian news headline","Synthetic Australian sporting headline","Synthetic local headline","LIVE") if w in text)
+            if len(seen)==5 and len(moving)>=4: break
+            pair=[]
+            for i in range(2):
+                late_shot=RESULTS/f"monty-ticker-loop-{i}.png"
+                subprocess.run(["import","-window","root",str(late_shot)],check=True,timeout=15)
+                pair.append(ticker_pixels(late_shot))
+                time.sleep(1)
+            moving.append(sum(a!=b for a,b in zip(*pair))/len(pair[0]))
+        check("monty_ticker_shows_every_section",len(seen)==5,sorted(seen))
+        check("monty_ticker_keeps_moving",sum(x>.015 for x in moving)>=len(moving)*.6,[round(x,3) for x in moving])
         rpc("Input.Select")
         current=eventually(focused,lambda value:value=="Cancel",seconds=20)
         check("monty_pairing_cancel_focus",current=="Cancel",current)

@@ -63,7 +63,7 @@ class RaceScreen(unittest.TestCase):
         self.window.race_checked = float("-inf")
         self.focus.clear()
 
-    def jump(self, seconds=31):
+    def jump(self, seconds=61):
         """Make the race on screen have jumped this long ago."""
         start = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(seconds=seconds)).isoformat()
         self.window.current_race["scheduled_start"] = start
@@ -78,9 +78,9 @@ class RaceScreen(unittest.TestCase):
         self.assertIn("Fixture 2", self.labels[131])
         self.assertEqual(self.focus, [])
 
-    def test_holds_for_30_seconds_but_the_button_still_works(self):
+    def test_holds_for_a_minute_but_the_button_still_works(self):
         self.open_first(race(1, 5), race(2, 10))
-        self.jump(25); self.window.follow_race()
+        self.jump(55); self.window.follow_race()
         self.assertTrue(self.labels[120].startswith("Fixture Park Race 1"))
         self.window.mode = "result"
         self.window.onClick(127)
@@ -155,6 +155,11 @@ class Layout(unittest.TestCase):
                 continue
             inside = x < 1890 and x + w > 690 and y < 845 and y + h > 170
             self.assertFalse(inside, (c.get("type"), c.get("id"), x, y, w, h))
+
+    def test_every_box_is_drawn_like_the_race_boxes(self):
+        textures = [c.findtext("texture") or "" for c in self.controls]
+        self.assertFalse([t for t in textures if "appearance-shape" in t])
+        self.assertEqual(sum("AppearanceCardFocus" in t for t in textures), 19)
 
     def test_the_whole_bottom_row_lines_up(self):
         boxes = [self.box(c) for c in self.controls if c.get("id") in ("110", "111", "112", "113", "122", "127", "129")]
