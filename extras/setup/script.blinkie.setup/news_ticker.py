@@ -18,7 +18,9 @@ import xml.etree.ElementTree as ET
 TOP = "https://www.abc.net.au/news/feed/10719986/rss.xml"
 JUST_IN = "https://www.abc.net.au/news/feed/51120/rss.xml"
 NEWS = "https://www.sbs.com.au/news/topic/australia/feed"
-AUSTRALIA = "https://www.theguardian.com/australia-news/rss"
+# Owner's choice, 2 Jan 2027, in place of the Guardian. 2GB, 4BC and Sky News Australia have no feed that answers.
+AUSTRALIAN = "https://news.google.com/rss/search?q=site:theaustralian.com.au/nation%20when:1d&hl=en-AU&gl=AU&ceid=AU:en"
+COURIER_MAIL = "https://news.google.com/rss/search?q=site:couriermail.com.au/news/queensland%20when:1d&hl=en-AU&gl=AU&ceid=AU:en"
 WORLD, WORLD_2 = "https://www.gbnews.com/feeds/news/world.rss", "https://moxie.foxnews.com/google-publisher/world.xml"      # owner's choice, 2 Jan 2027
 SPORT = "https://www.abc.net.au/news/feed/2942460/rss.xml"
 WARNINGS = "https://www.bom.gov.au/fwo/IDZ00056.warnings_qld.xml"
@@ -152,7 +154,7 @@ def local(data, now):
     out = []
     for _, title in entries(data, now, 7 * 24 * HOUR):
         headline, _, source = title.rpartition(" - ")
-        if headline and not DULL.search(headline) and not re.search(r"\.(?!au$)[a-z]{2,4}$", source, re.I):    # real mastheads, not stray websites
+        if len(headline.split()) > 3 and not DULL.search(headline) and not re.search(r"\.(?!au$)[a-z]{2,4}$", source, re.I):    # real mastheads, not stray websites
             out.append("{} ({})".format(headline, source))
     return out[:3]
 
@@ -293,7 +295,8 @@ def sections(feeds):
                ("YEPPOON", GREEN, lambda: plain(ABC_YEPPOON, 2, "ABC", 7 * 24 * HOUR)() + fresh(feeds.read(YEPPOON, local, 20 * 60, 6 * HOUR) or [])),
                ("MOUNT ISA", GREEN, lambda: plain(NORTH_WEST_STAR, 3, "North West Star", 7 * 24 * HOUR)() + plain(ABC_MOUNT_ISA, 2, "ABC", 7 * 24 * HOUR)()
                 + [t for t in fresh(feeds.read(MOUNT_ISA, local, 20 * 60, 6 * HOUR) or []) if "North West Star" not in t][:2])] + now_scores
-            + [("AUSTRALIA", GOLD, lambda: plain(NEWS, 2, "SBS")() + plain(AUSTRALIA, 2, "Guardian")()),
+            + [("AUSTRALIA", GOLD, lambda: fresh(feeds.read(AUSTRALIAN, local, 20 * 60, 6 * HOUR) or []) + plain(NEWS, 2, "SBS")()),
+               ("QUEENSLAND", GOLD, lambda: fresh(feeds.read(COURIER_MAIL, local, 20 * 60, 6 * HOUR) or [])),
                ("WORLD", GOLD, lambda: plain(WORLD, 3, "GB News")() + plain(WORLD_2, 3, "Fox News")()), ("SPORT", GOLD, plain(SPORT, 4, "ABC")), ("BOXING RESULTS", GOLD, lambda: fresh((feeds.read(BOXING, bouts, 20 * 60, 6 * HOUR) or []) + (feeds.read(BOXING_WORLD, bouts, 20 * 60, 6 * HOUR) or []))[:4])])
 
 

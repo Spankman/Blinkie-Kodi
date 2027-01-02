@@ -55,8 +55,8 @@ class TickerTests(unittest.TestCase):
                                                  "Marine Wind Warning Summary for Queensland, issued 9:00am"])
 
     def test_local_news_keeps_real_stories(self):
-        data = rss(("Mount Isa Magistrates Court list - The Courier Mail", 1), ("Air quality in Mount Isa - IQAir", 2), ("New pool opens - Central Queensland Today", 3), ("Junk - spam.io", 3))
-        self.assertEqual(n.local(data, NOW), ["New pool opens (Central Queensland Today)"])
+        data = rss(("Mount Isa Magistrates Court list - The Courier Mail", 1), ("Air quality in Mount Isa - IQAir", 2), ("New town pool opens - Central Queensland Today", 3), ("Junk - spam.io", 3))
+        self.assertEqual(n.local(data, NOW), ["New town pool opens (Central Queensland Today)"])
 
     def test_scores_live_finished_and_coming_up(self):
         data = board(match("in", ("Wellington", "1"), ("Newcastle", "0"), -1, "45'"), match("post", ("Sydney", "3"), ("Macarthur", "1"), -5, "FT"),
@@ -113,7 +113,7 @@ class TickerTests(unittest.TestCase):
     def test_running_order_no_repeats_and_breaking_first(self):
         feeds, _ = self.feeds()
         got = self.content(feeds)
-        self.assertEqual([t for t, _ in got], ["BREAKING", "WEATHER", "WARNINGS", "LIVE", "SCORES", "JUST IN", "TOP STORIES", "YEPPOON", "MOUNT ISA", "LIVE", "SCORES", "AUSTRALIA", "WORLD", "SPORT", "BOXING RESULTS"])
+        self.assertEqual([t for t, _ in got], ["BREAKING", "WEATHER", "WARNINGS", "LIVE", "SCORES", "JUST IN", "TOP STORIES", "YEPPOON", "MOUNT ISA", "LIVE", "SCORES", "AUSTRALIA", "QUEENSLAND", "WORLD", "SPORT", "BOXING RESULTS"])
         self.assertEqual(got[0][1], ["Big win"])
         self.assertEqual(got[2][1], ["No current warnings for Queensland  (BOM)"])
         self.assertEqual(got[3][1], ["NRL: Home 2, Away 1 (60')"])
