@@ -274,7 +274,7 @@ def backdrop(category, photo, cartoon, font_path, plate_visible=True):
 
 
 # ---------------------------------------------------------------- UI tiles
-def tile(focused):
+def tile(focused, outline=None):
     """9-slice tile texture: off-white paper with fine gold focus border."""
     size, r = 104, 22
     im = Image.new("RGBA", (size * 4, size * 4), (0, 0, 0, 0))
@@ -282,7 +282,7 @@ def tile(focused):
     fill = (216, 193, 133, 255) if focused else (241, 241, 241, 255)
     edge = (168, 134, 44, 255) if focused else (155, 155, 155, 255)
     d.rounded_rectangle((4, 4, size * 4 - 5, size * 4 - 5), radius=r * 4, fill=fill,
-                        outline=edge, width=12 if focused else 9)
+                        outline=edge, width=outline or (12 if focused else 9))
     return im.resize((size, size), Image.Resampling.LANCZOS)
 
 
@@ -391,8 +391,9 @@ def monty_dashboard_media(media: Path, official_logo: Path):
     shutil.copyfile(official_logo, media / "monty-vision-official.jpg")
     monty_qr_image().save(media / "monty-pairing-qr.png")
     appearance_shape().save(media / "appearance-shape.png")
-    tile(False).save(media / "monty-card.png")
-    tile(True).save(media / "monty-card-focus.png")
+    # Thicker than Home: on a 720p picture the thin outline was breaking up (owner 2 Jan 2027).
+    tile(False, 17).save(media / "monty-card.png")
+    tile(True, 21).save(media / "monty-card-focus.png")
     # Main-slip star: white, tinted by the dashboard with the colour of the slip.
     big = Image.new("RGBA", (512, 512), (255, 255, 255, 0))
     points = [(256 + r * math.sin(math.pi * k / 5), 268 - r * math.cos(math.pi * k / 5)) for k, r in ((k, 250 if k % 2 == 0 else 100) for k in range(10))]

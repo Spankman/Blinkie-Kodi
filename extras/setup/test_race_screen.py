@@ -156,6 +156,10 @@ class Layout(unittest.TestCase):
             inside = x < 1890 and x + w > 690 and y < 845 and y + h > 170
             self.assertFalse(inside, (c.get("type"), c.get("id"), x, y, w, h))
 
+    def test_the_whole_bottom_row_lines_up(self):
+        boxes = [self.box(c) for c in self.controls if c.get("id") in ("110", "111", "112", "113", "122", "127", "129")]
+        self.assertEqual({(y, h) for _, y, _, h in boxes}, {(914, 66)})
+
     def test_video_buttons_are_one_row_the_remote_can_walk(self):
         by = {c.get("id"): c for c in self.controls if c.get("id")}
         row = [by[i] for i in ("110", "111", "112", "113")]

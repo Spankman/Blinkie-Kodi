@@ -1,6 +1,13 @@
+## 2 January 2027: bottom row lined up, thicker outlines (Claude)
+
+- **Version:** skin 0.9.4, setup add-on 0.1.38. 0.9.3 / 0.1.37 stays as a rollback.
+- Ferg checked 0.9.3 on his box and can read it. He asked for the bottom buttons to line up and the box outlines to be a little thicker, because they were breaking up.
+- All seven bottom buttons now share one top and height, level with the bottom of the menu tiles. Monty's outlines are about twice as thick, in the standard and custom colours. Home is unchanged.
+- **Files:** `MontyDashboard.xml`, `tools/artwork.py`, `tools/build.py`, `build.yml`, setup `addon.xml`, `test_race_screen.py`.
+
 ## 2 January 2027: race screen moves on by itself (Claude)
 
-- **Version:** skin 0.9.3, setup add-on 0.1.37. **Not published until Ferg says yes.** Built on ChatGPT's 0.9.2 / 0.1.36 (#53), which stays available as a rollback. Publish only after 0.9.2 is live, because the build fetches it.
+- **Version:** skin 0.9.3, setup add-on 0.1.37. Published 2 January 2027 (12:42 AEST), downloads verified: [run](https://github.com/Spankman/Blinkie-Kodi/actions/runs/53237161324). Built on ChatGPT's 0.9.2 / 0.1.36 (#53), which stays available as a rollback. Publish only after 0.9.2 is live, because the build fetches it.
 - **Ferg asked for:** the Next Race screen to move on 30 seconds after the official jump time without pressing the button (the button stays); the title as "Gawler Race 1" with the jump time beside it; and slip picks to win their card and carry a star.
 - **What changed:** the existing 5-second watcher also looks after the race screen. Thirty seconds after the scheduled jump it loads the next race. Before that it re-reads the open race once a minute, so new picks appear without leaving the screen. Focus never moves, the remote always wins, and a failed read leaves the screen alone. It also works behind enlarged video.
 - **Stars:** a card whose pick is on one of his slips gets that slip's star at the top right: **maroon** main slip, **blue** Place Only, **green** Adelaide Theory. On two slips, two stars (`MontyStar00` and so on hold the colour; picture `monty-star.png`). He asked for stars, not words.
