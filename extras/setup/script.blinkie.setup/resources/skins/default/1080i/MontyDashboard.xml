@@ -2150,7 +2150,7 @@
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true) + !String.IsEmpty(Window.Property(MontySilk20))</visible>
     </control>
     <control type="image">
-      <left>650</left>
+      <left>606</left>
       <top>747</top>
       <width>46</width>
       <height>44</height>
@@ -2159,7 +2159,7 @@
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true) + !String.IsEmpty(Window.Property(MontySilk30))</visible>
     </control>
     <control type="image">
-      <left>704</left>
+      <left>660</left>
       <top>747</top>
       <width>46</width>
       <height>44</height>
@@ -2168,7 +2168,7 @@
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true) + !String.IsEmpty(Window.Property(MontySilk31))</visible>
     </control>
     <control type="image">
-      <left>758</left>
+      <left>714</left>
       <top>747</top>
       <width>46</width>
       <height>44</height>
@@ -2177,7 +2177,7 @@
       <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true) + !String.IsEmpty(Window.Property(MontySilk32))</visible>
     </control>
     <control type="image">
-      <left>812</left>
+      <left>768</left>
       <top>747</top>
       <width>46</width>
       <height>44</height>
