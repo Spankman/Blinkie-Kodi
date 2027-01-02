@@ -2460,7 +2460,7 @@
       <textcolor>FFF5F5F5</textcolor>
       <aligny>center</aligny>
       <scroll>true</scroll>
-      <scrollspeed>55</scrollspeed>
+      <scrollspeed>90</scrollspeed>
       <scrollout>true</scrollout>
       <pauseatend>0</pauseatend>
       <randomize>false</randomize>

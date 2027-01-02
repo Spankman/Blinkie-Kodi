@@ -1,5 +1,7 @@
 # Monty ticker — preview only
 
+**Out of date:** this describes the first ticker. See the "livelier news ticker" entry in [HANDOVER.md](../HANDOVER.md) for the current one.
+
 Owner asked for the fixed Monty logo at the bottom left, with headlines moving into it from the right. This is not a release and no version number, publishing configuration or Monty selection logic has changed.
 
 The ticker uses native Kodi scrolling labels and a separate background worker refreshing every ten minutes. It fetches SBS Australia's public news RSS, Guardian Australia's sport RSS (personal non-commercial use), and Open-Meteo's non-commercial weather forecast for the Yeppoon town centre (no private location). Source names are displayed. Stale headlines and weather are excluded, and unavailable sources are explicitly reported. There are no live scores or BOM warning feeds yet. The public feed requests do not access Monty or use racing credits.
