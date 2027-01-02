@@ -1,3 +1,11 @@
+## 2 January 2027: Selectable appearance styles (ChatGPT)
+
+- Candidate skin 0.9.6 / setup 0.1.41, branch `feature/blinkie-selectable-styles-096`. Not merged or published. Builds on Claude's 0.9.5 / 0.1.40 including the latest ticker, race screen and channel behavior.
+- Ferg approved exploring four full styles alongside Classic: Signature Club, Coastal Luxe, Grandstand, Trackside Live (green broadcast-inspired, distinct from Sky Racing's proprietary graphics). All use existing approved dogs, animation artwork and Monty Vision logo. Classic remains the default and remembers the user's prior light palette. Existing ten backgrounds remain available; preview, cancel, apply and factory reset are preserved.
+- First implementation uses coordinated palette, generated style-specific panel shapes, a dedicated Home art panel and Coastal mirrored layout, plus themed Monty ticker background. Monty's existing native layout, video size, controls, semantic slip colours, source data and confidence rules are unchanged. Mockups are design targets, not pixel-exact runtime screenshots. Further layout polish remains subject to native screenshots and owner review.
+- Local: 8 appearance tests (including 50 style/palette combinations), Python compilation and generated Home XML (20 unique buttons) passed. Added native lab checks for all style choices, Home/Monty inheritance and Classic reset. GitHub package/native tests pending, Android not tested. No extra Monty permissions, fees, protected media, home runner or channel data changes.
+- Files: setup appearance.py, Appearance.xml, test_appearance.py, monty.py (ticker colour only), MontyDashboard.xml, setup manifest, tools/skin.py, validate.py, kodi_lab.py, build.py, build workflow and README. Preserve 0.9.5 / 0.1.40 rollback ZIPs. Check evolving main before merging; do not publish without Ferg's yes.
+
 ## 2 January 2027: ticker lines scroll in behind each other, world news (Claude)
 
 - **Version:** setup add-on 0.1.40. The skin stays 0.9.5. 0.1.39 stays as a rollback ZIP.
