@@ -682,7 +682,7 @@
     </control>
     <control type="label">
       <left>1490</left>
-      <top>28</top>
+      <top>35</top>
       <width>400</width>
       <height>72</height>
       <font>font_MainMenu</font>
@@ -694,7 +694,7 @@
     </control>
     <control type="label">
       <left>1240</left>
-      <top>28</top>
+      <top>35</top>
       <width>400</width>
       <height>72</height>
       <font>font_MainMenu</font>
