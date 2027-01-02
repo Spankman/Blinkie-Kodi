@@ -8,7 +8,7 @@ how Kodi looks and includes an optional first-run Live TV setup. Existing
 add-ons, libraries and TV configuration are not replaced.
 
 
-## Blinkie 0.9.1 / setup 0.1.34 — owner-approved ticker candidate
+## Blinkie 0.9.1 / setup 0.1.34 — published ticker release
 
 - Cumulative update: includes the 0.9.0 backup/restore and all earlier features. Existing user settings are retained by normal Kodi add-on updates.
 - Fixed Monty logo at the bottom left; native right-to-left Australian news, Yeppoon weather and sport headline ticker. No race results/next-race text (Sky already displays them).
@@ -16,6 +16,8 @@ add-ons, libraries and TV configuration are not replaced.
 - Read-only public feeds refresh every ten minutes, independently of Monty, and fail individually without fabricating stories or race selections. No new Monty credits or permissions.
 - Personal-use sources: SBS Australian news RSS, Guardian Australia sport RSS, Open-Meteo weather (town-level forecast). No live sports score feed or official warning feed is bundled.
 - The package allowlist includes only the additional ticker module and setting; the native runtime lab exercises scrolling using synthetic fixtures. Live provider availability and Android rendering are separate checks. Release only after package/runtime checks and verified Pages publication.
+
+Published and byte-verified 2 January 2027 (10:29 AEST): [publication run](https://github.com/Spankman/Blinkie-Kodi/actions/runs/53222949997). Final candidate [package](https://github.com/Spankman/Blinkie-Kodi/actions/runs/53222339568) and [native Kodi lab](https://github.com/Spankman/Blinkie-Kodi/actions/runs/53222339591) passed. Live 0.9.1/0.1.34 and 0.9.0/0.1.33 rollback ZIPs verified. Native feed test uses synthetic inputs; real Android and public-feed availability remain owner-device checks.
 
 ## Blinkie 0.9.0 / setup 0.1.33 — transfer release
 

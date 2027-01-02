@@ -1,4 +1,6 @@
-## 2 January 2027: Monty ticker candidate 0.9.1 (ChatGPT)
+## 2 January 2027: Monty ticker 0.9.1 published (ChatGPT)
+
+- Published and byte-verified 2 January 2027 (10:29 AEST): [publication run](https://github.com/Spankman/Blinkie-Kodi/actions/runs/53222949997). Final candidate [package](https://github.com/Spankman/Blinkie-Kodi/actions/runs/53222339568) and [native Kodi lab](https://github.com/Spankman/Blinkie-Kodi/actions/runs/53222339591) passed. Live 0.9.1/0.1.34 and 0.9.0/0.1.33 rollback ZIPs verified. Native feed test uses synthetic inputs; real Android and public-feed availability remain owner-device checks.
 
 - Ferg approved continuing and releasing after checks. Explicitly excludes next race and previous result text; Sky already carries them.
 - Draft PR #51 initially failed both package builds because the strict ZIP allowlist was not updated for the ticker module and settings XML. Corrected the allowlist, preserved strict validation, added a synthetic-feed native scroll and fullscreen regression test, and bumped skin/setup versions to 0.9.1/0.1.34. Retain 0.9.0/0.1.33 rollback ZIPs, pinned to the previously verified live downloads.
