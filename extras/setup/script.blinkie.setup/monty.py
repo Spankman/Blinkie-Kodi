@@ -469,6 +469,10 @@ def published_arrows(archive, picks):
 
 def confidence_arrow(category, entry):
     """Render the existing Monty confidence notation; never invent a tier."""
+    # Prefer a genuine arrow already supplied by Monty over a derived tier.
+    for key in ("confidence_arrow", "arrow"):
+        if entry.get(key) in ("↑", "→", "↓"):
+            return entry[key]
     if category == "place":
         # "value" is chance x price: 1.20 means +20%. Same cut-offs as Monty's Best Place slip.
         value = _number(entry.get("value"))
@@ -601,8 +605,26 @@ def single_race_slip(archive, race, now=None, identities=None):
 
     def put(i, candidate, category, saved=False):
         p,a,source=candidate
-        cards[i]=(_pick_text(p), model_note(a, _price_note(source.get("price_valid_until") or a.get("prices_expire_at"),now)))
-        arrows[i]="↓" if saved else confidence_arrow(category,dict(p, **source))
+        # Runner metadata outranks assessment-level classification. Only enrich
+        # from the very same published assessment, horse and quoted price.
+        # Never borrow confidence from a different V6/V7 run or a different horse.
+        record_data = {}
+        if any(a is assessment for assessment in active):
+            for q in ranked.get(a.get("model"), []):
+                if (str(q["number"]) == str(p["number"]) and q["horse"] == p["horse"]
+                        and float(q["odds"]) == float(p["odds"])):
+                    record_data = q
+                    break
+        details = dict(source)
+        details.update({k:v for k,v in record_data.items() if v is not None})
+        details.update({k:v for k,v in p.items() if v is not None})
+        if p.get("classification") and not p.get("qualification"):
+            details.pop("qualification", None)
+        arrows[i]="↓" if saved else confidence_arrow(category,details)
+        note = _price_note(source.get("price_valid_until") or a.get("prices_expire_at"),now)
+        if not arrows[i]:
+            note += " · Confidence not published"
+        cards[i]=(_pick_text(p), model_note(a, note))
         if identities is not None:
             identities[i]=[p]
 
@@ -647,6 +669,7 @@ def single_race_slip(archive, race, now=None, identities=None):
         put(2,pick or fallback,"roughie",saved=not pick)
     elif tagged:
         cards[2]=(_pick_text(tagged),clean(tagged.get("tag") or "*")+"  |  "+_price_note(None,now))
+        arrows[2]=confidence_arrow("roughie",tagged) if tagged.get("confidence_arrow") or tagged.get("arrow") else ""
         if identities is not None:
             identities[2]=[tagged]
     runs=[g for g in (slips or {}).get("runs",[]) if isinstance(g,dict) and str(g.get("run_no")).isdigit()]
@@ -665,6 +688,8 @@ def single_race_slip(archive, race, now=None, identities=None):
         if identities is not None:
             identities[3]=p["legs"]
         arrows[3]="↓" if saved else confidence_arrow("exotic",p)
+        if not arrows[3]:
+            cards[3]=(cards[3][0],cards[3][1]+" · Confidence not published")
     return title,subtitle,[(arrow_label(value,arrows[i]), note) for i,(value,note) in enumerate(cards)]
 
 # Owner-confirmed incorrect meeting in the published 1 January card.
@@ -805,10 +830,12 @@ def slip_rows(archive,key):
                 race=line.split()[0]
                 qualifier=line[len(race):].strip()
             elif meeting and race:
-                m=re.fullmatch(r"#([0-9]+)\s+(.+?)\s+\$([0-9]+(?:\.[0-9]+)?)(?:\s+.*)?",line)
+                m=re.fullmatch(r"#([0-9]+)\s+(.+?)\s+\$([0-9]+(?:\.[0-9]+)?)(?:\s+(.*))?",line)
                 if m:
                     tier=next((t for t in ("RELAXED","PROVISIONAL","STANDARD","OFFICIAL","QUALIFIED") if re.search(r"\b"+t+r"\b",qualifier.upper())), "")
-                    rows.append((meeting+" "+race,arrow_label(m.group(1)+". "+clean(m.group(2)),confidence_arrow("best",{"qualification":tier})),_price_value(m.group(3)),model_note({"model":next((v for v in ("V6","V7") if re.search(r"\b"+v+r"\b",qualifier)),None)})))
+                    explicit=re.match(r"([↑→↓])(?:\s|$)",m.group(4) or "")
+                    arrow=explicit[1] if explicit else confidence_arrow("best",{"qualification":tier})
+                    rows.append((meeting+" "+race,arrow_label(m.group(1)+". "+clean(m.group(2)),arrow),_price_value(m.group(3)),model_note({"model":next((v for v in ("V6","V7") if re.search(r"\b"+v+r"\b",qualifier)),None)})))
                     race=None
         if not rows:
             raise Unavailable("Verified Best Bets board has no supported selection rows")
@@ -817,7 +844,7 @@ def slip_rows(archive,key):
         for p in _dedup(o.get("picks",[])):
             q=[x for x in p.get("selections",[]) if str(x.get("number"))==str(p.get("primary_number"))]
             if len(q)==1:
-                rows.append((_label_race(p),arrow_label(_horse(q[0]),confidence_arrow("sweet",p)),_price_value(q[0].get("odds")),model_note(p)))
+                rows.append((_label_race(p),arrow_label(_horse(q[0]),confidence_arrow("sweet",dict(p, **q[0]))),_price_value(q[0].get("odds")),model_note(p)))
     elif key==6:
         o=archive.ledger("daily-roughies/{}.json".format(day),"monty.daily-roughies-ledger.v1")
         for p in _dedup(o.get("picks",[])):
@@ -1298,4 +1325,5 @@ def launch():
         window.ticker.join(timeout=16)
     window.archive = None
     del window
+
 

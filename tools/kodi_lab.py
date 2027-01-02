@@ -272,6 +272,14 @@ def inject_synthetic_monty():
 def inject_synthetic_news():
     # Only the extracted lab copy is changed. No network, real or private news.
     addon=ADDONS/"script.blinkie.setup"/"news_ticker.py"
+    # Speed up only the extracted lab control, to observe several full circuits.
+    # The packaged production control retains 55 px/s.
+    dashboard=addon.parent/"resources/skins/default/1080i/MontyDashboard.xml"
+    xml=dashboard.read_text()
+    start=xml.index('<control type="fadelabel">')
+    end=xml.index('</control>',start)
+    assert "MontyNewsText" in xml[start:end]
+    dashboard.write_text(xml[:start]+xml[start:end].replace("<scrollspeed>55</scrollspeed>","<scrollspeed>220</scrollspeed>")+xml[end:])
     with addon.open("a") as f:
         f.write("""
 def _lab_news_fetch(url):
@@ -534,6 +542,20 @@ def run():
         ticker_second_pixels=ticker_pixels(ticker_shot)
         changed=sum(a!=b for a,b in zip(ticker_first_pixels,ticker_second_pixels))/len(ticker_first_pixels)
         check("monty_ticker_scroll_moves",changed>.015,round(changed,3))
+        # A normal Kodi label stops after two loops. At 220px/s, the
+        # bounded synthetic feed has completed several circuits by 100s.
+        # Assert that the *unchanged* feed is still visibly moving.
+        phase("monty_ticker_repeat")
+        time.sleep(100)
+        late=[]
+        for i in range(4):
+            late_shot=RESULTS/f"monty-ticker-loop-{i}.png"
+            subprocess.run(["import","-window","root",str(late_shot)],check=True,timeout=15)
+            late.append(ticker_pixels(late_shot))
+            time.sleep(2)
+        changes=[sum(a!=b for a,b in zip(x,y))/len(x) for x,y in zip(late,late[1:])]
+        check("monty_ticker_moves_after_multiple_loops",sum(c>.015 for c in changes)>=2,[round(c,3) for c in changes])
+        check("monty_ticker_same_feed_still_active",ticker_text()==value)
         rpc("Input.Select")
         current=eventually(focused,lambda value:value=="Cancel",seconds=20)
         check("monty_pairing_cancel_focus",current=="Cancel",current)
@@ -809,5 +831,6 @@ def main(results, packages):
 
 if __name__=="__main__":
     main(*sys.argv[1:])
+
 
 

@@ -8,6 +8,13 @@ how Kodi looks and includes an optional first-run Live TV setup. Existing
 add-ons, libraries and TV configuration are not replaced.
 
 
+## Blinkie 0.9.2 / setup 0.1.36 — continuous ticker candidate (not yet published)
+
+- Ferg observed the original native label stopping at the end: Kodi Omega caps normal label scrolling at two cycles. The Monty strip now uses Kodi's native repeating fade label with two entries, including when the feed is unchanged. Refresh remains every ten minutes, at 55 px/s in production, and the ticker remains hidden in full-screen video.
+- Heading: Smart Tipping Slip | Public Monty Selections.
+- Use explicit published confidence arrows first, then Monty's existing rules and exact same-assessment runner data when available. Saved Monty fallback picks retain the approved low arrow. Missing confidence is identified, never invented. The Best Bets board retains a printed arrow and Sweet Spot respects nested runner confidence. No new picks, provider costs, permissions or changes to Sky.
+- Includes Claude's published 0.1.35 one-race saved-picks update ([publication run](https://github.com/Spankman/Blinkie-Kodi/actions/runs/53231516275)). Rollback 0.9.1 / 0.1.35 ZIPs are retained and version/ZIP checked. Local synthetic tests passed; package and native repeat-loop tests are required before release.
+
 ## Blinkie 0.9.1 / setup 0.1.34 — published ticker release
 
 - Cumulative update: includes the 0.9.0 backup/restore and all earlier features. Existing user settings are retained by normal Kodi add-on updates.
@@ -508,3 +515,4 @@ protections are rechecked independently; nothing is hidden automatically.
 ### One-step TV lineup preparation
 
 On upgrade, accept the Prepare TV lineup prompt from Home, or select it in Skin Settings. The scan is resumable and tests due visible streams sequentially. It can take hours on a large lineup. Exact supported duplicate backups and repeat playback failures may be reversibly paused; favourites, racing, custom groups and uncertain or unsupported sources remain protected. A later run may be necessary to verify failures at least 15 minutes apart. Actual streaming access depends on the device, region and provider; the isolated Linux Kodi lab uses synthetic channels, not live provider accounts.
+
