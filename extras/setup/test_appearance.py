@@ -65,6 +65,22 @@ class NamedStyleTests(unittest.TestCase):
         self.assertGreater(g,b+70)
         self.assertGreaterEqual(contrast("FFFFFF","006B32"),4.5)
         with self.assertRaises(ValueError): palette(TRACKSIDE_WHITE,"classic")
+    def test_trackside_two_tone_textures(self):
+        from appearance import STYLES, bevel_fill
+        for base in [v for _,v in SWATCHES]+[STYLES["trackside"][1]]:
+            p=palette(base,"trackside")
+            for fill in (p["Background"],p["Surface"],p["Focus"]):
+                for y in (0,31,32,63):
+                    face=bevel_fill(fill,y)
+                    for role in ("Ink","Muted","Gold","Blue","Green","Maroon","Charcoal"):
+                        self.assertGreaterEqual(contrast(p[role],face),4.5,(base,role,y))
+            with tempfile.TemporaryDirectory() as d:
+                write_tiles(Path(d),p,"trackside")
+                for filename,role in (("tile","Surface"),("focus","Focus"),("panel","Surface"),("bar","Background")):
+                    with Image.open(Path(d)/(filename+".png")) as im:
+                        for y in (14,31,32,48):
+                            self.assertEqual(im.getpixel((32,y)),tuple(bytes.fromhex(bevel_fill(p[role],y)))+(255,))
+                        self.assertNotEqual(im.getpixel((32,14)),im.getpixel((32,48)))
     def test_unknown_style_is_rejected(self):
         with self.assertRaises(ValueError):
             palette("F4F2EC","not-a-style")
@@ -120,7 +136,7 @@ class StylePersistenceTests(unittest.TestCase):
             launch()
             self.assertEqual(settings[PREFIX+"Style"],"trackside")
             self.assertEqual(settings[PREFIX+"ClassicBase"],"DDE9F0")
-            self.assertTrue((Path(folder)/"appearance/v2-trackside-F6FAF7/tile.png").is_file())
+            self.assertTrue((Path(folder)/"appearance/v3-trackside-F6FAF7/tile.png").is_file())
             clicks[:]=[132,108,124] # Coastal, alternate approved background
             launch()
             self.assertEqual(settings[PREFIX+"Style"],"coastal")

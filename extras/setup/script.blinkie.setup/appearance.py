@@ -52,6 +52,12 @@ def rgb(value):
 def mix(a, b, amount):
     return "".join(f"{round(x+(y-x)*amount):02X}" for x,y in zip(rgb(a),rgb(b)))
 
+def bevel_fill(fill, y):
+    """Own two-tone Trackside finish: upper sheen, recessed lower face."""
+    if y < 32:
+        return mix(fill,"FFFFFF",.20*(31-y)/31)
+    return mix(fill,"101710",.10+.10*(y-32)/31)
+
 def luminance(value):
     def linear(x):
         x /= 255
@@ -89,6 +95,9 @@ def palette(base, style="classic"):
     if contrast(ink,focus)<4.5:
         focus=mix(surface,opposite,.24)
     surfaces=(base,surface,row,focus)
+    if style == "trackside":
+        # Include actual extrema of the rendered two-tone textures.
+        surfaces=surfaces+tuple(bevel_fill(v,y) for v in (base,surface,focus) for y in (0,31,32,63))
     return {"Background":base,"Ink":ink,"Muted":accessible(mix(ink,base,.32),surfaces),
             "Disabled":accessible(mix(ink,base,.48),surfaces,3),
             "Surface":surface,"Row":row,"Focus":focus,
@@ -110,13 +119,18 @@ def write_tiles(folder, p, style="classic"):
                              ("panel",p["Surface"],p["Rule"]),
                              ("bar",p["Background"],p["Rule"])):
         c=Canvas((64,64),fill if name in ("panel","bar") else None)
+        if style == "trackside" and name in ("panel","bar"):
+            for y in range(64):
+                colour=bytes.fromhex(bevel_fill(fill,y))+b"\xff"
+                for x in range(64): c._set(x,y,colour)
         for y in range(64) if name not in ("panel","bar") else ():
             for x in range(64):
                 dx=max(0,radius-x,x-(63-radius))
                 dy=max(0,radius-y,y-(63-radius))
                 if dx*dx+dy*dy<=radius*radius:
                     edge=(dx*dx+dy*dy>(radius-2)**2 or min(x,y,63-x,63-y)<2)
-                    c._set(x,y,bytes.fromhex(stroke if edge else fill)+b"\xff")
+                    face=bevel_fill(fill,y) if style == "trackside" else fill
+                    c._set(x,y,bytes.fromhex(stroke if edge else face)+b"\xff")
         path=folder/(name+".png")
         path.write_bytes(c.png())
 
@@ -179,7 +193,7 @@ def launch():
                     xbmc.executebuiltin("Skin.Reset("+PREFIX+"Custom)",True)
                 else:
                     p=palette(self.base,self.style)
-                    name=("v1-"+self.base) if self.style=="classic" else "v2-"+self.style+"-"+self.base
+                    name=("v1-"+self.base) if self.style=="classic" else ("v3-" if self.style=="trackside" else "v2-")+self.style+"-"+self.base
                     folder=root/name
                     write_tiles(folder,p,self.style)
                     for role,value in p.items():
