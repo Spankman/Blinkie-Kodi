@@ -560,7 +560,9 @@ def _assessment_pair(race):
 
 
 # Owner 1 Jan 2027: every tip on this screen comes from Monty, and it shows the better of V6 and V7.
-# Blinkie never picks a horse or builds an exotic itself. Nothing from Monty means the card says so.
+# Blinkie never picks a horse or builds an exotic itself.
+# Owner 2 Jan 2027: fill every card. Monty's slip comes first; otherwise the pick he saves for every rated race (`picks`).
+# He does not want those marked as fill-ins, but they always show the low confidence arrow.
 def single_race_slip(archive, race, now=None, identities=None):
     """Monty's published picks for one race."""
     now = now or dt.datetime.now(dt.timezone.utc)
@@ -597,12 +599,16 @@ def single_race_slip(archive, race, now=None, identities=None):
             return -1 if chance is None else chance*float(c[0]["odds"]) if by_value else chance
         return max((c for c in candidates if c and lo<=float(c[0]["odds"])<=hi),key=score,default=None)
 
-    def put(i, candidate, category):
+    def put(i, candidate, category, saved=False):
         p,a,source=candidate
         cards[i]=(_pick_text(p), model_note(a, _price_note(source.get("price_valid_until") or a.get("prices_expire_at"),now)))
-        arrows[i]=confidence_arrow(category,dict(p, **source))
+        arrows[i]="↓" if saved else confidence_arrow(category,dict(p, **source))
         if identities is not None:
             identities[i]=[p]
+
+    def every_race(kind):
+        """The pick of this kind Monty saved with each engine's rating of this race."""
+        return [(a,a["picks"][kind]) for a in active if isinstance(a.get("picks"),dict) and isinstance(a["picks"].get(kind),dict)]
 
     best=choose([record(a["selections"][0],a,a) for a in active if len(a.get("selections",[]))==1],False)
     if best:
@@ -621,8 +627,9 @@ def single_race_slip(archive, race, now=None, identities=None):
         if len(primary)==1:
             candidates.append(record(primary[0],p,p))
     pick=choose(candidates,True,4,10)
-    if pick:
-        put(1,pick,"sweet")
+    fallback=None if pick else choose([record(q,a) for a,q in every_race("sweet")],True,4,10)
+    if pick or fallback:
+        put(1,pick or fallback,"sweet",saved=not pick)
 
     roughies=optional("daily-roughies/{}.json","monty.daily-roughies-ledger.v1")
     if roughies is None:
@@ -630,26 +637,34 @@ def single_race_slip(archive, race, now=None, identities=None):
     # Monty's slip comes first; otherwise a roughie his V6 or V7 assessment named for this race.
     pick=(choose([record(p,p,p) for p in published(roughies or {})],True,10,9999)
           or choose([record(q,a) for a in active for q in a.get("roughies",[])],True,10,9999))
-    if pick:
-        put(2,pick,"roughie")
 
     slips=optional("slips/{}.json","monty.slip-runs.v1")
     if slips is None:
         cards[3]=unavailable
     tagged=next((p for p in tagged_roughies(slips or {}) if _race_matches(p,race)),None)
-    if tagged and not pick:
+    fallback=None if pick or tagged else choose([record(q,a) for a,q in every_race("roughie")],True,10,9999)
+    if pick or fallback:
+        put(2,pick or fallback,"roughie",saved=not pick)
+    elif tagged:
         cards[2]=(_pick_text(tagged),clean(tagged.get("tag") or "*")+"  |  "+_price_note(None,now))
         if identities is not None:
             identities[2]=[tagged]
     runs=[g for g in (slips or {}).get("runs",[]) if isinstance(g,dict) and str(g.get("run_no")).isdigit()]
-    p=next((p for p in day_exotics(runs) if _race_matches(p,race) and p.get("kind") and p.get("legs")
-            and all(isinstance(q,dict) and q.get("number") is not None for q in p["legs"])),None)
+    def boxed(p):
+        return p.get("kind") and isinstance(p.get("legs"),list) and p["legs"] and all(isinstance(q,dict) and q.get("number") is not None for q in p["legs"])
+    p=next((p for p in day_exotics(runs) if _race_matches(p,race) and boxed(p)),None)
+    quote,saved="Historical / unverified quote",not p
+    if not p:                                    # Monty's exotics are V6, so V6's box comes first
+        a,p=next(((a,q) for a,q in every_race("exotic") if boxed(q)),(None,None))
+        if p:
+            quote=_price_note(a.get("prices_expire_at"),now)
+            p=dict(p,model=a["model"])
     if p:
         cards[3]=(clean(p["kind"]).replace("_"," ").title()+"  |  "+" – ".join(clean(q["number"]) for q in p["legs"]),
-                  model_note(p,"  |  ".join(x for x in (exotic_note(p),"Historical / unverified quote") if x)))
+                  model_note(p,"  |  ".join(x for x in (exotic_note(p),quote) if x)))
         if identities is not None:
             identities[3]=p["legs"]
-        arrows[3]=confidence_arrow("exotic",p)
+        arrows[3]="↓" if saved else confidence_arrow("exotic",p)
     return title,subtitle,[(arrow_label(value,arrows[i]), note) for i,(value,note) in enumerate(cards)]
 
 # Owner-confirmed incorrect meeting in the published 1 January card.
