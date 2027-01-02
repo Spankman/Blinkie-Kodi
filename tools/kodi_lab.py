@@ -290,10 +290,17 @@ def _lab_news_fetch(url):
         kind={"type":{"state":"in","shortDetail":"45'","description":"Live"}}
         return json.dumps({"events":[{"date":now.isoformat(),"status":kind,"competitions":[{"competitors":[team("home","Synthetic Home","2"),team("away","Synthetic Away","1")]}]}] if "rugby-league" in url else []}).encode()
     label="Synthetic Australian sporting headline" if url == SPORT else "Synthetic Australian news headline"
-    if url in (YEPPOON,MOUNT_ISA): label="Synthetic local headline - Example Paper"
+    if url in (YEPPOON,MOUNT_ISA): label="Synthetic local headline from town - Example Paper"
     return ("<rss><channel><item><title>"+label+"</title><pubDate>"+email.utils.format_datetime(now)+"</pubDate></item></channel></rss>").encode()
 _lab_news_run=run
 def run(stop,screen):
+    # Keep a diary of when each line started and was cleared, so a failed check explains itself.
+    show=screen.show
+    def noted(i,text,tail):
+        with open("/tmp/monty-ticker-diary.txt","a") as f:
+            f.write("%.1f %s %s %d\\n"%(time.monotonic(),"AB"[i],"clear" if not text else "tail" if tail else "start",width(text)))
+        show(i,text,tail)
+    screen.show=noted
     return _lab_news_run(stop,screen,get=_lab_news_fetch)
 """)
 
@@ -567,6 +574,9 @@ def run():
                 time.sleep(1)
             bare+=text_right_half(pair[0])<.002
             moving.append(sum(a!=b for a,b in zip(*pair))/len(pair[0]))
+        diary=Path("/tmp/monty-ticker-diary.txt")
+        print("ticker diary:",diary.read_text().replace("\n","; ") if diary.exists() else "none")
+        print("ticker looks:",len(moving),"bare:",bare,"moving:",[round(x,3) for x in moving])
         check("monty_ticker_shows_every_section",len(seen)==5,sorted(seen))
         check("monty_ticker_keeps_moving",sum(x>.015 for x in moving)>=len(moving)*.9,[round(x,3) for x in moving])
         check("monty_ticker_lines_follow_on",bare<=2,f"{bare} of {len(moving)} looks had an empty right half")
