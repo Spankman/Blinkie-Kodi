@@ -347,28 +347,32 @@ def scroll(stop, screen, next_line, clock_=time.monotonic):
     """Keep the two lines taking turns.
 
     screen.on() is False while the ticker is hidden, when Kodi stops moving it. screen.show(i, text, tail) sets a line.
-    screen.speed() is how fast this box scrolls. next_line() returns text, or None if it is not ready.
+    screen.speed() is how fast this box should scroll. screen.finished(i) is True once Kodi has gone past the text, which
+    gives the real speed: Kodi runs faster than it should when it draws more often than its clock ticks.
+    next_line() returns text, or None if it is not ready.
     """
-    turn, moving, t, last, latest = 0, {}, 0, clock_(), None
+    rate, turn, moving, t, last, latest = None, 0, {}, 0, clock_(), None
     while not stop.wait(.2):
         now = clock_()
         if not screen.on():
             last = now
             continue
-        step, last = now - last, now
-        t += step
+        t, last = t + now - last, now
         for i, line in list(moving.items()):
             gone = t - line["start"]
-            if gone > START_DELAY:
-                line["at"] += step * screen.speed()
+            line["at"] = max(0, gone - START_DELAY) * (rate or screen.speed())
+            finished = gone > 3 and screen.finished(i)
+            if finished:
+                real = line["length"] / (gone - START_DELAY)
+                rate = (rate + real) / 2 if rate else real
             if gone > 1 and not line["tail"]:
                 screen.show(i, line["text"], TAIL)       # set second, so Kodi always begins with the text
                 line["tail"] = True
-            if line["at"] > line["length"] + 300:        # well off the left-hand side, and long before Kodi would repeat it
+            if finished or line["at"] > line["length"] * (1 if rate else 1.2) + 900:      # Kodi never answered: clear it before it repeats
                 screen.show(i, "", "")
                 del moving[i]
         ahead = moving.get(1 - turn)
-        if turn in moving or ahead and ahead["at"] < ahead["length"] - BAR:
+        if turn in moving or ahead and ahead["at"] < ahead["length"] - BAR + (0 if rate else 700):
             continue
         latest = latest or next_line()
         if latest:
