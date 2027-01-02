@@ -290,11 +290,33 @@ def _lab_news_fetch(url):
         kind={"type":{"state":"in","shortDetail":"45'","description":"Live"}}
         return json.dumps({"events":[{"date":now.isoformat(),"status":kind,"competitions":[{"competitors":[team("home","Synthetic Home","2"),team("away","Synthetic Away","1")]}]}] if "rugby-league" in url else []}).encode()
     label="Synthetic Australian sporting headline" if url == SPORT else "Synthetic Australian news headline"
-    if url in (YEPPOON,MOUNT_ISA): label="Synthetic local headline - Example Paper"
+    if url in (YEPPOON,MOUNT_ISA): label="Synthetic local headline from town - Example Paper"
     return ("<rss><channel><item><title>"+label+"</title><pubDate>"+email.utils.format_datetime(now)+"</pubDate></item></channel></rss>").encode()
 _lab_news_run=run
-def run(stop,publish):
-    return _lab_news_run(stop,publish,get=_lab_news_fetch)
+def run(stop,screen):
+    # Keep a diary of when each line started and was cleared, so a failed check explains itself.
+    show=screen.show
+    def noted(i,text,tail):
+        with open("/tmp/monty-ticker-diary.txt","a") as f:
+            f.write("%.1f %s %s %d\\n"%(time.monotonic(),"AB"[i],"clear" if not text else "tail" if tail else "start",width(text)))
+        show(i,text,tail)
+    screen.show=noted
+    # And what Kodi says each line is on: its text, its blank tail, or nothing.
+    import xbmc
+    inner,state=screen.on,{}
+    def on():
+        up=inner()
+        for i in (0,1):
+            label=xbmc.getInfoLabel("Control.GetLabel(%d)"%(390+i))
+            now="text" if label.strip() else "blank" if label else "none"
+            if state.get(i)!=(now,up):
+                state[i]=(now,up)
+                with open("/tmp/monty-ticker-diary.txt","a") as f:
+                    f.write("%.1f %s is %s%s\\n"%(time.monotonic(),"AB"[i],now,"" if up else " hidden"))
+        return up
+    screen.on=on
+    with open("/tmp/monty-ticker-diary.txt","a") as f: f.write("speed %.1f\\n"%screen.speed())
+    return _lab_news_run(stop,screen,get=_lab_news_fetch)
 """)
 
 
@@ -524,7 +546,7 @@ def run():
         current=eventually(focused,lambda value:value=="RMA",seconds=25)
         check("monty_dashboard_runtime_focus",current=="RMA",current)
         def ticker_text():
-            return rpc("XBMC.GetInfoLabels",{"labels":["Window.Property(MontyNewsText)"]}).get("Window.Property(MontyNewsText)","")
+            return " ".join(rpc("XBMC.GetInfoLabels",{"labels":["Window.Property(MontyNewsA)","Window.Property(MontyNewsB)"]}).values())
         value=eventually(ticker_text,lambda v:"Yeppoon 28" in v or "Synthetic" in v,seconds=20)
         check("monty_ticker_starts",bool(value),value[:250])
         shot=RESULTS/"monty-dashboard.png"
@@ -535,6 +557,8 @@ def run():
         ticker_crop=f"{1740*hw//1920}x{52*hh//1080}+{116*hw//1920}+{1004*hh//1080}"
         def ticker_pixels(path):
             return subprocess.check_output(["convert",str(path),"-crop",ticker_crop,"+repage","-depth","8","rgb:-"],timeout=15)
+        time.sleep(8)                     # the first line scrolls in from the right
+        subprocess.run(["import","-window","root",str(shot)],check=True,timeout=15)
         ticker_first_pixels=ticker_pixels(shot)
         dark=sum(1 for i in range(0,len(ticker_first_pixels),3) if max(ticker_first_pixels[i:i+3])<65)/(len(ticker_first_pixels)//3)
         check("monty_ticker_dark_strip",dark>.65,round(dark,3))
@@ -546,21 +570,40 @@ def run():
         check("monty_ticker_scroll_moves",changed>.015,round(changed,3))
         # Each section is its own strip. Watch long enough to see them change, each one moving.
         phase("monty_ticker_sections")
-        seen,moving=set(),[]
-        until=time.monotonic()+150
+        seen,moving,bare=set(),[],0
+        def extent(pixels):
+            """Left and right ends of the bright text, in skin pixels, and the widest hole in between."""
+            w=1740*hw//1920; rows=len(pixels)//3//w
+            lit=[x for x in range(0,w,2) if any(max(pixels[(y*w+x)*3:(y*w+x)*3+3])>120 for y in range(0,rows,2))]
+            hole=max([b-a for a,b in zip(lit,lit[1:])] or [0])
+            return "%d-%d/%d"%(lit[0]*1920/hw,lit[-1]*1920/hw,hole*1920/hw) if lit else "empty"
+        ends=[]
+        def text_right_half(pixels):
+            """Share of bright pixels in the right-hand half: a new line must already be coming in there."""
+            w=1740*hw//1920
+            half=[max(pixels[(y*w+x)*3:(y*w+x)*3+3])>120 for y in range(0,len(pixels)//3//w,2) for x in range(w//2,w,2)]
+            return sum(half)/len(half)
+        until=time.monotonic()+200
         while time.monotonic()<until:
             text=ticker_text()
             seen.update(w for w in ("Yeppoon 28","Synthetic Australian news headline","Synthetic Australian sporting headline","Synthetic local headline","LIVE") if w in text)
-            if len(seen)==5 and len(moving)>=4: break
+            if len(seen)==5 and len(moving)>=40: break
             pair=[]
             for i in range(2):
                 late_shot=RESULTS/f"monty-ticker-loop-{i}.png"
                 subprocess.run(["import","-window","root",str(late_shot)],check=True,timeout=15)
                 pair.append(ticker_pixels(late_shot))
                 time.sleep(1)
+            bare+=text_right_half(pair[0])<.002
+            ends.append("%.1f %s"%(time.monotonic(),extent(pair[0])))
             moving.append(sum(a!=b for a,b in zip(*pair))/len(pair[0]))
+        diary=Path("/tmp/monty-ticker-diary.txt")
+        print("ticker diary:",diary.read_text().replace("\n","; ") if diary.exists() else "none")
+        print("ticker ends:",hw,hh,"; ".join(ends))
+        print("ticker looks:",len(moving),"bare:",bare,"moving:",[round(x,3) for x in moving])
         check("monty_ticker_shows_every_section",len(seen)==5,sorted(seen))
-        check("monty_ticker_keeps_moving",sum(x>.015 for x in moving)>=len(moving)*.6,[round(x,3) for x in moving])
+        check("monty_ticker_keeps_moving",sum(x>.015 for x in moving)>=len(moving)*.85,[round(x,3) for x in moving])
+        check("monty_ticker_lines_follow_on",bare<=5,f"{bare} of {len(moving)} looks had an empty right half")
         rpc("Input.Select")
         current=eventually(focused,lambda value:value=="Cancel",seconds=20)
         check("monty_pairing_cancel_focus",current=="Cancel",current)

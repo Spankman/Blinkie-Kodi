@@ -1,3 +1,13 @@
+## 2 January 2027: ticker lines scroll in behind each other, world news (Claude)
+
+- **Version:** setup add-on 0.1.40. The skin stays 0.9.5. 0.1.39 stays as a rollback ZIP.
+- Ferg saw the old feed come back for a few seconds, then the next one pop up. Kodi repeats a label the moment it ends, and the change was timed by estimate. He wants every feed to scroll in after the last.
+- **Now:** two `fadelabel` controls (390, 391) lie on top of each other and take turns. Each line starts with blanks wider than the bar, so its text enters at the right, and it starts as the end of the other line comes onto the screen. A blank second label stops Kodi repeating, and `Control.GetLabel` turning blank tells us a line has really finished. The box's true speed is measured from that after the first line, because `<scrollspeed>` is only a guide: Kodi scrolls by real screen pixels (720p runs half as fast again as 1080p), and faster still when it draws more often than its clock ticks (325 a second in the Kodi lab). The clock stops while the video is enlarged, because Kodi stops scrolling then.
+- `BAR` in `news_ticker.py` must match the width of both controls.
+- **World headlines** added, from the outlets Ferg chose: GB News and Fox News.
+- **Clock** added in the top right corner of the Monty screen (the box's own time). With the ticker off it moves left of the logo.
+- **The Guardian is gone**, at his request. Australian headlines now come from The Australian and SBS, with a new Queensland section from the Courier Mail (both mastheads through Google News). 2GB, 4BC and Sky News Australia have no feed that answers.
+
 ## 2 January 2027: livelier news ticker (Claude)
 
 - **Version:** goes out with skin 0.9.5, setup add-on 0.1.39 (below).

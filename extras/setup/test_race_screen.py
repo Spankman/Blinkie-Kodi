@@ -146,6 +146,11 @@ class Layout(unittest.TestCase):
     def box(self, c):
         return tuple(int(c.findtext(k)) for k in ("left", "top", "width", "height"))
 
+    def test_clock_is_in_the_top_right_corner_clear_of_the_logo(self):
+        clocks = [c for c in self.controls if "System.Time" in c.findtext("label", "")]
+        self.assertEqual([int(c.findtext("left")) + int(c.findtext("width")) for c in clocks], [1890, 1640])
+        self.assertTrue(all("MontyView),full" in c.findtext("visible") for c in clocks))
+
     def test_nothing_sits_on_the_picture(self):
         video = [self.box(c) for c in self.controls if c.get("type") == "videowindow" and self.box(c)[2] < 1920]
         self.assertEqual(video, [(690, 170, 1200, 675)])
