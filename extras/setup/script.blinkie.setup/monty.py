@@ -1249,11 +1249,19 @@ def launch():
                     news_enabled=True
                 if news_enabled:
                     self.setProperty("MontyNewsTicker","true")
-                    self.setProperty("MontyNewsText","Loading Australian news, weather and sport…")
-                    self.news_worker=threading.Thread(
-                        target=news_ticker.run,
-                        args=(self.news_stop,lambda value: self.setProperty("MontyNewsText",value)),
-                        daemon=True)
+                    window,own=self,xbmcgui.getCurrentWindowId()
+                    class TickerScreen:
+                        """The two ticker lines, controls 390 and 391. Kodi only moves them while they can be seen."""
+                        def on(self):
+                            return window.mode!="full" and xbmcgui.getCurrentWindowId()==own
+                        def show(self,i,text,tail):
+                            window.setProperty("MontyNews"+"AB"[i],text)
+                            window.setProperty("MontyNewsTail"+"AB"[i],tail)
+                        def finished(self,i):
+                            # Behind a dialog Kodi answers for the dialog, so the answer is only good without one.
+                            return (xbmc.getCondVisibility("Control.IsVisible(%d)"%(390+i))
+                                    and not xbmc.getInfoLabel("Control.GetLabel(%d)"%(390+i)).strip())
+                    self.news_worker=threading.Thread(target=news_ticker.run,args=(self.news_stop,TickerScreen()),daemon=True)
                     self.news_worker.start()
 
 

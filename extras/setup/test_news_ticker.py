@@ -108,7 +108,7 @@ class TickerTests(unittest.TestCase):
     def test_running_order_no_repeats_and_breaking_first(self):
         feeds, _ = self.feeds()
         got = self.content(feeds)
-        self.assertEqual([t for t, _ in got], ["BREAKING", "WEATHER", "WARNINGS", "LIVE", "SCORES", "JUST IN", "TOP STORIES", "YEPPOON", "MOUNT ISA", "LIVE", "SCORES", "AUSTRALIA", "SPORT", "BOXING RESULTS"])
+        self.assertEqual([t for t, _ in got], ["BREAKING", "WEATHER", "WARNINGS", "LIVE", "SCORES", "JUST IN", "TOP STORIES", "YEPPOON", "MOUNT ISA", "LIVE", "SCORES", "AUSTRALIA", "WORLD", "SPORT", "BOXING RESULTS"])
         self.assertEqual(got[0][1], ["Big win"])
         self.assertEqual(got[2][1], ["No current warnings for Queensland  (BOM)"])
         self.assertEqual(got[3][1], ["NRL: Home 2, Away 1 (60')"])
@@ -128,40 +128,85 @@ class TickerTests(unittest.TestCase):
         self.assertEqual(len(calls), first)
         self.assertEqual(len(set(calls)), len(calls))
 
-    def test_long_sections_split_and_every_strip_has_its_tag(self):
+    def test_long_sections_split_and_every_run_has_its_tag(self):
         out = n.strips("NEWS", n.GOLD, ["word " * 30] * 6)
         self.assertGreater(len(out), 1)
         for x in out:
-            self.assertTrue(x.startswith(n.LEAD + "[COLOR " + n.GOLD + "][B]NEWS[/B][/COLOR]"))
-            self.assertLessEqual(n.width(x.strip()), n.STRIP)
+            self.assertTrue(x.startswith("[COLOR " + n.GOLD + "][B]NEWS[/B][/COLOR]"))
+            self.assertLessEqual(n.width(x), n.STRIP)
         self.assertEqual(n.strips("LIVE", n.RED, []), [])
         self.assertEqual(n.width("[COLOR FF000000][B]ab[/B][/COLOR]"), n.width("ab"))
 
-    def test_each_strip_stays_up_long_enough_to_scroll_through(self):
-        feeds, _ = self.feeds(); now, shown = [NOW], []
-        class Stop:
-            def is_set(self): return len(shown) > 20
-            def wait(self, seconds): now[0] += seconds; return self.is_set()
-        n.run(Stop(), lambda text: shown.append((now[0], text)), feeds.get, lambda: now[0])
-        for (start, text), (end, _) in zip(shown, shown[1:]):
-            self.assertAlmostEqual(end - start, n.width(text) / n.SPEED + 1.5, places=3)
-
-    def test_stop_and_total_failure(self):
-        stop = threading.Event(); stop.set()
-        n.run(stop, lambda t: self.fail(), lambda u: self.fail())
-        shown = []
-        class Once:
-            def is_set(self): return bool(len(shown) > 1)
-            def wait(self, seconds): return bool(shown) and seconds == 60
+    def test_every_line_is_longer_than_the_bar(self):
+        feeds, _ = self.feeds(); feed = n.lines(feeds)
+        for x in [next(feed) for _ in range(8)]:
+            self.assertGreaterEqual(n.width(x), n.SHORTEST)
         def dead(url): raise OSError
-        n.run(Once(), shown.append, dead)
-        self.assertIn("Warnings feed is not answering", shown[0])
+        self.assertIn("Warnings feed is not answering", next(n.lines(n.Feeds(dead))))
+
+    def play(self, speed, hide=None, blind=False, slow=None):
+        """Scroll against a pretend Kodi that really moves at this speed. Returns what was on the bar at each moment."""
+        world = {"now": 0.0, "seen": []}; kodi = [None, None]; made = []
+        on = lambda: not (hide and hide[0] < world["now"] < hide[1])
+        class Screen:
+            def on(self): return on()
+            def show(self, i, text, tail):
+                if not text: kodi[i] = None
+                elif not kodi[i] or kodi[i]["text"] != text: kodi[i] = {"text": text, "at": -speed * 1.1, "tail": tail}
+                else: kodi[i]["tail"] = tail
+            def finished(self, i): return not blind and kodi[i]["at"] > n.width(kodi[i]["text"])
+        class Stop:
+            def wait(self, seconds):
+                world["now"] += seconds
+                if on():
+                    spans = []
+                    for k in kodi:
+                        if k:
+                            k["at"] += seconds * speed
+                            whole = n.width(k["text"]); at = max(0, k["at"])
+                            if at > whole + n.width(k["tail"] or ""): at -= whole + n.width(k["tail"] or "")       # Kodi starts it again
+                            head, end = n.width(n.LEAD) - at, whole - at
+                            if end > 0 and head < n.BAR: spans.append((head, end))
+                    world["seen"].append((world["now"], sorted(spans)))
+                return world["now"] > 600
+        def next_line():
+            if slow and slow[0] < world["now"] < slow[1]: return None
+            made.append("x" * (230 + 37 * (len(made) % 5))); return made[-1]
+        n.scroll(Stop(), Screen(), next_line, lambda: world["now"])
+        return world["seen"], made
+
+    def test_lines_follow_each_other_without_touching_or_repeating(self):
+        for speed in (75, 90, 104):
+            for hide in (None, (200, 330)):
+                seen, made = self.play(speed, hide)
+                self.assertGreater(len(made), 8)
+                for when, spans in seen:
+                    self.assertLessEqual(len(spans), 2)
+                    if len(spans) == 2:
+                        gap = spans[1][0] - spans[0][1]
+                        self.assertGreater(gap, 40, (speed, when))
+                        if when > 150: self.assertLess(gap, 400, (speed, when))
+                    elif when > 150:
+                        self.assertTrue(spans and (spans[0][1] > n.BAR - 400), (speed, when, spans))      # the bar never empties
+
+    def test_late_news_or_a_silent_kodi_never_brings_an_old_line_back(self):
+        for options in ({"slow": (100, 260)}, {"blind": True}):
+            seen, _ = self.play(90, **options)
+            for (_, a), (_, b) in zip(seen, seen[1:]):
+                for head, end in b:                          # anything on the bar either was there before or has just come in at the right
+                    self.assertTrue(any(0 <= h - head < 40 for h, _ in a) or head > n.BAR - 60)
+
+    def test_stop(self):
+        stop = threading.Event(); stop.set()
+        n.run(stop, None, lambda u: b"")
 
     def test_geometry(self):
         root=ET.parse(Path(__file__).parent/"script.blinkie.setup/resources/skins/default/1080i/MontyDashboard.xml").getroot()
         ctrls=root.find("controls")
-        ticker=[c for c in ctrls if c.findtext("label")=="$INFO[Window.Property(MontyNewsText)]"]
-        self.assertEqual(len(ticker),1)
+        ticker=[c for c in ctrls if c.get("id") in ("390","391")]
+        self.assertEqual(len(ticker),2)
+        self.assertEqual([[x.text for x in c.findall("label")] for c in ticker],[["$INFO[Window.Property(MontyNews%s%s)]"%(t,w) for t in ("","Tail")] for w in "AB"])
+        for c in ticker: self.assertEqual(int(c.findtext("width")),n.BAR)
         self.assertEqual(ticker[0].get("type"),"fadelabel")
         self.assertEqual(len(ticker[0].findall("label")),2)
         self.assertEqual(ticker[0].findtext("scrollout"),"true")

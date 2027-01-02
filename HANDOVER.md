@@ -1,3 +1,11 @@
+## 2 January 2027: ticker lines scroll in behind each other, world news (Claude)
+
+- **Version:** setup add-on 0.1.40. The skin stays 0.9.5. 0.1.39 stays as a rollback ZIP.
+- Ferg saw the old feed come back for a few seconds, then the next one pop up. Kodi repeats a label the moment it ends, and the change was timed by estimate. He wants every feed to scroll in after the last.
+- **Now:** two `fadelabel` controls (390, 391) lie on top of each other and take turns. Each line starts with blanks wider than the bar, so its text enters at the right, and it starts as the end of the other line comes onto the screen. A blank second label stops Kodi repeating, and tells us (`Control.GetLabel`) when a line has really finished, so the box's true speed is measured. The clock stops while the video is enlarged, because Kodi stops scrolling then.
+- `BAR` in `news_ticker.py` must match the width of both controls.
+- **World headlines** added: BBC and Guardian.
+
 ## 2 January 2027: livelier news ticker (Claude)
 
 - **Version:** goes out with skin 0.9.5, setup add-on 0.1.39 (below).
