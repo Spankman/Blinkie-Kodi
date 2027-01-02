@@ -19,6 +19,25 @@ FOCUS_HUES = {
     "DDE2E8":"697E95",
 }
 PREFIX = "BlinkieAppearance"
+# Existing installations have no style key and therefore remain Classic.
+STYLES = {
+    "classic": ("Classic Blinkie", DEFAULT, "A8862C", 12),
+    "signature": ("Signature Club", "F4F2EC", "783B50", 10),
+    "coastal": ("Coastal Luxe", "E0EEE8", "26736B", 18),
+    "grandstand": ("Grandstand", "DDE2E8", "245B8D", 3),
+    "trackside": ("Trackside Live", "E0E8D9", "167644", 5),
+}
+STYLE_IDS = tuple(STYLES)
+
+def style_choice(style, base=None):
+    if style not in STYLES:
+        raise ValueError("Unknown style")
+    if base is None:
+        base = STYLES[style][1]
+    if base not in FOCUS_HUES:
+        raise ValueError("Unknown background")
+    return style, base
+
 
 def normalize(value):
     value = value.strip().lstrip("#").upper()
@@ -55,16 +74,17 @@ def accessible(colour, surfaces, target=4.5):
         raise ValueError("No common contrast colour")
     return min(candidates)[1]
 
-def palette(base):
+def palette(base, style="classic"):
     base=normalize(base)
     if base not in FOCUS_HUES:
         raise ValueError("Choose one of the ten approved light themes.")
-    ink="101010"
+    style, base = style_choice(style, base)
+    ink="101010" if style == "classic" else {"signature":"292123","coastal":"20352F","grandstand":"182A41","trackside":"153525"}[style]
     opposite="FFFFFF"
     # Surface shifts towards the opposite of ink, never reducing text contrast.
     surface=mix(base,opposite,.13)
     row=mix(base,opposite,.23)
-    focus=mix(surface,FOCUS_HUES[base],.40)
+    focus=mix(surface,FOCUS_HUES[base] if style == "classic" else STYLES[style][2],.40)
     if contrast(ink,focus)<4.5:
         focus=mix(surface,opposite,.24)
     surfaces=(base,surface,row,focus)
@@ -72,7 +92,7 @@ def palette(base):
             "Disabled":accessible(mix(ink,base,.48),surfaces,3),
             "Surface":surface,"Row":row,"Focus":focus,
             "Rule":accessible(mix(base,ink,.38),surfaces,3),
-            "Gold":accessible("A8862C",surfaces),
+            "Gold":accessible(STYLES[style][2],surfaces),
             "Blue":accessible("205CB6",surfaces),
             "Green":accessible("287A44",surfaces),
             "Maroon":accessible("800020",surfaces),
@@ -81,7 +101,8 @@ def palette(base):
 def argb(value):
     return "FF"+value
 
-def write_tiles(folder, p):
+def write_tiles(folder, p, style="classic"):
+    radius=STYLES[style][3]
     folder.mkdir(parents=True,exist_ok=True)
     for name,fill,stroke in (("tile",p["Surface"],p["Rule"]),
                              ("focus",p["Focus"],p["Gold"]),
@@ -90,10 +111,10 @@ def write_tiles(folder, p):
         c=Canvas((64,64),fill if name in ("panel","bar") else None)
         for y in range(64) if name not in ("panel","bar") else ():
             for x in range(64):
-                dx=max(0,12-x,x-51)
-                dy=max(0,12-y,y-51)
-                if dx*dx+dy*dy<=144:
-                    edge=(dx*dx+dy*dy>100 or min(x,y,63-x,63-y)<2)
+                dx=max(0,radius-x,x-(63-radius))
+                dy=max(0,radius-y,y-(63-radius))
+                if dx*dx+dy*dy<=radius*radius:
+                    edge=(dx*dx+dy*dy>(radius-2)**2 or min(x,y,63-x,63-y)<2)
                     c._set(x,y,bytes.fromhex(stroke if edge else fill)+b"\xff")
         path=folder/(name+".png")
         path.write_bytes(c.png())
@@ -105,48 +126,71 @@ def launch():
     import xbmcvfs
     addon=xbmcaddon.Addon()
     root=Path(xbmcvfs.translatePath(addon.getAddonInfo("profile")))/"appearance"
+    def get(key):
+        return xbmc.getInfoLabel("Skin.String("+PREFIX+key+")")
+    def setstr(key,value):
+        xbmc.executebuiltin("Skin.SetString("+PREFIX+key+","+value+")",True)
+    def read_base(key, fallback):
+        value=get(key)
+        try:
+            value=normalize(value[2:] if len(value)==8 else value)
+            return value if value in FOCUS_HUES else fallback
+        except ValueError:
+            return fallback
     class Appearance(xbmcgui.WindowXMLDialog):
         def onInit(self):
+            self.style=get("Style")
+            if self.style not in STYLES:
+                self.style="classic"
             self.base=DEFAULT
             if xbmc.getCondVisibility("Skin.HasSetting("+PREFIX+"Custom)"):
-                try:
-                    candidate=normalize(xbmc.getInfoLabel("Skin.String("+PREFIX+"Background)")[2:])
-                    if candidate in FOCUS_HUES:
-                        self.base=candidate
-                except ValueError:
-                    pass
-            self.reset=self.base==DEFAULT
+                self.base=read_base("Base",read_base("Background",STYLES[self.style][1]))
+            self.classic_base=read_base("ClassicBase",self.base if self.style=="classic" else DEFAULT)
             self.preview()
         def preview(self):
-            p=palette(self.base)
+            p=palette(self.base,self.style)
             for role,value in p.items():
                 self.setProperty("Preview"+role,argb(value))
-            self.setProperty("PreviewName",next(name for name,value in SWATCHES if value==self.base))
+            name=next(name for name,value in SWATCHES if value==self.base)
+            self.setProperty("PreviewName",STYLES[self.style][0]+" · "+name)
+            self.setProperty("PreviewStyle",self.style)
             for i,(name,value) in enumerate(SWATCHES):
                 self.setProperty("Swatch"+str(i),argb(value))
                 self.setProperty("SwatchInk"+str(i),argb(palette(value)["Ink"]))
         def onClick(self,cid):
             if 100<=cid<110:
                 self.base=SWATCHES[cid-100][1]
-                self.reset=self.base==DEFAULT
+                if self.style=="classic":
+                    self.classic_base=self.base
+            elif 130<=cid<135:
+                if self.style=="classic":
+                    self.classic_base=self.base
+                if self.style == STYLE_IDS[cid-130]:
+                    return
+                self.style=STYLE_IDS[cid-130]
+                self.base=self.classic_base if self.style=="classic" else STYLES[self.style][1]
             elif cid==123:
-                self.base=DEFAULT
-                self.reset=True
+                self.style="classic"
+                self.base=self.classic_base=DEFAULT
             elif cid==124:
-                if self.reset:
+                # Prepare assets before touching persistent Kodi skin settings.
+                if self.style=="classic" and self.base==DEFAULT:
                     xbmc.executebuiltin("Skin.Reset("+PREFIX+"Custom)",True)
                 else:
-                    p=palette(self.base)
-                    folder=root/("v1-"+self.base)
-                    write_tiles(folder,p)
+                    p=palette(self.base,self.style)
+                    name=("v1-"+self.base) if self.style=="classic" else "v2-"+self.style+"-"+self.base
+                    folder=root/name
+                    write_tiles(folder,p,self.style)
                     for role,value in p.items():
-                        xbmc.executebuiltin("Skin.SetString("+PREFIX+role+","+argb(value)+")",True)
-                    xbmc.executebuiltin("Skin.SetString("+PREFIX+"Overlay,FF"+self.base+")",True)
-                    for role,name in (("Tile","tile"),("FocusTile","focus"),("Panel","panel"),("Bar","bar")):
-                        # special:// path avoids device-specific absolute path and builtin commas.
-                        path="special://profile/addon_data/script.blinkie.setup/appearance/v1-"+self.base+"/"+name+".png"
-                        xbmc.executebuiltin("Skin.SetString("+PREFIX+role+","+path+")",True)
+                        setstr(role,argb(value))
+                    setstr("Overlay",argb(self.base))
+                    for role,texture in (("Tile","tile"),("FocusTile","focus"),("Panel","panel"),("Bar","bar")):
+                        path="special://profile/addon_data/script.blinkie.setup/appearance/"+name+"/"+texture+".png"
+                        setstr(role,path)
                     xbmc.executebuiltin("Skin.SetBool("+PREFIX+"Custom)",True)
+                setstr("Style",self.style)
+                setstr("Base",self.base)
+                setstr("ClassicBase",self.classic_base)
                 self.close()
                 return
             elif cid==125:
@@ -159,3 +203,4 @@ def launch():
     dlg=Appearance("Appearance.xml",addon.getAddonInfo("path"),"default","1080i")
     dlg.doModal()
     del dlg
+
