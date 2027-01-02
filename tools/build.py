@@ -27,7 +27,8 @@ GROUP_INSTALLERS = tuple(
 )
 
 SETUP_ID = "script.blinkie.setup"
-SETUP_ZIP = SETUP_ID + "-0.1.35.zip"
+SETUP_VERSION = ET.parse(ROOT / "extras" / "setup" / SETUP_ID / "addon.xml").getroot().get("version")
+SETUP_ZIP = f"{SETUP_ID}-{SETUP_VERSION}.zip"
 
 def package(folder, dest):
     dest.parent.mkdir(parents=True, exist_ok=True)
@@ -62,7 +63,7 @@ def main():
         assets = metadata.find("assets")
         for screenshot in assets.findall("screenshot"):
             assets.remove(screenshot)
-        ET.SubElement(original.find("requires"), "import", addon=SETUP_ID, version="0.1.36")
+        ET.SubElement(original.find("requires"), "import", addon=SETUP_ID, version=SETUP_VERSION)
         ET.ElementTree(original).write(skin / "addon.xml", encoding="utf-8", xml_declaration=True)
         apply_skin(skin, ROOT / "artwork")
         apply_setup(skin / "xml")
