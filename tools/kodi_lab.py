@@ -525,14 +525,14 @@ def run():
         ticker_crop=f"{1740*hw//1920}x{52*hh//1080}+{116*hw//1920}+{1004*hh//1080}"
         def ticker_pixels(path):
             return subprocess.check_output(["convert",str(path),"-crop",ticker_crop,"+repage","-depth","8","rgb:-"],timeout=15)
-        first=ticker_pixels(shot)
-        dark=sum(1 for i in range(0,len(first),3) if max(first[i:i+3])<65)/(len(first)//3)
+        ticker_first_pixels=ticker_pixels(shot)
+        dark=sum(1 for i in range(0,len(ticker_first_pixels),3) if max(ticker_first_pixels[i:i+3])<65)/(len(ticker_first_pixels)//3)
         check("monty_ticker_dark_strip",dark>.65,round(dark,3))
         time.sleep(3)
         ticker_shot=RESULTS/"monty-ticker-scroll.png"
         subprocess.run(["import","-window","root",str(ticker_shot)],check=True,timeout=15)
-        second=ticker_pixels(ticker_shot)
-        changed=sum(a!=b for a,b in zip(first,second))/len(first)
+        ticker_second_pixels=ticker_pixels(ticker_shot)
+        changed=sum(a!=b for a,b in zip(ticker_first_pixels,ticker_second_pixels))/len(ticker_first_pixels)
         check("monty_ticker_scroll_moves",changed>.015,round(changed,3))
         rpc("Input.Select")
         current=eventually(focused,lambda value:value=="Cancel",seconds=20)
