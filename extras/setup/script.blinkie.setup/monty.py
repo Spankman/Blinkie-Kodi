@@ -567,9 +567,7 @@ def _assessment_pair(race):
 # Blinkie never picks a horse or builds an exotic itself.
 # Owner 2 Jan 2027: fill every card. Monty's slip comes first; otherwise the pick he saves for every rated race (`picks`).
 # He does not want those marked as fill-ins, but they always show the low confidence arrow.
-MAIN_SLIP = "[B]MAIN SLIP[/B]"
-
-def single_race_slip(archive, race, now=None, identities=None):
+def single_race_slip(archive, race, now=None, identities=None, stars=None):
     """Monty's published picks for one race."""
     now = now or dt.datetime.now(dt.timezone.utc)
     assessments = _assessment_pair(race)
@@ -588,8 +586,8 @@ def single_race_slip(archive, race, now=None, identities=None):
         except Unavailable:
             return None
 
-    # Owner 2 Jan 2027: a pick on his main slip always wins its card, and says so. Before his first RMA of the day the
-    # Sweet Spot and roughie files hold only the early picks, so nothing is called a main-slip pick until a slip exists.
+    # Owner 2 Jan 2027: a pick on his main slip always wins its card and gets a gold star (`stars` collects those cards). Before his first RMA of the day the
+    # Sweet Spot and roughie files hold only the early picks, so nothing is starred until a slip exists.
     slips=optional("slips/{}.json","monty.slip-runs.v1")
     runs=[g for g in (slips or {}).get("runs",[]) if isinstance(g,dict) and str(g.get("run_no")).isdigit()]
     main=set()
@@ -714,9 +712,8 @@ def single_race_slip(archive, race, now=None, identities=None):
             if isinstance(q,dict) and _race_matches(q,race):
                 slip_pick(q)
     shown={i:str(q.get("number")) for i,q in ((0,best and best[0]),(1,sweet_shown and sweet_shown[0]),(2,roughie_shown)) if q}
-    for i in range(4):
-        if shown.get(i) in main or (i==3 and p and not saved):
-            cards[i]=(cards[i][0],MAIN_SLIP+"  |  "+cards[i][1])
+    if stars is not None:
+        stars.update(i for i in range(4) if shown.get(i) in main or (i==3 and p and not saved))
     return title,subtitle,[(arrow_label(value,arrows[i]), note) for i,(value,note) in enumerate(cards)]
 
 # Owner-confirmed incorrect meeting in the published 1 January card.
@@ -1286,11 +1283,11 @@ def launch():
             self.change_view("result", focus)
 
         def read_race(self, archive, race):
-            identities={}
-            return single_race_slip(archive, race, identities=identities)+(identities,)
+            identities,stars={},set()
+            return single_race_slip(archive, race, identities=identities, stars=stars)+(identities,stars)
 
         def paint_race(self, archive, race, view):
-            title, subtitle, cards, identities = view
+            title, subtitle, cards, identities, stars = view
             self.set_silks([(race["meeting"],race["race"],identities.get(i,[])) for i in range(4)],archive)
             self.getControl(120).setLabel(title)
             self.clearProperty("MontySheet")
@@ -1300,6 +1297,7 @@ def launch():
             for i, (value, note) in enumerate(cards):
                 self.getControl(131 + i * 2).setLabel(value)
                 self.getControl(132 + i * 2).setLabel(note)
+                self.setProperty("MontyStar" + str(i), "true" if i in stars else "")
             self.current_race = race
             self.race_finished = False
             self.race_checked = time.monotonic()

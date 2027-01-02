@@ -192,7 +192,7 @@ class TestMonty(unittest.TestCase):
         a["status"]=b["status"]="BLOCKED"
         self.assertEqual(m.single_race_slip(empty,race)[2][1][0],"No Monty Sweet Spot")
 
-    def test_main_slip_picks_win_their_card_and_say_so(self):
+    def test_main_slip_picks_win_their_card_and_get_a_star(self):
         race={"meeting":"Fixture","race":"1"}
         def runner(n,odds,p): return dict(number=str(n),horse="Fixture "+str(n),odds=odds,probability=p)
         a=dict(race,model="V6",status="SCORED",bet_type="WIN",run_id="same",captured_at=DAY+"T02:00:00Z",selections=[runner(5,6,.25)],roughies=[runner(8,12,.2)],
@@ -204,16 +204,18 @@ class TestMonty(unittest.TestCase):
         files={"sweet-spot":{"picks":[dict(key,model="V6",primary_number="5",selections=[runner(5,6,.25)])]},"daily-roug":{"picks":[]},"slips":slip}
         ar=MagicMock(day=DAY)
         ar.ledger.side_effect=lambda path,schema: next(v for k,v in files.items() if path.startswith(k))
+        def starred(r):
+            stars=set(); m.single_race_slip(ar,r,stars=stars); return sorted(stars)
         cards=m.single_race_slip(ar,race)[2]
         self.assertIn("#7  Tagged",cards[2][0])                 # the tagged slip pick beats a roughie named only for this race
-        self.assertTrue(all(c[1].startswith(m.MAIN_SLIP+"  |  ") for c in cards))
+        self.assertEqual(starred(race),[0,1,2,3])
         files["daily-roug"]={"picks":[dict(key,number="9",horse="Slip Roughie",odds=15,model_version="V7",probability=.05)]}
         self.assertIn("#9  Slip Roughie",m.single_race_slip(ar,race)[2][2][0])
-        # Another race, or a day with no slip yet, is never labelled.
+        # Another race, or a day with no slip yet, is never starred.
         other=dict(race,race="2",assessments=[dict(a,race="2")])
-        self.assertNotIn("MAIN SLIP",str(m.single_race_slip(ar,other)[2]))
+        self.assertEqual(starred(other),[])
         files["slips"]={"runs":[]}
-        self.assertNotIn("MAIN SLIP",str(m.single_race_slip(ar,race)[2]))
+        self.assertEqual(starred(race),[])
 
     def test_category_accents(self):
         self.assertEqual([m.slip_accent(i) for i in range(10)],

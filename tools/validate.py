@@ -247,7 +247,7 @@ def validate_setup_package(package):
                 ("addon.xml", *modules, "resources/settings.xml", "resources/blinkie-live-tv-back.xml",
                  "resources/skins/default/1080i/MontyDashboard.xml",
                  "resources/skins/default/1080i/MontyPairing.xml", "resources/skins/default/1080i/Appearance.xml")}
-    media = ("appearance-shape.png", "monty-pairing-qr.png", "monty-card.png", "monty-card-focus.png", *(f"monty-icon-{i}.png" for i in range(10)))
+    media = ("appearance-shape.png", "monty-pairing-qr.png", "monty-card.png", "monty-card-focus.png", "monty-star.png", *(f"monty-icon-{i}.png" for i in range(10)))
     expected.update(f"{SETUP_ID}/resources/skins/default/media/{name}" for name in media)
     logo_path = f"{SETUP_ID}/resources/skins/default/media/monty-vision-official.jpg"
     expected.add(logo_path)

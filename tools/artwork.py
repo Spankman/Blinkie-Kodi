@@ -393,6 +393,11 @@ def monty_dashboard_media(media: Path, official_logo: Path):
     appearance_shape().save(media / "appearance-shape.png")
     tile(False).save(media / "monty-card.png")
     tile(True).save(media / "monty-card-focus.png")
+    # Main-slip star: white, tinted with Monty's gold by the dashboard.
+    big = Image.new("RGBA", (512, 512), (255, 255, 255, 0))
+    points = [(256 + r * math.sin(math.pi * k / 5), 268 - r * math.cos(math.pi * k / 5)) for k, r in ((k, 250 if k % 2 == 0 else 100) for k in range(10))]
+    ImageDraw.Draw(big).polygon(points, fill=(255, 255, 255, 255))
+    big.resize((64, 64), Image.Resampling.LANCZOS).save(media / "monty-star.png")
     for index in range(10):
         monty_glyph(index).save(media / f"monty-icon-{index}.png")
 
