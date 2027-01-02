@@ -2462,7 +2462,7 @@
       <top>998</top>
       <width>1864</width>
       <height>65</height>
-      <texture colordiffuse="FF282C30">colors/white.png</texture>
+      <texture colordiffuse="$INFO[Window.Property(AppearanceTicker)]">colors/white.png</texture>
       <visible>String.IsEqual(Window.Property(MontyNewsTicker),true) + !String.IsEqual(Window.Property(MontyView),full)</visible>
     </control>
     <control type="image">
