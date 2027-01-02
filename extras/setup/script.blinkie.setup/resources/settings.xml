@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<settings version="1">
+  <category label="Monty Racing">
+    <setting id="monty_news_ticker" type="bool" label="Australian news, weather and sport ticker" default="true"/>
+  </category>
+</settings>

@@ -1111,6 +1111,19 @@ def launch():
                 self.stop_poll=threading.Event()
                 self.ticker=threading.Thread(target=self.watch_next,daemon=True)
                 self.ticker.start()
+                # Separate low-rate, public feed worker. No Monty tokens or requests.
+                import news_ticker
+                self.news_stop=threading.Event()
+                self.news_worker=None
+                if xbmcaddon.Addon().getSettingBool("monty_news_ticker"):
+                    self.setProperty("MontyNewsTicker","true")
+                    self.setProperty("MontyNewsText","Loading Australian news, weather and sport…")
+                    self.news_worker=threading.Thread(
+                        target=news_ticker.run,
+                        args=(self.news_stop,lambda value: self.setProperty("MontyNewsText",value)),
+                        daemon=True)
+                    self.news_worker.start()
+
 
         def onAction(self, action):
             if action.getId() in (9, 10, 92):
@@ -1254,9 +1267,14 @@ def launch():
                 dialog.ok("Monty Racing", "Could not display the published result. No substitute generated.")
     window = Dashboard("MontyDashboard.xml", xbmcaddon.Addon().getAddonInfo("path"), "default", "1080i")
     window.doModal()
+    if getattr(window,"news_stop",None):
+        window.news_stop.set()
+    if getattr(window,"news_worker",None):
+        window.news_worker.join(timeout=1)
     if window.stop_poll:
         window.stop_poll.set()
     if window.ticker:
         window.ticker.join(timeout=16)
     window.archive = None
     del window
+
