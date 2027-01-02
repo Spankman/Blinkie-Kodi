@@ -1,7 +1,7 @@
 ## 2 January 2027: every one-race card is filled (Claude)
 
 - **Version:** setup add-on 0.1.35. The skin stays 0.9.1. **Not published until Ferg says yes.**
-- **Why:** my 1 January change (#47) took out Blinkie's own fill-ins, so a race that was not on Monty's slip showed "No Monty Sweet Spot" and "No Monty exotic". Ferg wants those cards always filled, and does **not** want them marked as fill-ins.
+- **Why:** my 1 January change (#47) took out Blinkie's own fill-ins, so a race that was not on Monty's slip showed "No Monty Sweet Spot" and "No Monty exotic". Ferg wants those cards always filled, and does **not** want them marked as fill-ins. They always show the low confidence arrow (↓), which is how he tells them apart.
 - **What changed:** Monty now saves a Sweet Spot, roughie and exotic for every race he rates (Monty-Racing #959, `picks` in `index/DATE.json`). The one-race screen uses them only when his slip has nothing for that card. Blinkie still never picks a horse itself. Blocked races stay blank.
 - **Files:** `monty.py` (`single_race_slip`), `test_monty.py`, setup `addon.xml`, `tools/build.py`, `.github/workflows/build.yml` (keeps 0.1.34 as a rollback ZIP).
 - **Tested:** all setup tests. Not tested on a real Android box.
