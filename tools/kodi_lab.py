@@ -290,7 +290,7 @@ def _lab_news_fetch(url):
         kind={"type":{"state":"in","shortDetail":"45'","description":"Live"}}
         return json.dumps({"events":[{"date":now.isoformat(),"status":kind,"competitions":[{"competitors":[team("home","Synthetic Home","2"),team("away","Synthetic Away","1")]}]}] if "rugby-league" in url else []}).encode()
     label="Synthetic Australian sporting headline" if url == SPORT else "Synthetic Australian news headline"
-    if url in (YEPPOON,MOUNT_ISA,BOXING): label="Synthetic local headline - Example Paper"
+    if url in (YEPPOON,MOUNT_ISA): label="Synthetic local headline - Example Paper"
     return ("<rss><channel><item><title>"+label+"</title><pubDate>"+email.utils.format_datetime(now)+"</pubDate></item></channel></rss>").encode()
 _lab_news_run=run
 def run(stop,publish):

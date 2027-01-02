@@ -3,7 +3,9 @@
 - **Version:** goes out with skin 0.9.5, setup add-on 0.1.39 (below).
 - **Ferg asked for:** Yeppoon weather, weather warnings, breaking and Australian news, Yeppoon and Mount Isa news, and sport with live scores. **Scores he wants: cricket, NRL, AFL, big rugby union games and internationals, boxing. Nothing else.** No soccer, basketball or tennis.
 - **How it works now:** short strips one after another, each with a coloured tag, instead of one 12-minute line. The next strip is built while the current one scrolls. The change is timed from the text's width, so `SPEED` in `news_ticker.py` must match `<scrollspeed>` in `MontyDashboard.xml` (90), and a font change means new `WIDTHS`.
-- **Feeds (no keys, no cost):** ABC, SBS, Guardian, Google News search (Yeppoon, Mount Isa, boxing), Bureau of Meteorology Queensland warnings (personal use), Open-Meteo, and ESPN scores. ESPN's feed is unofficial and can stop; its sections then just disappear. There is no free live boxing score feed, so boxing is news only.
+- **Feeds (no keys, no cost):** ABC, SBS, Guardian, The North West Star, Google News search (Yeppoon, Mount Isa, boxing results), Bureau of Meteorology Queensland warnings (personal use), Open-Meteo, and ESPN scores. ESPN's feed is unofficial and can stop; its sections then just disappear. There is no free live boxing score feed, so boxing is **results only**, picked out of news headlines. Scores also include last night's results.
+- 4LM was asked for, but its website publishes no written news to read.
+- **Also:** the one-race screen now moves on **60 seconds** after the official jump, not 30, because his Sky Racing 1 picture runs about 30 seconds late.
 - A dead warnings feed says so. It never reads as "no warnings".
 - **Tested:** setup tests with made-up feeds, and one full round against the real feeds on a GitHub computer. Not tested on a real Android box.
 
