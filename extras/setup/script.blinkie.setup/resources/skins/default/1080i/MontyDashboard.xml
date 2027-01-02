@@ -49,7 +49,7 @@
       <top>0</top>
       <width>1920</width>
       <height>10</height>
-      <texture colordiffuse="FF0C402B">colors/white.png</texture>
+      <texture colordiffuse="FF00B94F">colors/white.png</texture>
       <visible>!String.IsEqual(Window.Property(MontyView),full) + Skin.HasSetting(BlinkieAppearanceCustom) + String.IsEqual(Skin.String(BlinkieAppearanceStyle),trackside)</visible>
     </control>
     <control type="image">
@@ -57,7 +57,7 @@
       <top>158</top>
       <width>1860</width>
       <height>5</height>
-      <texture colordiffuse="FF0C402B">colors/white.png</texture>
+      <texture colordiffuse="FF00B94F">colors/white.png</texture>
       <visible>!String.IsEqual(Window.Property(MontyView),full) + Skin.HasSetting(BlinkieAppearanceCustom) + String.IsEqual(Skin.String(BlinkieAppearanceStyle),trackside)</visible>
     </control>
     <control type="label">
@@ -704,6 +704,14 @@
       <visible>!String.IsEqual(Window.Property(MontyView),full) + !String.IsEqual(Window.Property(MontyNewsTicker),true)</visible>
       <align>right</align>
     </control>
+    <control type="image">
+      <left>1530</left>
+      <top>123</top>
+      <width>360</width>
+      <height>44</height>
+      <texture colordiffuse="FF006B32">colors/white.png</texture>
+      <visible>!String.IsEqual(Window.Property(MontyView),full) + Skin.HasSetting(BlinkieAppearanceCustom) + String.IsEqual(Skin.String(BlinkieAppearanceStyle),trackside)</visible>
+    </control>
     <control type="label">
       <left>1490</left>
       <top>125</top>
@@ -711,7 +719,7 @@
       <height>42</height>
       <font>font32_title</font>
       <label>Racing live</label>
-      <textcolor>$INFO[Window.Property(AppearanceFFA8862C)]</textcolor>
+      <textcolor>$INFO[Window.Property(AppearanceRacingLiveInk)]</textcolor>
       <aligny>center</aligny>
       <visible>!String.IsEqual(Window.Property(MontyView),full)</visible>
       <align>right</align>

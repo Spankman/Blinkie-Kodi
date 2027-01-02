@@ -39,7 +39,7 @@ class NamedStyleTests(unittest.TestCase):
         from appearance import STYLES
         self.assertEqual(tuple(STYLES),("classic","signature","coastal","grandstand","trackside"))
         for style in STYLES:
-            for _,base in SWATCHES:
+            for base in set([v for _,v in SWATCHES]+[STYLES[style][1]]):
                 p=palette(base,style)
                 for surface in ("Background","Surface","Row","Focus"):
                     for role in ("Ink","Muted","Gold","Blue","Green","Maroon","Charcoal"):
@@ -55,6 +55,16 @@ class NamedStyleTests(unittest.TestCase):
                 write_tiles(folder,palette("F4F2EC",style),style)
                 paths.append((folder/"tile.png").read_bytes())
             self.assertEqual(len(set(paths)),5)
+    def test_trackside_broadcast_palette(self):
+        from appearance import TRACKSIDE_WHITE, STYLES
+        p=palette(TRACKSIDE_WHITE,"trackside")
+        self.assertEqual(STYLES["trackside"][1],TRACKSIDE_WHITE)
+        self.assertEqual(p["Surface"],"FFFFFF")
+        r,g,b=bytes.fromhex(p["Focus"])
+        self.assertGreater(g,r+90)
+        self.assertGreater(g,b+70)
+        self.assertGreaterEqual(contrast("FFFFFF","006B32"),4.5)
+        with self.assertRaises(ValueError): palette(TRACKSIDE_WHITE,"classic")
     def test_unknown_style_is_rejected(self):
         with self.assertRaises(ValueError):
             palette("F4F2EC","not-a-style")
@@ -110,7 +120,7 @@ class StylePersistenceTests(unittest.TestCase):
             launch()
             self.assertEqual(settings[PREFIX+"Style"],"trackside")
             self.assertEqual(settings[PREFIX+"ClassicBase"],"DDE9F0")
-            self.assertTrue((Path(folder)/"appearance/v2-trackside-E0E8D9/tile.png").is_file())
+            self.assertTrue((Path(folder)/"appearance/v2-trackside-F6FAF7/tile.png").is_file())
             clicks[:]=[132,108,124] # Coastal, alternate approved background
             launch()
             self.assertEqual(settings[PREFIX+"Style"],"coastal")

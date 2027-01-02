@@ -19,13 +19,14 @@ FOCUS_HUES = {
     "DDE2E8":"697E95",
 }
 PREFIX = "BlinkieAppearance"
+TRACKSIDE_WHITE = "F6FAF7"  # Style default, not an eleventh user swatch.
 # Existing installations have no style key and therefore remain Classic.
 STYLES = {
     "classic": ("Classic Blinkie", DEFAULT, "A8862C", 12),
     "signature": ("Signature Club", "F4F2EC", "783B50", 10),
     "coastal": ("Coastal Luxe", "E0EEE8", "26736B", 18),
     "grandstand": ("Grandstand", "DDE2E8", "245B8D", 3),
-    "trackside": ("Trackside Live", "E0E8D9", "167644", 5),
+    "trackside": ("Trackside Live", TRACKSIDE_WHITE, "00C853", 3),
 }
 STYLE_IDS = tuple(STYLES)
 
@@ -34,7 +35,7 @@ def style_choice(style, base=None):
         raise ValueError("Unknown style")
     if base is None:
         base = STYLES[style][1]
-    if base not in FOCUS_HUES:
+    if base not in FOCUS_HUES and not (style == "trackside" and base == TRACKSIDE_WHITE):
         raise ValueError("Unknown background")
     return style, base
 
@@ -76,15 +77,15 @@ def accessible(colour, surfaces, target=4.5):
 
 def palette(base, style="classic"):
     base=normalize(base)
-    if base not in FOCUS_HUES:
-        raise ValueError("Choose one of the ten approved light themes.")
     style, base = style_choice(style, base)
-    ink="101010" if style == "classic" else {"signature":"292123","coastal":"20352F","grandstand":"182A41","trackside":"153525"}[style]
+    ink="101010" if style == "classic" else {"signature":"292123","coastal":"20352F","grandstand":"182A41","trackside":"101710"}[style]
     opposite="FFFFFF"
     # Surface shifts towards the opposite of ink, never reducing text contrast.
     surface=mix(base,opposite,.13)
     row=mix(base,opposite,.23)
-    focus=mix(surface,FOCUS_HUES[base] if style == "classic" else STYLES[style][2],.40)
+    if style == "trackside" and base == TRACKSIDE_WHITE:
+        surface, row = "FFFFFF", "E8F7EC"
+    focus=mix(surface,FOCUS_HUES[base] if style == "classic" else STYLES[style][2],.78 if style == "trackside" else .40)
     if contrast(ink,focus)<4.5:
         focus=mix(surface,opposite,.24)
     surfaces=(base,surface,row,focus)
@@ -130,11 +131,11 @@ def launch():
         return xbmc.getInfoLabel("Skin.String("+PREFIX+key+")")
     def setstr(key,value):
         xbmc.executebuiltin("Skin.SetString("+PREFIX+key+","+value+")",True)
-    def read_base(key, fallback):
+    def read_base(key, fallback, style="classic"):
         value=get(key)
         try:
             value=normalize(value[2:] if len(value)==8 else value)
-            return value if value in FOCUS_HUES else fallback
+            return style_choice(style,value)[1]
         except ValueError:
             return fallback
     class Appearance(xbmcgui.WindowXMLDialog):
@@ -144,14 +145,14 @@ def launch():
                 self.style="classic"
             self.base=DEFAULT
             if xbmc.getCondVisibility("Skin.HasSetting("+PREFIX+"Custom)"):
-                self.base=read_base("Base",read_base("Background",STYLES[self.style][1]))
+                self.base=read_base("Base",read_base("Background",STYLES[self.style][1],self.style),self.style)
             self.classic_base=read_base("ClassicBase",self.base if self.style=="classic" else DEFAULT)
             self.preview()
         def preview(self):
             p=palette(self.base,self.style)
             for role,value in p.items():
                 self.setProperty("Preview"+role,argb(value))
-            name=next(name for name,value in SWATCHES if value==self.base)
+            name=next((name for name,value in SWATCHES if value==self.base),"Broadcast white")
             self.setProperty("PreviewName",STYLES[self.style][0]+" · "+name)
             self.setProperty("PreviewStyle",self.style)
             for i,(name,value) in enumerate(SWATCHES):

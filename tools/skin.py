@@ -229,6 +229,10 @@ def home(xml):
     # master as a separate hero, rather than replacing any approved image.
     canvas=image(controls,"colors/white.png",0,0,1920,1080,visible=NAMED_STYLE)
     canvas.find("texture").set("colordiffuse","$VAR[BlinkieUiBackground]")
+    trackside="String.IsEqual(Skin.String(BlinkieAppearanceStyle),trackside)"
+    for y,h,colour in ((0,12,"FF006B32"),(205,5,"FF00B94F")):
+        stripe=image(controls,"colors/white.png",0,y,1920,h,visible=trackside)
+        stripe.find("texture").set("colordiffuse",colour)
     hero=image(controls,"blinkie/"+WALLPAPER,980,234,920,517,aspectratio="keep",visible=NAMED_STYLE)
     style_slide(hero,-950)
     start=len(controls)

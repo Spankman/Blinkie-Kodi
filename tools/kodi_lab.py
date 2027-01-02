@@ -550,7 +550,7 @@ def run():
                 ("signature","Signature Club",(244,242,236)),
                 ("coastal","Coastal Luxe",(224,238,232)),
                 ("grandstand","Grandstand",(221,226,232)),
-                ("trackside","Trackside Live",(224,232,217))),1):
+                ("trackside","Trackside Live",(246,250,247))),1):
             open_appearance()
             for _ in range(n): rpc("Input.Right")
             check("style_"+style+"_focus",focused()==label,focused())
