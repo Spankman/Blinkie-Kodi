@@ -25,7 +25,7 @@
       <top>125</top>
       <width>1760</width>
       <height>54</height>
-      <label>Choose from ten coordinated light colour schemes.</label>
+      <label>Choose a complete style or one of ten coordinated light backgrounds.</label>
       <font>font32</font>
       <textcolor>FF101010</textcolor>
       <aligny>center</aligny>
@@ -384,8 +384,8 @@
       <align>center</align>
       <aligny>center</aligny>
       <onup>106</onup>
-      <ondown>123</ondown>
-      <onleft>108</onleft>
+      <ondown>130</ondown>
+      <onleft>130</onleft>
       <onright>109</onright>
       <texturenofocus>-</texturenofocus>
       <texturefocus>-</texturefocus>
@@ -424,9 +424,9 @@
       <align>center</align>
       <aligny>center</aligny>
       <onup>107</onup>
-      <ondown>124</ondown>
+      <ondown>131</ondown>
       <onleft>108</onleft>
-      <onright>109</onright>
+      <onright>134</onright>
       <texturenofocus>-</texturenofocus>
       <texturefocus>-</texturefocus>
     </control>
@@ -573,7 +573,7 @@
       <focusedcolor>FF101010</focusedcolor>
       <align>center</align>
       <aligny>center</aligny>
-      <onup>108</onup>
+      <onup>130</onup>
       <ondown>123</ondown>
       <onleft>123</onleft>
       <onright>124</onright>
@@ -613,7 +613,7 @@
       <focusedcolor>FF101010</focusedcolor>
       <align>center</align>
       <aligny>center</aligny>
-      <onup>109</onup>
+      <onup>131</onup>
       <ondown>124</ondown>
       <onleft>123</onleft>
       <onright>125</onright>
@@ -653,12 +653,252 @@
       <focusedcolor>FF101010</focusedcolor>
       <align>center</align>
       <aligny>center</aligny>
-      <onup>109</onup>
+      <onup>134</onup>
       <ondown>125</ondown>
       <onleft>124</onleft>
       <onright>125</onright>
       <texturenofocus>-</texturenofocus>
       <texturefocus>-</texturefocus>
+    </control>
+    <control type="image">
+      <left>65</left>
+      <top>750</top>
+      <width>342</width>
+      <height>76</height>
+      <texture colordiffuse="FF98938B" border="26">appearance-shape.png</texture>
+    </control>
+    <control type="image">
+      <left>65</left>
+      <top>750</top>
+      <width>342</width>
+      <height>76</height>
+      <visible>Control.HasFocus(130)</visible>
+      <texture colordiffuse="FF967A36" border="26">appearance-shape.png</texture>
+    </control>
+    <control type="image">
+      <left>69</left>
+      <top>754</top>
+      <width>334</width>
+      <height>68</height>
+      <texture colordiffuse="FFFFFFFF" border="26">appearance-shape.png</texture>
+    </control>
+    <control type="button" id="130">
+      <left>65</left>
+      <top>750</top>
+      <width>342</width>
+      <height>76</height>
+      <label>Classic Blinkie</label>
+      <font>font32_title</font>
+      <textcolor>FF101010</textcolor>
+      <focusedcolor>FF101010</focusedcolor>
+      <align>center</align>
+      <aligny>center</aligny>
+      <onup>108</onup>
+      <ondown>123</ondown>
+      <onleft>130</onleft>
+      <onright>131</onright>
+      <texturenofocus>-</texturenofocus>
+      <texturefocus>-</texturefocus>
+    </control>
+    <control type="image">
+      <left>76</left>
+      <top>811</top>
+      <width>320</width>
+      <height>6</height>
+      <visible>String.IsEqual(Window.Property(PreviewStyle),classic)</visible>
+      <texture colordiffuse="FFA8862C">colors/white.png</texture>
+    </control>
+    <control type="image">
+      <left>423</left>
+      <top>750</top>
+      <width>342</width>
+      <height>76</height>
+      <texture colordiffuse="FF98938B" border="26">appearance-shape.png</texture>
+    </control>
+    <control type="image">
+      <left>423</left>
+      <top>750</top>
+      <width>342</width>
+      <height>76</height>
+      <visible>Control.HasFocus(131)</visible>
+      <texture colordiffuse="FF967A36" border="26">appearance-shape.png</texture>
+    </control>
+    <control type="image">
+      <left>427</left>
+      <top>754</top>
+      <width>334</width>
+      <height>68</height>
+      <texture colordiffuse="FFFFFFFF" border="26">appearance-shape.png</texture>
+    </control>
+    <control type="button" id="131">
+      <left>423</left>
+      <top>750</top>
+      <width>342</width>
+      <height>76</height>
+      <label>Signature Club</label>
+      <font>font32_title</font>
+      <textcolor>FF101010</textcolor>
+      <focusedcolor>FF101010</focusedcolor>
+      <align>center</align>
+      <aligny>center</aligny>
+      <onup>108</onup>
+      <ondown>124</ondown>
+      <onleft>130</onleft>
+      <onright>132</onright>
+      <texturenofocus>-</texturenofocus>
+      <texturefocus>-</texturefocus>
+    </control>
+    <control type="image">
+      <left>434</left>
+      <top>811</top>
+      <width>320</width>
+      <height>6</height>
+      <visible>String.IsEqual(Window.Property(PreviewStyle),signature)</visible>
+      <texture colordiffuse="FFA8862C">colors/white.png</texture>
+    </control>
+    <control type="image">
+      <left>781</left>
+      <top>750</top>
+      <width>342</width>
+      <height>76</height>
+      <texture colordiffuse="FF98938B" border="26">appearance-shape.png</texture>
+    </control>
+    <control type="image">
+      <left>781</left>
+      <top>750</top>
+      <width>342</width>
+      <height>76</height>
+      <visible>Control.HasFocus(132)</visible>
+      <texture colordiffuse="FF967A36" border="26">appearance-shape.png</texture>
+    </control>
+    <control type="image">
+      <left>785</left>
+      <top>754</top>
+      <width>334</width>
+      <height>68</height>
+      <texture colordiffuse="FFFFFFFF" border="26">appearance-shape.png</texture>
+    </control>
+    <control type="button" id="132">
+      <left>781</left>
+      <top>750</top>
+      <width>342</width>
+      <height>76</height>
+      <label>Coastal Luxe</label>
+      <font>font32_title</font>
+      <textcolor>FF101010</textcolor>
+      <focusedcolor>FF101010</focusedcolor>
+      <align>center</align>
+      <aligny>center</aligny>
+      <onup>109</onup>
+      <ondown>124</ondown>
+      <onleft>131</onleft>
+      <onright>133</onright>
+      <texturenofocus>-</texturenofocus>
+      <texturefocus>-</texturefocus>
+    </control>
+    <control type="image">
+      <left>792</left>
+      <top>811</top>
+      <width>320</width>
+      <height>6</height>
+      <visible>String.IsEqual(Window.Property(PreviewStyle),coastal)</visible>
+      <texture colordiffuse="FFA8862C">colors/white.png</texture>
+    </control>
+    <control type="image">
+      <left>1139</left>
+      <top>750</top>
+      <width>342</width>
+      <height>76</height>
+      <texture colordiffuse="FF98938B" border="26">appearance-shape.png</texture>
+    </control>
+    <control type="image">
+      <left>1139</left>
+      <top>750</top>
+      <width>342</width>
+      <height>76</height>
+      <visible>Control.HasFocus(133)</visible>
+      <texture colordiffuse="FF967A36" border="26">appearance-shape.png</texture>
+    </control>
+    <control type="image">
+      <left>1143</left>
+      <top>754</top>
+      <width>334</width>
+      <height>68</height>
+      <texture colordiffuse="FFFFFFFF" border="26">appearance-shape.png</texture>
+    </control>
+    <control type="button" id="133">
+      <left>1139</left>
+      <top>750</top>
+      <width>342</width>
+      <height>76</height>
+      <label>Grandstand</label>
+      <font>font32_title</font>
+      <textcolor>FF101010</textcolor>
+      <focusedcolor>FF101010</focusedcolor>
+      <align>center</align>
+      <aligny>center</aligny>
+      <onup>109</onup>
+      <ondown>124</ondown>
+      <onleft>132</onleft>
+      <onright>134</onright>
+      <texturenofocus>-</texturenofocus>
+      <texturefocus>-</texturefocus>
+    </control>
+    <control type="image">
+      <left>1150</left>
+      <top>811</top>
+      <width>320</width>
+      <height>6</height>
+      <visible>String.IsEqual(Window.Property(PreviewStyle),grandstand)</visible>
+      <texture colordiffuse="FFA8862C">colors/white.png</texture>
+    </control>
+    <control type="image">
+      <left>1497</left>
+      <top>750</top>
+      <width>342</width>
+      <height>76</height>
+      <texture colordiffuse="FF98938B" border="26">appearance-shape.png</texture>
+    </control>
+    <control type="image">
+      <left>1497</left>
+      <top>750</top>
+      <width>342</width>
+      <height>76</height>
+      <visible>Control.HasFocus(134)</visible>
+      <texture colordiffuse="FF967A36" border="26">appearance-shape.png</texture>
+    </control>
+    <control type="image">
+      <left>1501</left>
+      <top>754</top>
+      <width>334</width>
+      <height>68</height>
+      <texture colordiffuse="FFFFFFFF" border="26">appearance-shape.png</texture>
+    </control>
+    <control type="button" id="134">
+      <left>1497</left>
+      <top>750</top>
+      <width>342</width>
+      <height>76</height>
+      <label>Trackside Live</label>
+      <font>font32_title</font>
+      <textcolor>FF101010</textcolor>
+      <focusedcolor>FF101010</focusedcolor>
+      <align>center</align>
+      <aligny>center</aligny>
+      <onup>109</onup>
+      <ondown>125</ondown>
+      <onleft>133</onleft>
+      <onright>134</onright>
+      <texturenofocus>-</texturenofocus>
+      <texturefocus>-</texturefocus>
+    </control>
+    <control type="image">
+      <left>1508</left>
+      <top>811</top>
+      <width>320</width>
+      <height>6</height>
+      <visible>String.IsEqual(Window.Property(PreviewStyle),trackside)</visible>
+      <texture colordiffuse="FFA8862C">colors/white.png</texture>
     </control>
   </controls>
 </window>
