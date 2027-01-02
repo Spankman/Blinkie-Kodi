@@ -99,12 +99,12 @@ class TickerTests(unittest.TestCase):
         self.assertEqual(n.price(bar(.6478, None, closed), NOW, "Aussie dollar", "US{:.1f}c"), "Aussie dollar US64.8c")
         with self.assertRaises(ValueError): n.price(bar(1, None, closed), NOW + 9 * 86400, "ASX 200", "{}")
 
-    def test_entertainment_mixes_outlets_and_skips_the_smut(self):
+    def test_entertainment_mixes_outlets_and_keeps_the_cheeky_ones(self):
         def get(url):
             return {n.SHOWBIZ: rss(("Band returns with new album", 1)), n.SHOWBIZ_2: rss(("Star posts new bikini photo", 1), ("Actor wins a big award", 2)),
                     n.SHOWBIZ_AU: rss(("Netflix hit renewed for another season - News.com.au", 1))}.get(url, rss())
         items = {tag: items for tag, _, items in n.sections(n.Feeds(get, lambda: NOW))}["ENTERTAINMENT"]()
-        self.assertEqual(items, ["Band returns with new album  (GB News)", "Actor wins a big award  (Fox News)", "Netflix hit renewed for another season (News.com.au)"])
+        self.assertEqual(items, ["Band returns with new album  (GB News)", "Star posts new bikini photo  (Fox News)", "Actor wins a big award  (Fox News)", "Netflix hit renewed for another season (News.com.au)"])
 
     def test_only_the_owners_sports(self):
         self.assertFalse(any(x in path for _, path in n.LEAGUES for x in ("soccer", "basketball", "tennis")))

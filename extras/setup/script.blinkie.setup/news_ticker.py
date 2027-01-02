@@ -63,7 +63,7 @@ GOLD, RED, BLUE, GREEN = "FFE0B84C", "FFFF6B5E", "FF8CCBF0", "FF9BD6A6"
 # Widths of the characters from space to ~ in Kodi's font, per 1000 of its size. Used to time each strip.
 WIDTHS = (260,269,408,646,572,831,732,225,300,300,551,572,268,322,268,372,572,572,572,572,572,572,572,572,572,572,268,268,572,572,572,434,899,639,650,632,730,556,519,728,741,339,273,619,524,907,760,781,605,781,622,549,556,731,600,930,586,566,572,329,372,329,572,444,281,561,615,480,615,564,344,615,618,258,258,534,258,935,618,605,615,615,413,479,361,618,508,786,529,510,470,380,551,380,572)
 NEARBY = ("yeppoon", "capricorn", "central coast", "fitzroy", "keppel", "rockhampton", "mount isa", "north west", "gulf", "cyclone", "heatwave")
-DULL = re.compile(r"court list|weather (report|forecast)|air quality|\btides?\b|funeral notice|for sale|real estate|horoscope|race (tips|results)|\*\*|x-rated|raunchy|bikini|cleavage|\|", re.I)
+DULL = re.compile(r"court list|weather (report|forecast)|air quality|\btides?\b|funeral notice|for sale|real estate|horoscope|race (tips|results)|\|", re.I)
 
 RESULT = re.compile(r"\b(beats?|defeats|defeated|stops|stopped|knocks? out|knocked out|outpoints?|outpointed|outclass(es|ed)|retains|dethrones|finishes|shuts out|loses to|KO.?s|TKO.?s|draw in|claims world title|wins .*(title|belt|decision))\b", re.I)
 NOT_RESULT = re.compile(r"\b(could|would|will|should|if|how|why|when|who|can|ever|best|of the year|20\d\d|predict\w*|odds|preview|says?|claims he|MMA|UFC|Rizin|kickbox\w*|boxing day|police|vehicles?|drivers?)\b|\?", re.I)
@@ -320,7 +320,7 @@ def sections(feeds):
 
     def showbiz():
         found = plain(SHOWBIZ, 5, "GB News")(), plain(SHOWBIZ_2, 5, "Fox News")(), fresh(feeds.read(SHOWBIZ_AU, local, 20 * 60, 6 * HOUR) or [])
-        return [t for items in found for t in [t for t in items if not DULL.search(t)][:2]]
+        return [t for items in found for t in items[:2]]          # owner wants the cheeky ones left in
 
     now_scores = [("LIVE", RED, scored(True)), ("SCORES", GOLD, scored(False))]
     return ([("BREAKING", RED, breaking), ("WEATHER", BLUE, lambda: feeds.read(WEATHER, weather, 10 * 60) or []), ("WARNINGS", RED, alerts)] + now_scores
