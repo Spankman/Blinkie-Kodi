@@ -44,7 +44,7 @@ CRICKET = "https://site.web.api.espn.com/apis/v2/scoreboard/header?sport=cricket
 
 MAX_BYTES = 2 * 1024 * 1024
 HOUR = 3600
-SPEED = 90                         # pixels a second: must match <scrollspeed> in MontyDashboard.xml
+SPEED = 90                         # must match <scrollspeed> in MontyDashboard.xml. Kodi applies it per real screen pixel
 BAR = 1755                         # width of the ticker in MontyDashboard.xml
 GAP = 200                          # space between one line and the next
 SHORTEST = 2600                    # a line must be longer than the bar, so the line before last is gone when its turn comes
@@ -307,7 +307,7 @@ def width(text):
 
 
 LEAD = " " * math.ceil((BAR + GAP) / width(" "))      # starts each line just beyond the right-hand edge, so it scrolls in
-TAIL = " " * 250                   # what Kodi goes on to after a line: blank, which also shows that the line has finished
+TAIL = " " * 250                   # what Kodi goes on to after a line: blank, so it never starts the line again
 
 
 def strips(tag, colour, items):
@@ -347,31 +347,28 @@ def scroll(stop, screen, next_line, clock_=time.monotonic):
     """Keep the two lines taking turns.
 
     screen.on() is False while the ticker is hidden, when Kodi stops moving it. screen.show(i, text, tail) sets a line.
-    screen.finished(i) is True once Kodi has gone past the text. next_line() returns text, or None if it is not ready.
+    screen.speed() is how fast this box scrolls. next_line() returns text, or None if it is not ready.
     """
-    rate, turn, moving, t, last, latest = None, 0, {}, 0, clock_(), None
+    turn, moving, t, last, latest = 0, {}, 0, clock_(), None
     while not stop.wait(.2):
         now = clock_()
         if not screen.on():
             last = now
             continue
-        t, last = t + now - last, now
+        step, last = now - last, now
+        t += step
         for i, line in list(moving.items()):
             gone = t - line["start"]
-            line["at"] = max(0, gone - START_DELAY) * (rate or SPEED)
+            if gone > START_DELAY:
+                line["at"] += step * screen.speed()
             if gone > 1 and not line["tail"]:
                 screen.show(i, line["text"], TAIL)       # set second, so Kodi always begins with the text
                 line["tail"] = True
-            finished = line["at"] > line["length"] / 2 and screen.finished(i)
-            if finished:
-                real = line["length"] / (gone - START_DELAY)
-                if .6 * SPEED < real < 1.6 * SPEED:      # learn how fast this box really scrolls
-                    rate = real if rate is None else (rate + real) / 2
-            if finished or line["at"] > line["length"] * (1 if rate else 1.2) + 900:
+            if line["at"] > line["length"] + 300:        # well off the left-hand side, and long before Kodi would repeat it
                 screen.show(i, "", "")
                 del moving[i]
         ahead = moving.get(1 - turn)
-        if turn in moving or ahead and ahead["at"] < ahead["length"] - BAR + (0 if rate else 700):
+        if turn in moving or ahead and ahead["at"] < ahead["length"] - BAR:
             continue
         latest = latest or next_line()
         if latest:

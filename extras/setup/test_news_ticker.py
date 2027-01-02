@@ -150,7 +150,7 @@ class TickerTests(unittest.TestCase):
         def dead(url): raise OSError
         self.assertIn("Warnings feed is not answering", next(n.lines(n.Feeds(dead))))
 
-    def play(self, speed, hide=None, blind=False, slow=None):
+    def play(self, speed, hide=None, slow=None, wrong=1):
         """Scroll against a pretend Kodi that really moves at this speed. Returns what was on the bar at each moment."""
         world = {"now": 0.0, "seen": []}; kodi = [None, None]; made = []
         on = lambda: not (hide and hide[0] < world["now"] < hide[1])
@@ -160,7 +160,7 @@ class TickerTests(unittest.TestCase):
                 if not text: kodi[i] = None
                 elif not kodi[i] or kodi[i]["text"] != text: kodi[i] = {"text": text, "at": -speed * 1.1, "tail": tail}
                 else: kodi[i]["tail"] = tail
-            def finished(self, i): return not blind and kodi[i]["at"] > n.width(kodi[i]["text"])
+            def speed(self): return speed * wrong
         class Stop:
             def wait(self, seconds):
                 world["now"] += seconds
@@ -182,10 +182,10 @@ class TickerTests(unittest.TestCase):
         return world["seen"], made
 
     def test_lines_follow_each_other_without_touching_or_repeating(self):
-        for speed in (75, 90, 104):
+        for speed in (45, 90, 135):
             for hide in (None, (200, 330)):
                 seen, made = self.play(speed, hide)
-                self.assertGreater(len(made), 6)
+                self.assertGreater(len(made), 4)
                 for when, spans in seen:
                     self.assertLessEqual(len(spans), 2)
                     if len(spans) == 2:
@@ -195,8 +195,8 @@ class TickerTests(unittest.TestCase):
                     elif when > 150:
                         self.assertTrue(spans and (spans[0][1] > n.BAR - 400), (speed, when, spans))      # the bar never empties
 
-    def test_late_news_or_a_silent_kodi_never_brings_an_old_line_back(self):
-        for options in ({"slow": (100, 260)}, {"blind": True}):
+    def test_late_news_or_a_rough_speed_never_brings_an_old_line_back(self):
+        for options in ({"slow": (100, 260)}, {"wrong": 1.05}, {"wrong": .9}):
             seen, _ = self.play(90, **options)
             for (_, a), (_, b) in zip(seen, seen[1:]):
                 for head, end in b:                          # anything on the bar either was there before or has just come in at the right

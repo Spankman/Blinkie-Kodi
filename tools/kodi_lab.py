@@ -301,6 +301,21 @@ def run(stop,screen):
             f.write("%.1f %s %s %d\\n"%(time.monotonic(),"AB"[i],"clear" if not text else "tail" if tail else "start",width(text)))
         show(i,text,tail)
     screen.show=noted
+    # And what Kodi says each line is on: its text, its blank tail, or nothing.
+    import xbmc
+    inner,state=screen.on,{}
+    def on():
+        up=inner()
+        for i in (0,1):
+            label=xbmc.getInfoLabel("Control.GetLabel(%d)"%(390+i))
+            now="text" if label.strip() else "blank" if label else "none"
+            if state.get(i)!=(now,up):
+                state[i]=(now,up)
+                with open("/tmp/monty-ticker-diary.txt","a") as f:
+                    f.write("%.1f %s is %s%s\\n"%(time.monotonic(),"AB"[i],now,"" if up else " hidden"))
+        return up
+    screen.on=on
+    with open("/tmp/monty-ticker-diary.txt","a") as f: f.write("speed %.1f\\n"%screen.speed())
     return _lab_news_run(stop,screen,get=_lab_news_fetch)
 """)
 
@@ -556,6 +571,13 @@ def run():
         # Each section is its own strip. Watch long enough to see them change, each one moving.
         phase("monty_ticker_sections")
         seen,moving,bare=set(),[],0
+        def extent(pixels):
+            """Left and right ends of the bright text, in skin pixels, and the widest hole in between."""
+            w=1740*hw//1920; rows=len(pixels)//3//w
+            lit=[x for x in range(0,w,2) if any(max(pixels[(y*w+x)*3:(y*w+x)*3+3])>120 for y in range(0,rows,2))]
+            hole=max([b-a for a,b in zip(lit,lit[1:])] or [0])
+            return "%d-%d/%d"%(lit[0]*1920/hw,lit[-1]*1920/hw,hole*1920/hw) if lit else "empty"
+        ends=[]
         def text_right_half(pixels):
             """Share of bright pixels in the right-hand half: a new line must already be coming in there."""
             w=1740*hw//1920
@@ -573,9 +595,11 @@ def run():
                 pair.append(ticker_pixels(late_shot))
                 time.sleep(1)
             bare+=text_right_half(pair[0])<.002
+            ends.append("%.1f %s"%(time.monotonic(),extent(pair[0])))
             moving.append(sum(a!=b for a,b in zip(*pair))/len(pair[0]))
         diary=Path("/tmp/monty-ticker-diary.txt")
         print("ticker diary:",diary.read_text().replace("\n","; ") if diary.exists() else "none")
+        print("ticker ends:",hw,hh,"; ".join(ends))
         print("ticker looks:",len(moving),"bare:",bare,"moving:",[round(x,3) for x in moving])
         check("monty_ticker_shows_every_section",len(seen)==5,sorted(seen))
         check("monty_ticker_keeps_moving",sum(x>.015 for x in moving)>=len(moving)*.9,[round(x,3) for x in moving])

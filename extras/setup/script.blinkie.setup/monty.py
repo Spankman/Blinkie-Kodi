@@ -1257,10 +1257,9 @@ def launch():
                         def show(self,i,text,tail):
                             window.setProperty("MontyNews"+"AB"[i],text)
                             window.setProperty("MontyNewsTail"+"AB"[i],tail)
-                        def finished(self,i):
-                            # Behind a dialog Kodi answers for the dialog, so the answer is only good without one.
-                            return (xbmc.getCondVisibility("Control.IsVisible(%d)"%(390+i))
-                                    and not xbmc.getInfoLabel("Control.GetLabel(%d)"%(390+i)).strip())
+                        def speed(self):
+                            # Kodi moves text by real screen pixels, so a 720p screen runs half as fast again as 1080p.
+                            return news_ticker.SPEED*1920/max(640,xbmcgui.getScreenWidth())
                     self.news_worker=threading.Thread(target=news_ticker.run,args=(self.news_stop,TickerScreen()),daemon=True)
                     self.news_worker.start()
 
