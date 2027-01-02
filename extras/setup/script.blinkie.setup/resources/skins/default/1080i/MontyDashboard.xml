@@ -666,6 +666,30 @@
     </control>
     <control type="label">
       <left>1490</left>
+      <top>28</top>
+      <width>400</width>
+      <height>72</height>
+      <font>font_MainMenu</font>
+      <label>$INFO[System.Time(h:mm xx)]</label>
+      <textcolor>$INFO[Window.Property(AppearanceFF101010)]</textcolor>
+      <aligny>center</aligny>
+      <visible>!String.IsEqual(Window.Property(MontyView),full) + String.IsEqual(Window.Property(MontyNewsTicker),true)</visible>
+      <align>right</align>
+    </control>
+    <control type="label">
+      <left>1240</left>
+      <top>28</top>
+      <width>400</width>
+      <height>72</height>
+      <font>font_MainMenu</font>
+      <label>$INFO[System.Time(h:mm xx)]</label>
+      <textcolor>$INFO[Window.Property(AppearanceFF101010)]</textcolor>
+      <aligny>center</aligny>
+      <visible>!String.IsEqual(Window.Property(MontyView),full) + !String.IsEqual(Window.Property(MontyNewsTicker),true)</visible>
+      <align>right</align>
+    </control>
+    <control type="label">
+      <left>1490</left>
       <top>125</top>
       <width>400</width>
       <height>42</height>
