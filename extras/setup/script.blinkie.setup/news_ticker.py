@@ -19,7 +19,7 @@ TOP = "https://www.abc.net.au/news/feed/10719986/rss.xml"
 JUST_IN = "https://www.abc.net.au/news/feed/51120/rss.xml"
 NEWS = "https://www.sbs.com.au/news/topic/australia/feed"
 AUSTRALIA = "https://www.theguardian.com/australia-news/rss"
-WORLD, WORLD_2 = "https://feeds.bbci.co.uk/news/world/rss.xml", "https://www.theguardian.com/world/rss"
+WORLD, WORLD_2 = "https://www.gbnews.com/feeds/news/world.rss", "https://moxie.foxnews.com/google-publisher/world.xml"      # owner's choice, 2 Jan 2027
 SPORT = "https://www.abc.net.au/news/feed/2942460/rss.xml"
 WARNINGS = "https://www.bom.gov.au/fwo/IDZ00056.warnings_qld.xml"
 LOCAL = "https://news.google.com/rss/search?q=%22{}%22%20when:7d&hl=en-AU&gl=AU&ceid=AU:en"
@@ -70,7 +70,7 @@ def fetch(url):
 
 def clean(value):
     # Avoid Kodi markup and control characters in remote labels.
-    return re.sub(r"\s+", " ", re.sub(r"[\[\]\x00-\x1f]", " ", str(value))).strip()[:180]
+    return re.sub(r"\s+", " ", re.sub(r"[\[\]\x00-\x1f]", " ", re.sub("[\u200b-\u200f\ufeff]", "", str(value)))).strip()[:180]
 
 
 def stamp(value):
@@ -282,7 +282,7 @@ def sections(feeds):
         return [x + "  (BOM)" for x in found] or ["No current warnings for Queensland  (BOM)"]
 
     def plain(url, count, source, max_age=24 * HOUR):
-        return lambda: [t + "  (" + source + ")" for t in fresh([t for t in headlines(feeds, url, 25, max_age) if not re.match(r"Breaking:", t, re.I)])[:count]]
+        return lambda: [t + "  (" + source + ")" for t in fresh([t for t in headlines(feeds, url, 25, max_age) if not re.match(r"Breaking:", t, re.I) and not re.match(r"[A-Z.' -]{6,}: ", t)])[:count]]      # a name in capitals is an opinion piece
 
     def scored(rank):
         return lambda: [text for r, text in scores(feeds) if (r == 0) == rank]
@@ -294,7 +294,7 @@ def sections(feeds):
                ("MOUNT ISA", GREEN, lambda: plain(NORTH_WEST_STAR, 3, "North West Star", 7 * 24 * HOUR)() + plain(ABC_MOUNT_ISA, 2, "ABC", 7 * 24 * HOUR)()
                 + [t for t in fresh(feeds.read(MOUNT_ISA, local, 20 * 60, 6 * HOUR) or []) if "North West Star" not in t][:2])] + now_scores
             + [("AUSTRALIA", GOLD, lambda: plain(NEWS, 2, "SBS")() + plain(AUSTRALIA, 2, "Guardian")()),
-               ("WORLD", GOLD, lambda: plain(WORLD, 3, "BBC")() + plain(WORLD_2, 2, "Guardian")()), ("SPORT", GOLD, plain(SPORT, 4, "ABC")), ("BOXING RESULTS", GOLD, lambda: fresh((feeds.read(BOXING, bouts, 20 * 60, 6 * HOUR) or []) + (feeds.read(BOXING_WORLD, bouts, 20 * 60, 6 * HOUR) or []))[:4])])
+               ("WORLD", GOLD, lambda: plain(WORLD, 3, "GB News")() + plain(WORLD_2, 3, "Fox News")()), ("SPORT", GOLD, plain(SPORT, 4, "ABC")), ("BOXING RESULTS", GOLD, lambda: fresh((feeds.read(BOXING, bouts, 20 * 60, 6 * HOUR) or []) + (feeds.read(BOXING_WORLD, bouts, 20 * 60, 6 * HOUR) or []))[:4])])
 
 
 def width(text):

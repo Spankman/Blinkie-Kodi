@@ -38,6 +38,11 @@ class TickerTests(unittest.TestCase):
         self.assertEqual([t for _, t in n.entries(rss(("New [B]", 1), ("Old", 99)), NOW, 24 * n.HOUR)], ["New B"])
         with self.assertRaises(ValueError): n.entries(b"<!DOCTYPE rss><rss/>", NOW, 9)
 
+    def test_opinion_pieces_and_hidden_characters_are_dropped(self):
+        def get(url): return rss(("JANE CITIZEN: My view", 1), ("Mother of \u200ball storms", 2)) if url == n.WORLD else rss()
+        world = {tag: items for tag, _, items in n.sections(n.Feeds(get, lambda: NOW))}["WORLD"]
+        self.assertEqual(world(), ["Mother of all storms  (GB News)"])
+
     def test_weather_now_today_and_tomorrow(self):
         self.assertEqual(n.weather(json.dumps(WX), NOW), ["Yeppoon 28°C, rain, gusts to 63 km/h", "Today 22 to 29°C, 70% chance of rain",
                                                           "Tomorrow 21 to 30°C, cloudy, 10% chance of rain  (Open-Meteo)"])
