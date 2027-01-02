@@ -763,9 +763,11 @@ def race_title(r):
     local = start.astimezone(BRISBANE)
     return "{}  ·  {}:{:02d}{}".format(title, local.hour % 12 or 12, local.minute, "am" if local.hour < 12 else "pm")
 
+NEXT_RACE_DELAY = 30   # seconds after the official jump time (owner 2 Jan 2027)
+
 def race_jumped(r, now=None):
     start = _utc((r or {}).get("scheduled_start"))
-    return bool(start and start <= (now or dt.datetime.now(dt.timezone.utc)))
+    return bool(start and start + dt.timedelta(seconds=NEXT_RACE_DELAY) <= (now or dt.datetime.now(dt.timezone.utc)))
 
 def next_race_label(r, now=None):
     if not r:
@@ -1162,7 +1164,7 @@ def launch():
                     and (self.mode == "result" or self.mode == "full" and self.previous_mode == "result"))
 
         def follow_race(self):
-            """Owner 2 Jan 2027: at the official jump time the race screen moves to the next race by itself. Until then the
+            """Owner 2 Jan 2027: 30 seconds after the official jump time the race screen moves to the next race by itself. Until then the
             race on screen picks up Monty's newest picks once a minute. Focus never moves, and a failed read changes nothing."""
             shown = self.current_race
             if not self.archive or not self.on_race_screen():

@@ -462,7 +462,7 @@ class TestMonty(unittest.TestCase):
         images=root.findall("./controls/control[@type='image']")
         full=next(i for i in images if i.findtext("width")=="1920" and i.findtext("height")=="1080")
         self.assertIn("![PVR.IsPlayingTV + Player.HasVideo]",full.findtext("visible"))
-        card=next(i for i in images if i.findtext("left")=="930" and i.findtext("top")=="170")
+        card=next(i for i in images if i.findtext("left")=="690" and i.findtext("top")=="170")
         self.assertIn("![PVR.IsPlayingTV + Player.HasVideo]",card.findtext("visible"))
 
     def test_dashboard_all_tiles_and_focus(self):
@@ -476,7 +476,7 @@ class TestMonty(unittest.TestCase):
         self.assertEqual([b.findtext("label") for b in categories],[t[0] for t in m.TILES])
         ids.update(c.get("id") for c in root.findall(".//control") if c.get("id"))
         self.assertEqual(root.find("./controls/control[@type='image'][texture='monty-vision-official.jpg']").findtext("aspectratio"),"keep")
-        self.assertTrue(any(v.findtext("width")=="960" and v.findtext("height")=="540"
+        self.assertTrue(any(v.findtext("width")=="1200" and v.findtext("height")=="675"
                             for v in root.findall("./controls/control[@type='videowindow']")))
         for b in buttons:
             for d in ("onleft","onright","onup","ondown"):

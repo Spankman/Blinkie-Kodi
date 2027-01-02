@@ -63,9 +63,9 @@ class RaceScreen(unittest.TestCase):
         self.window.race_checked = float("-inf")
         self.focus.clear()
 
-    def jump(self):
-        """Make the race on screen jump now."""
-        start = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(seconds=1)).isoformat()
+    def jump(self, seconds=31):
+        """Make the race on screen have jumped this long ago."""
+        start = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(seconds=seconds)).isoformat()
         self.window.current_race["scheduled_start"] = start
 
     def test_stays_put_before_the_jump_then_moves_on_without_touching_focus(self):
@@ -77,6 +77,14 @@ class RaceScreen(unittest.TestCase):
         self.assertTrue(self.labels[120].startswith("Fixture Park Race 2  ·  "))
         self.assertIn("Fixture 2", self.labels[131])
         self.assertEqual(self.focus, [])
+
+    def test_holds_for_30_seconds_but_the_button_still_works(self):
+        self.open_first(race(1, 5), race(2, 10))
+        self.jump(25); self.window.follow_race()
+        self.assertTrue(self.labels[120].startswith("Fixture Park Race 1"))
+        self.window.mode = "result"
+        self.window.onClick(127)
+        self.assertTrue(self.labels[120].startswith("Fixture Park Race 2"))
 
     def test_new_picks_appear_on_the_race_already_open(self):
         self.open_first(race(1, 5))
@@ -125,6 +133,36 @@ class RaceScreen(unittest.TestCase):
         for start, want in (("2027-01-02T02:04:00Z", "12:04pm"), ("2027-01-01T23:30:00Z", "9:30am"), ("2027-01-02T10:05:00Z", "8:05pm")):
             self.assertEqual(m.race_title(dict(meeting="Gawler", race="1", scheduled_start=start)), "Gawler Race 1  ·  " + want)
         self.assertEqual(m.race_title(dict(meeting="Gawler", race="1")), "Gawler Race 1")
+
+
+class Layout(unittest.TestCase):
+    """Owner 2 Jan 2027: live picture 25% bigger, everything else arranged around it."""
+    def setUp(self):
+        import xml.etree.ElementTree as ET
+        from pathlib import Path
+        self.root = ET.parse(Path(__file__).parent / "script.blinkie.setup/resources/skins/default/1080i/MontyDashboard.xml").getroot()
+        self.controls = [c for c in self.root.find("controls") if c.find("left") is not None]
+
+    def box(self, c):
+        return tuple(int(c.findtext(k)) for k in ("left", "top", "width", "height"))
+
+    def test_nothing_sits_on_the_picture(self):
+        video = [self.box(c) for c in self.controls if c.get("type") == "videowindow" and self.box(c)[2] < 1920]
+        self.assertEqual(video, [(690, 170, 1200, 675)])
+        for c in self.controls:
+            x, y, w, h = self.box(c)
+            if c.get("type") == "videowindow" or w == 1920 or (x, y) in ((690, 170), (710, 470)):
+                continue
+            inside = x < 1890 and x + w > 690 and y < 845 and y + h > 170
+            self.assertFalse(inside, (c.get("type"), c.get("id"), x, y, w, h))
+
+    def test_video_buttons_are_one_row_the_remote_can_walk(self):
+        by = {c.get("id"): c for c in self.controls if c.get("id")}
+        row = [by[i] for i in ("110", "111", "112", "113")]
+        self.assertEqual(len({self.box(c)[1] for c in row}), 1)
+        self.assertEqual([c.findtext("onright") for c in row], ["111", "112", "113", "110"])
+        self.assertEqual([c.findtext("onleft") for c in row[1:]], ["110", "111", "112"])
+        self.assertEqual([by[i].findtext("ondown") for i in ("108", "109")], ["110", "110"])
 
 
 if __name__ == "__main__":
