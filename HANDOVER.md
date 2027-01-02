@@ -1,7 +1,6 @@
 ## 2 January 2027: race screen moves on by itself (Claude)
 
-- **Version:** setup add-on 0.1.37. **Not published until Ferg says yes.** Built on top of ChatGPT's #53 (0.9.2 / 0.1.36) and includes it, so review #53 first. Nothing of #53 was changed except the lab helper, which now also fakes the new read.
-- **If 0.1.36 goes live first:** add `0.1.36` to the setup versions kept in `.github/workflows/build.yml` before publishing this one.
+- **Version:** skin 0.9.3, setup add-on 0.1.37. **Not published until Ferg says yes.** Built on ChatGPT's 0.9.2 / 0.1.36 (#53), which stays available as a rollback. Publish only after 0.9.2 is live, because the build fetches it.
 - **Ferg asked for:** the Next Race screen to move on at the official jump time without pressing the button; the title as "Gawler Race 1" with the jump time beside it; and main-slip picks to win their card and carry a star.
 - **What changed:** the existing 5-second watcher also looks after the race screen. At the scheduled jump it loads the next race. Before that it re-reads the open race once a minute, so new picks appear without leaving the screen. Focus never moves, the remote always wins, and a failed read leaves the screen alone. It also works behind enlarged video.
 - **Main slip:** a card whose pick is on his slip gets a gold star at the top right (`MontyStar0` to `3`, picture `monty-star.png`, tinted with Monty's gold). He asked for a star instead of words. The tagged roughie on his slip now beats a roughie named only for that race. Before his first RMA of the day nothing is starred.

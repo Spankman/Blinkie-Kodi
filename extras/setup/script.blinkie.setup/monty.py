@@ -1054,7 +1054,7 @@ def launch():
         stop_poll = None
         ticker = None
         race_lock = threading.RLock()
-        race_checked = 0
+        race_checked = float("-inf")
         race_finished = False
 
         def silk_image(self, archive, meeting, race, p):

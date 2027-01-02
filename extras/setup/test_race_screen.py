@@ -60,7 +60,7 @@ class RaceScreen(unittest.TestCase):
     def open_first(self, *races):
         self.races = list(races)
         self.window.show_single_race()
-        self.window.race_checked = 0
+        self.window.race_checked = float("-inf")
         self.focus.clear()
 
     def jump(self):
@@ -87,7 +87,7 @@ class RaceScreen(unittest.TestCase):
     def test_a_race_he_skipped_ahead_to_stays_until_it_jumps(self):
         self.open_first(race(1, 5), race(2, 10), race(3, 15))
         self.window.show_single_race(after=self.window.current_race)
-        self.window.race_checked = 0
+        self.window.race_checked = float("-inf")
         self.window.follow_race()
         self.assertTrue(self.labels[120].startswith("Fixture Park Race 2"))
 
