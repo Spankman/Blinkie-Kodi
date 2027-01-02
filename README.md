@@ -8,6 +8,10 @@ how Kodi looks and includes an optional first-run Live TV setup. Existing
 add-ons, libraries and TV configuration are not replaced.
 
 
+## Blinkie 0.9.6 / setup 0.1.41 — selectable styles candidate (not published)
+
+The Appearance dialog gains Classic Blinkie plus Signature Club, Coastal Luxe, Grandstand and Trackside Live, a visually distinct green broadcast-inspired style. Each coordinates its colours and tile shapes with the ten approved light palettes, applies across the existing native UI, and retains the original dog illustrations and animations and official Monty logo. Named styles add a dedicated Home artwork panel; Coastal mirrors the Home layout. The native Monty layout and larger video window remain as in 0.9.5, with style-specific colours and ticker backgrounds. Existing Classic custom colour is remembered on switching back; factory reset is separate. This is an initial implementation pending native screenshots, further visual polish and owner approval. No channel database, data-source or authentication change.
+
 ## Blinkie 0.9.2 / setup 0.1.36 — published continuous ticker release
 
 - Ferg observed the original native label stopping at the end: Kodi Omega caps normal label scrolling at two cycles. The Monty strip now uses Kodi's native repeating fade label with two entries, including when the feed is unchanged. Refresh remains every ten minutes, at 55 px/s in production, and the ticker remains hidden in full-screen video.
