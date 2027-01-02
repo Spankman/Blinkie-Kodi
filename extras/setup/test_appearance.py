@@ -69,3 +69,60 @@ class NamedStyleTests(unittest.TestCase):
                 self.assertIn(int(button.findtext("on"+direction)),buttons)
         for cid in range(130,135):
             self.assertTrue(buttons[cid].findtext("label"))
+
+class StylePersistenceTests(unittest.TestCase):
+    def test_migration_cancel_and_classic_restore(self):
+        """Exercise the real dialog's click handlers using fake Kodi settings."""
+        from appearance import PREFIX, launch
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        settings={PREFIX+"Custom":True,PREFIX+"Background":"FFDDE9F0"}
+        commands=[]
+        clicks=[]
+        class Dialog:
+            def __init__(self,*args): self.properties={}
+            def setProperty(self,key,value): self.properties[key]=value
+            def close(self): pass
+            def doModal(self):
+                self.onInit()
+                for cid in clicks: self.onClick(cid)
+        def builtin(command, wait):
+            commands.append(command)
+            action,body=command.split("(",1)
+            key,_,value=body[:-1].partition(",")
+            if action=="Skin.Reset":settings.pop(key,None)
+            elif action=="Skin.SetBool":settings[key]=True
+            elif action=="Skin.SetString":settings[key]=value
+            else:raise AssertionError(command)
+        def info(query):
+            return settings.get(query.removeprefix("Skin.String(").removesuffix(")"),"")
+        with tempfile.TemporaryDirectory() as folder, patch.dict(sys.modules,{
+                "xbmc":SimpleNamespace(executebuiltin=builtin,getInfoLabel=info,getCondVisibility=lambda _:bool(settings.get(PREFIX+"Custom"))),
+                "xbmcgui":SimpleNamespace(WindowXMLDialog=Dialog),
+                "xbmcaddon":SimpleNamespace(Addon=lambda:SimpleNamespace(getAddonInfo=lambda _:folder)),
+                "xbmcvfs":SimpleNamespace(translatePath=lambda p:p)}):
+            original=dict(settings)
+            clicks[:]=[134,125] # preview Trackside; cancel
+            launch()
+            self.assertEqual(settings,original)
+            self.assertEqual(commands,[])
+            clicks[:]=[134,124] # Trackside
+            launch()
+            self.assertEqual(settings[PREFIX+"Style"],"trackside")
+            self.assertEqual(settings[PREFIX+"ClassicBase"],"DDE9F0")
+            self.assertTrue((Path(folder)/"appearance/v2-trackside-E0E8D9/tile.png").is_file())
+            clicks[:]=[132,108,124] # Coastal, alternate approved background
+            launch()
+            self.assertEqual(settings[PREFIX+"Style"],"coastal")
+            self.assertEqual(settings[PREFIX+"Base"],"E0EEE8")
+            self.assertEqual(settings[PREFIX+"ClassicBase"],"DDE9F0")
+            clicks[:]=[130,124] # Classic: restore owner's old Mist Blue
+            launch()
+            self.assertEqual(settings[PREFIX+"Style"],"classic")
+            self.assertEqual(settings[PREFIX+"Background"],"FFDDE9F0")
+            self.assertEqual(settings[PREFIX+"Base"],"DDE9F0")
+            clicks[:]=[123,124] # explicit factory reset
+            launch()
+            self.assertEqual(settings[PREFIX+"Style"],"classic")
+            self.assertNotIn(PREFIX+"Custom",settings)
+            self.assertEqual(settings[PREFIX+"ClassicBase"],"E8E8E8")
