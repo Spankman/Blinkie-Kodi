@@ -197,6 +197,9 @@ def inject_synthetic_monty():
     src=src.replace("request=pairing_request, clock=time.time", "request=_lab_pairing_request, clock=time.time",1)
     src=src.replace("self.archive = Archive(token)", "self.archive = _lab_archive()",1)
     src=src.replace("r=next_race(Archive(self.archive._token))", "r=next_race(_lab_archive())",1)
+    follow="            archive = Archive(self.archive._token)\n"
+    assert src.count(follow)==1
+    src=src.replace(follow,"            archive = _lab_archive()\n",1)
     auth='''def _lab_pairing_request(endpoint, fields):
     global _lab_pair_started
     if endpoint == DEVICE_ENDPOINT:

@@ -1,3 +1,13 @@
+## 2 January 2027: race screen moves on by itself (Claude)
+
+- **Version:** setup add-on 0.1.37. **Not published until Ferg says yes.** Built on top of ChatGPT's #53 (0.9.2 / 0.1.36) and includes it, so review #53 first. Nothing of #53 was changed except the lab helper, which now also fakes the new read.
+- **If 0.1.36 goes live first:** add `0.1.36` to the setup versions kept in `.github/workflows/build.yml` before publishing this one.
+- **Ferg asked for:** the Next Race screen to move on at the official jump time without pressing the button; the title as "Gawler Race 1" with the jump time beside it; and main-slip picks to win their card and say so.
+- **What changed:** the existing 5-second watcher also looks after the race screen. At the scheduled jump it loads the next race. Before that it re-reads the open race once a minute, so new picks appear without leaving the screen. Focus never moves, the remote always wins, and a failed read leaves the screen alone. It also works behind enlarged video.
+- **Main slip:** a pick on his slip shows **MAIN SLIP** first in the small text. The tagged roughie on his slip now beats a roughie named only for that race. Before his first RMA of the day nothing is labelled.
+- **Files:** `monty.py`, `test_monty.py`, new `test_race_screen.py`, `tools/kodi_lab.py`, setup `addon.xml`.
+- **Tested:** all setup tests, and read-only against the real 2 January card. Not tested on a real Android box.
+
 ## 2 January 2027: Continuous Monty ticker and confidence fix (ChatGPT)
 
 - 0.9.2 / setup 0.1.36 published with Ferg's approval. Published and byte-verified 2 January 2027 (12:10 AEST): [publication run](https://github.com/Spankman/Blinkie-Kodi/actions/runs/53233850082). Candidate [package](https://github.com/Spankman/Blinkie-Kodi/actions/runs/53232796704) and [native Kodi lab](https://github.com/Spankman/Blinkie-Kodi/actions/runs/53232796708) passed, including 187 setup tests and the unchanged-feed repeat test. Live skin 0.9.2 / setup 0.1.36 and rollback 0.9.1 / 0.1.35 ZIPs verified. Actual Android box and live feed availability remain owner-device checks. Ferg reported ticker stopping, requested Public Monty Selections heading and missing arrows.

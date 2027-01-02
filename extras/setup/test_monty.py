@@ -145,7 +145,7 @@ class TestMonty(unittest.TestCase):
             "daily-roughies/"+DAY+".json":data({"schema":"monty.daily-roughies-ledger.v1","picks":[]}),
             "slips/"+DAY+".json":data({"schema":"monty.slip-runs.v1","runs":[{"run_no":2,"best_exotics":[exotic]}]})}))
         title, subtitle, cards=m.single_race_slip(ar,race,dt.datetime.fromisoformat(DAY+"T03:00:00+00:00"))
-        self.assertEqual(title,"Fixture Park  |  Race 3")
+        self.assertEqual(title,"Fixture Park Race 3")
         self.assertNotIn("V6",subtitle)
         self.assertNotIn("V7",subtitle)
         self.assertEqual([c[0] for c in cards],["→  #2  Newest  |  $3.50","↑  #4  Sweet horse  |  $6.50",
@@ -191,6 +191,29 @@ class TestMonty(unittest.TestCase):
         # A blocked race is never filled.
         a["status"]=b["status"]="BLOCKED"
         self.assertEqual(m.single_race_slip(empty,race)[2][1][0],"No Monty Sweet Spot")
+
+    def test_main_slip_picks_win_their_card_and_say_so(self):
+        race={"meeting":"Fixture","race":"1"}
+        def runner(n,odds,p): return dict(number=str(n),horse="Fixture "+str(n),odds=odds,probability=p)
+        a=dict(race,model="V6",status="SCORED",bet_type="WIN",run_id="same",captured_at=DAY+"T02:00:00Z",selections=[runner(5,6,.25)],roughies=[runner(8,12,.2)],
+               picks=dict(sweet=runner(4,4.5,.24),roughie=runner(8,12,.2),exotic=dict(kind="TRIFECTA",chance=.1,value=.1,legs=[dict(number="1",horse="A")]*3)))
+        race["assessments"]=[a]
+        key={k:race[k] for k in ("meeting","race")}
+        slip={"runs":[{"run_no":1,"best_exotics":[dict(key,kind="QUINELLA",chance=.3,value=.1,legs=[dict(number="1",horse="A"),dict(number="3",horse="B")])]}],
+              "owner_system":[dict(key,number="7",horse="Tagged",odds=23,main=True,tag="AT")]}
+        files={"sweet-spot":{"picks":[dict(key,model="V6",primary_number="5",selections=[runner(5,6,.25)])]},"daily-roug":{"picks":[]},"slips":slip}
+        ar=MagicMock(day=DAY)
+        ar.ledger.side_effect=lambda path,schema: next(v for k,v in files.items() if path.startswith(k))
+        cards=m.single_race_slip(ar,race)[2]
+        self.assertIn("#7  Tagged",cards[2][0])                 # the tagged slip pick beats a roughie named only for this race
+        self.assertTrue(all(c[1].startswith(m.MAIN_SLIP+"  |  ") for c in cards))
+        files["daily-roug"]={"picks":[dict(key,number="9",horse="Slip Roughie",odds=15,model_version="V7",probability=.05)]}
+        self.assertIn("#9  Slip Roughie",m.single_race_slip(ar,race)[2][2][0])
+        # Another race, or a day with no slip yet, is never labelled.
+        other=dict(race,race="2",assessments=[dict(a,race="2")])
+        self.assertNotIn("MAIN SLIP",str(m.single_race_slip(ar,other)[2]))
+        files["slips"]={"runs":[]}
+        self.assertNotIn("MAIN SLIP",str(m.single_race_slip(ar,race)[2]))
 
     def test_category_accents(self):
         self.assertEqual([m.slip_accent(i) for i in range(10)],
