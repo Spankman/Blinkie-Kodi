@@ -44,6 +44,22 @@
       <texture colordiffuse="$INFO[Window.Property(AppearanceFFE8E8E8)]">colors/white.png</texture>
       <visible>!String.IsEqual(Window.Property(MontyView),full) + PVR.IsPlayingTV + Player.HasVideo</visible>
     </control>
+    <control type="image">
+      <left>0</left>
+      <top>0</top>
+      <width>1920</width>
+      <height>10</height>
+      <texture colordiffuse="FF0C402B">colors/white.png</texture>
+      <visible>!String.IsEqual(Window.Property(MontyView),full) + Skin.HasSetting(BlinkieAppearanceCustom) + String.IsEqual(Skin.String(BlinkieAppearanceStyle),trackside)</visible>
+    </control>
+    <control type="image">
+      <left>30</left>
+      <top>158</top>
+      <width>1860</width>
+      <height>5</height>
+      <texture colordiffuse="FF0C402B">colors/white.png</texture>
+      <visible>!String.IsEqual(Window.Property(MontyView),full) + Skin.HasSetting(BlinkieAppearanceCustom) + String.IsEqual(Skin.String(BlinkieAppearanceStyle),trackside)</visible>
+    </control>
     <control type="label">
       <left>30</left>
       <top>28</top>
@@ -146,14 +162,14 @@
       <top>176</top>
       <width>315</width>
       <height>143</height>
-      <font>font25_title</font>
+      <font>font20_title</font>
       <label>Adelaide Theory</label>
       <textcolor>$INFO[Window.Property(AppearanceFF101010)]</textcolor>
       <focusedcolor>$INFO[Window.Property(AppearanceFF101010)]</focusedcolor>
       <align>left</align>
       <aligny>top</aligny>
-      <textoffsetx>66</textoffsetx>
-      <textoffsety>22</textoffsety>
+      <textoffsetx>56</textoffsetx>
+      <textoffsety>26</textoffsety>
       <onleft>100</onleft>
       <onright>110</onright>
       <onup>109</onup>
@@ -499,14 +515,14 @@
       <top>672</top>
       <width>315</width>
       <height>143</height>
-      <font>font25_title</font>
+      <font>font20_title</font>
       <label>Suggested Exotics</label>
       <textcolor>$INFO[Window.Property(AppearanceFF101010)]</textcolor>
       <focusedcolor>$INFO[Window.Property(AppearanceFF101010)]</focusedcolor>
       <align>left</align>
       <aligny>top</aligny>
-      <textoffsetx>66</textoffsetx>
-      <textoffsety>22</textoffsety>
+      <textoffsetx>56</textoffsetx>
+      <textoffsety>26</textoffsety>
       <onleft>106</onleft>
       <onright>110</onright>
       <onup>105</onup>
