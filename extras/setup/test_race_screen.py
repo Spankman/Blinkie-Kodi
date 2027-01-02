@@ -148,7 +148,11 @@ class Layout(unittest.TestCase):
 
     def test_clock_is_in_the_top_right_corner_clear_of_the_logo(self):
         clocks = [c for c in self.controls if "System.Time" in c.findtext("label", "")]
-        self.assertEqual([int(c.findtext("left")) + int(c.findtext("width")) for c in clocks], [1890, 1640])
+        self.assertEqual([int(c.findtext("left")) + int(c.findtext("width")) for c in clocks], [1890, 1890])
+        header = next(c for c in self.controls if c.findtext("texture") == "monty-vision-official.jpg" and self.box(c)[1] < 170)
+        x,y,w,h = self.box(header)
+        self.assertLessEqual(y+h, 170)
+        self.assertTrue(all(x+w <= self.box(clock)[0] for clock in clocks))
         self.assertTrue(all("MontyView),full" in c.findtext("visible") for c in clocks))
 
     def test_nothing_sits_on_the_picture(self):
