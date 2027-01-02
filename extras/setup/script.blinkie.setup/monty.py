@@ -567,6 +567,8 @@ def _assessment_pair(race):
 # Blinkie never picks a horse or builds an exotic itself.
 # Owner 2 Jan 2027: fill every card. Monty's slip comes first; otherwise the pick he saves for every rated race (`picks`).
 # He does not want those marked as fill-ins, but they always show the low confidence arrow.
+STAR_COLOURS = {"maroon": "AppearanceFF800020", "blue": "AppearanceFF205CB6", "green": "AppearanceFF287A44"}
+
 def single_race_slip(archive, race, now=None, identities=None, stars=None):
     """Monty's published picks for one race."""
     now = now or dt.datetime.now(dt.timezone.utc)
@@ -586,8 +588,9 @@ def single_race_slip(archive, race, now=None, identities=None, stars=None):
         except Unavailable:
             return None
 
-    # Owner 2 Jan 2027: a pick on his main slip always wins its card and gets a gold star (`stars` collects those cards). Before his first RMA of the day the
-    # Sweet Spot and roughie files hold only the early picks, so nothing is starred until a slip exists.
+    # Owner 2 Jan 2027: a pick on one of his slips wins its card and gets that slip's star: maroon main, blue Place Only,
+    # green for the private system's own slip. Two slips, two stars (`stars` maps card to colours). Before his first RMA of
+    # the day the Sweet Spot and roughie files hold only the early picks, so nothing gets a maroon star until a slip exists.
     slips=optional("slips/{}.json","monty.slip-runs.v1")
     runs=[g for g in (slips or {}).get("runs",[]) if isinstance(g,dict) and str(g.get("run_no")).isdigit()]
     main=set()
@@ -671,11 +674,14 @@ def single_race_slip(archive, race, now=None, identities=None, stars=None):
         cards[2]=unavailable
     # His main slip comes first, including its tagged pick; then a roughie his V6 or V7 assessment named for this race.
     pick=choose([record(p,p,p) for p in published(roughies or {})],True,10,9999)
+    private=[p for p in (optional("owner-system/{}.json","monty.owner-system-ledger.v1") or {}).get("picks") or []
+             if isinstance(p,dict) and _race_matches(p,race)]
     tagged=next((p for p in tagged_roughies(slips or {}) if _race_matches(p,race)),None)
     if pick:
         slip_pick(pick[0])
     if tagged:
         slip_pick(tagged)
+    tagged=tagged or next((p for p in private if roughie_odds(p)),None)
     if not pick and not tagged:
         pick=choose([record(q,a) for a in active for q in a.get("roughies",[])],True,10,9999)
 
@@ -713,7 +719,11 @@ def single_race_slip(archive, race, now=None, identities=None, stars=None):
                 slip_pick(q)
     shown={i:str(q.get("number")) for i,q in ((0,best and best[0]),(1,sweet_shown and sweet_shown[0]),(2,roughie_shown)) if q}
     if stars is not None:
-        stars.update(i for i in range(4) if shown.get(i) in main or (i==3 and p and not saved))
+        place={str(q.get("number")) for g in runs for q in g.get("best_place") or [] if isinstance(q,dict) and _race_matches(q,race)}
+        green={str(q.get("number")) for q in private}
+        for i in range(4):
+            stars[i]=[colour for colour,on in (("maroon",shown.get(i) in main or (i==3 and p and not saved)),
+                                               ("blue",shown.get(i) in place),("green",shown.get(i) in green)) if on]
     return title,subtitle,[(arrow_label(value,arrows[i]), note) for i,(value,note) in enumerate(cards)]
 
 # Owner-confirmed incorrect meeting in the published 1 January card.
@@ -1283,7 +1293,7 @@ def launch():
             self.change_view("result", focus)
 
         def read_race(self, archive, race):
-            identities,stars={},set()
+            identities,stars={},{}
             return single_race_slip(archive, race, identities=identities, stars=stars)+(identities,stars)
 
         def paint_race(self, archive, race, view):
@@ -1297,7 +1307,9 @@ def launch():
             for i, (value, note) in enumerate(cards):
                 self.getControl(131 + i * 2).setLabel(value)
                 self.getControl(132 + i * 2).setLabel(note)
-                self.setProperty("MontyStar" + str(i), "true" if i in stars else "")
+                for slot in range(3):
+                    colours = stars.get(i, [])
+                    self.setProperty("MontyStar{}{}".format(i, slot), self.getProperty(STAR_COLOURS[colours[slot]]) if slot < len(colours) else "")
             self.current_race = race
             self.race_finished = False
             self.race_checked = time.monotonic()

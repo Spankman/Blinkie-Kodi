@@ -1,9 +1,10 @@
 ## 2 January 2027: race screen moves on by itself (Claude)
 
 - **Version:** skin 0.9.3, setup add-on 0.1.37. **Not published until Ferg says yes.** Built on ChatGPT's 0.9.2 / 0.1.36 (#53), which stays available as a rollback. Publish only after 0.9.2 is live, because the build fetches it.
-- **Ferg asked for:** the Next Race screen to move on at the official jump time without pressing the button; the title as "Gawler Race 1" with the jump time beside it; and main-slip picks to win their card and carry a star.
+- **Ferg asked for:** the Next Race screen to move on at the official jump time without pressing the button; the title as "Gawler Race 1" with the jump time beside it; and slip picks to win their card and carry a star.
 - **What changed:** the existing 5-second watcher also looks after the race screen. At the scheduled jump it loads the next race. Before that it re-reads the open race once a minute, so new picks appear without leaving the screen. Focus never moves, the remote always wins, and a failed read leaves the screen alone. It also works behind enlarged video.
-- **Main slip:** a card whose pick is on his slip gets a gold star at the top right (`MontyStar0` to `3`, picture `monty-star.png`, tinted with Monty's gold). He asked for a star instead of words. The tagged roughie on his slip now beats a roughie named only for that race. Before his first RMA of the day nothing is starred.
+- **Stars:** a card whose pick is on one of his slips gets that slip's star at the top right: **maroon** main slip, **blue** Place Only, **green** Adelaide Theory. On two slips, two stars (`MontyStar00` and so on hold the colour; picture `monty-star.png`). He asked for stars, not words.
+- **Slip picks win:** the main slip's tagged roughie, then a pick that is only on the private slip, now beat a roughie named just for that race. A Place Only pick never takes a card. Before his first RMA of the day there are no maroon stars.
 - **Files:** `monty.py`, `test_monty.py`, new `test_race_screen.py`, `MontyDashboard.xml`, `tools/artwork.py`, `tools/validate.py`, `tools/kodi_lab.py`, setup `addon.xml`.
 - **Tested:** all setup tests, and read-only against the real 2 January card. Not tested on a real Android box.
 

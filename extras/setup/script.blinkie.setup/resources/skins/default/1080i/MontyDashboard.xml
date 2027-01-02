@@ -1158,8 +1158,24 @@
       <top>290</top>
       <width>34</width>
       <height>34</height>
-      <texture colordiffuse="$INFO[Window.Property(AppearanceFFA8862C)]">monty-star.png</texture>
-      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true) + String.IsEqual(Window.Property(MontyStar0),true)</visible>
+      <texture colordiffuse="$INFO[Window.Property(MontyStar00)]">monty-star.png</texture>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true) + !String.IsEmpty(Window.Property(MontyStar00))</visible>
+    </control>
+    <control type="image">
+      <left>799</left>
+      <top>290</top>
+      <width>34</width>
+      <height>34</height>
+      <texture colordiffuse="$INFO[Window.Property(MontyStar01)]">monty-star.png</texture>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true) + !String.IsEmpty(Window.Property(MontyStar01))</visible>
+    </control>
+    <control type="image">
+      <left>757</left>
+      <top>290</top>
+      <width>34</width>
+      <height>34</height>
+      <texture colordiffuse="$INFO[Window.Property(MontyStar02)]">monty-star.png</texture>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true) + !String.IsEmpty(Window.Property(MontyStar02))</visible>
     </control>
     <control type="label" id="131">
       <left>130</left>
@@ -1209,8 +1225,24 @@
       <top>445</top>
       <width>34</width>
       <height>34</height>
-      <texture colordiffuse="$INFO[Window.Property(AppearanceFFA8862C)]">monty-star.png</texture>
-      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true) + String.IsEqual(Window.Property(MontyStar1),true)</visible>
+      <texture colordiffuse="$INFO[Window.Property(MontyStar10)]">monty-star.png</texture>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true) + !String.IsEmpty(Window.Property(MontyStar10))</visible>
+    </control>
+    <control type="image">
+      <left>799</left>
+      <top>445</top>
+      <width>34</width>
+      <height>34</height>
+      <texture colordiffuse="$INFO[Window.Property(MontyStar11)]">monty-star.png</texture>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true) + !String.IsEmpty(Window.Property(MontyStar11))</visible>
+    </control>
+    <control type="image">
+      <left>757</left>
+      <top>445</top>
+      <width>34</width>
+      <height>34</height>
+      <texture colordiffuse="$INFO[Window.Property(MontyStar12)]">monty-star.png</texture>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true) + !String.IsEmpty(Window.Property(MontyStar12))</visible>
     </control>
     <control type="label" id="133">
       <left>130</left>
@@ -1260,8 +1292,24 @@
       <top>600</top>
       <width>34</width>
       <height>34</height>
-      <texture colordiffuse="$INFO[Window.Property(AppearanceFFA8862C)]">monty-star.png</texture>
-      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true) + String.IsEqual(Window.Property(MontyStar2),true)</visible>
+      <texture colordiffuse="$INFO[Window.Property(MontyStar20)]">monty-star.png</texture>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true) + !String.IsEmpty(Window.Property(MontyStar20))</visible>
+    </control>
+    <control type="image">
+      <left>799</left>
+      <top>600</top>
+      <width>34</width>
+      <height>34</height>
+      <texture colordiffuse="$INFO[Window.Property(MontyStar21)]">monty-star.png</texture>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true) + !String.IsEmpty(Window.Property(MontyStar21))</visible>
+    </control>
+    <control type="image">
+      <left>757</left>
+      <top>600</top>
+      <width>34</width>
+      <height>34</height>
+      <texture colordiffuse="$INFO[Window.Property(MontyStar22)]">monty-star.png</texture>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true) + !String.IsEmpty(Window.Property(MontyStar22))</visible>
     </control>
     <control type="label" id="135">
       <left>130</left>
@@ -1311,8 +1359,8 @@
       <top>754</top>
       <width>34</width>
       <height>34</height>
-      <texture colordiffuse="$INFO[Window.Property(AppearanceFFA8862C)]">monty-star.png</texture>
-      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true) + String.IsEqual(Window.Property(MontyStar3),true)</visible>
+      <texture colordiffuse="$INFO[Window.Property(MontyStar30)]">monty-star.png</texture>
+      <visible>String.IsEqual(Window.Property(MontyView),result) + String.IsEqual(Window.Property(MontySingle),true) + !String.IsEmpty(Window.Property(MontyStar30))</visible>
     </control>
     <control type="label" id="137">
       <left>65</left>
