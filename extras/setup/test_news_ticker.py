@@ -90,6 +90,22 @@ class TickerTests(unittest.TestCase):
         feeds = n.Feeds(get, lambda: NOW)
         self.assertEqual(n.scores(feeds), [(1, "BBL: Heat 159/2 (17.4/20 ov) v Hurricanes 155/7 (Heat won by 8 wkts)")])
 
+    def test_market_prices_say_up_or_down_and_which_close(self):
+        bar = lambda value, closes, at: json.dumps({"chart": {"result": [{"meta": {"regularMarketPrice": value, "regularMarketTime": at, "gmtoffset": 39600,
+              "currentTradingPeriod": {"regular": {}}}, "timestamp": [1798585200, 1798671600, 1798687035], "indicators": {"quote": [{"close": closes}]}}]}})
+        closed = 1798687035                                  # Thursday 31 December
+        self.assertEqual(n.price(bar(8994.5, [9075.8, 8994.5, 8994.5], closed), NOW, "ASX 200", "{:,.1f}"), "ASX 200 8,994.5, [COLOR " + n.RED + "]down 0.9%[/COLOR] (Thu close)")
+        self.assertEqual(n.price(bar(60, [58, 60, 60], closed), closed + 1200, "BHP", "${:,.2f}"), "BHP $60.00, [COLOR " + n.GREEN + "]up 3.4%[/COLOR]")
+        self.assertEqual(n.price(bar(.6478, None, closed), NOW, "Aussie dollar", "US{:.1f}c"), "Aussie dollar US64.8c")
+        with self.assertRaises(ValueError): n.price(bar(1, None, closed), NOW + 9 * 86400, "ASX 200", "{}")
+
+    def test_entertainment_mixes_outlets_and_skips_the_smut(self):
+        def get(url):
+            return {n.SHOWBIZ: rss(("Band returns with new album", 1)), n.SHOWBIZ_2: rss(("Star posts new bikini photo", 1), ("Actor wins a big award", 2)),
+                    n.SHOWBIZ_AU: rss(("Netflix hit renewed for another season - News.com.au", 1))}.get(url, rss())
+        items = {tag: items for tag, _, items in n.sections(n.Feeds(get, lambda: NOW))}["ENTERTAINMENT"]()
+        self.assertEqual(items, ["Band returns with new album  (GB News)", "Actor wins a big award  (Fox News)", "Netflix hit renewed for another season (News.com.au)"])
+
     def test_only_the_owners_sports(self):
         self.assertFalse(any(x in path for _, path in n.LEAGUES for x in ("soccer", "basketball", "tennis")))
 
@@ -113,7 +129,7 @@ class TickerTests(unittest.TestCase):
     def test_running_order_no_repeats_and_breaking_first(self):
         feeds, _ = self.feeds()
         got = self.content(feeds)
-        self.assertEqual([t for t, _ in got], ["BREAKING", "WEATHER", "WARNINGS", "LIVE", "SCORES", "JUST IN", "TOP STORIES", "YEPPOON", "MOUNT ISA", "LIVE", "SCORES", "AUSTRALIA", "QUEENSLAND", "WORLD", "SPORT", "BOXING RESULTS"])
+        self.assertEqual([t for t, _ in got], ["BREAKING", "WEATHER", "WARNINGS", "LIVE", "SCORES", "ASX", "JUST IN", "TOP STORIES", "YEPPOON", "MOUNT ISA", "LIVE", "SCORES", "AUSTRALIA", "QUEENSLAND", "WORLD", "ENTERTAINMENT", "SPORT", "BOXING RESULTS"])
         self.assertEqual(got[0][1], ["Big win"])
         self.assertEqual(got[2][1], ["No current warnings for Queensland  (BOM)"])
         self.assertEqual(got[3][1], ["NRL: Home 2, Away 1 (60')"])

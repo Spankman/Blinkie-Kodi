@@ -4,6 +4,13 @@
 - Trackside now uses bright broadcast-white, saturated green, its own two-tone raised tiles, dark green lower shading and ticker/live badge accents. Classic and the other four-choice selector architecture remain; Classic restores the prior individual palette, and reset remains separate. Original approved pet art, movements and Monty logo retained. Adelaide Theory / Suggested Exotics fit correctly, Monty subtitle is “Smart Tipping Slip | Monty Selections”, and title / clock optical centres align (0.5 px in the native reference).
 - No changes to Monty selections, permissions, data charges, Sky source or channel data. Keep 0.9.5 / 0.1.40 rollback ZIPs. Publish through existing versioned repository and verify anonymous download bytes and metadata. Android owner-device checks remain open.
 
+## 2 January 2027: ASX and entertainment on the ticker (Claude)
+
+- **Version:** setup add-on 0.1.42, built on ChatGPT's 0.9.6 / 0.1.41. The skin stays 0.9.6. 0.1.41 stays as a rollback ZIP.
+- **ASX:** ASX 200, All Ords, BHP, CBA, the Aussie dollar and gold from Yahoo's free, unofficial price feed (ASX about 20 minutes late), then two market stories from The Australian. Change `MARKET` in `news_ticker.py` to add or drop a share.
+- **Entertainment:** GB News, Fox News and News.com.au, two each.
+- Both were asked for by Ferg. If a feed stops, its part just disappears. Only the ticker's feeds changed; styles and layout are untouched.
+
 ## 2 January 2027: Selectable appearance styles (ChatGPT)
 
 - Candidate skin 0.9.6 / setup 0.1.41, branch `feature/blinkie-selectable-styles-096`. Not merged or published. Builds on Claude's 0.9.5 / 0.1.40 including the latest ticker, race screen and channel behavior.
