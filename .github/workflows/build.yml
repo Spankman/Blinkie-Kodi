@@ -87,7 +87,7 @@ jobs:
             unzip -p "$previous" skin.blinkie/addon.xml | grep -q "version=\"$version\""
           done
           # These setup releases were live, but their fingerprints were not available to pin here. Check each opens and is that version.
-          for version in 0.1.31 0.1.34 0.1.35 0.1.36 0.1.37 0.1.38 0.1.39 0.1.40 0.1.41; do
+          for version in 0.1.31 0.1.34 0.1.35 0.1.36 0.1.37 0.1.38 0.1.39 0.1.40 0.1.41 0.1.42; do
             previous="docs/script.blinkie.setup/script.blinkie.setup-$version.zip"
             curl --fail --silent --show-error --retry 4 --max-time 30 \
               "https://spankman.github.io/Blinkie-Kodi/script.blinkie.setup/script.blinkie.setup-$version.zip" -o "$previous"
