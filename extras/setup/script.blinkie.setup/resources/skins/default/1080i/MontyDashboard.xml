@@ -79,7 +79,7 @@
     <control type="label">
       <left>30</left>
       <top>28</top>
-      <width>1100</width>
+      <width>680</width>
       <height>72</height>
       <font>font_MainMenu</font>
       <label>Monty Racing</label>
@@ -90,7 +90,7 @@
     <control type="label">
       <left>30</left>
       <top>104</top>
-      <width>1120</width>
+      <width>680</width>
       <height>42</height>
       <font>font32</font>
       <label>Smart Tipping Slip  |  Monty Selections</label>
@@ -688,13 +688,13 @@
       <wrapmultiline>true</wrapmultiline>
     </control>
     <control type="image">
-      <left>1660</left>
-      <top>12</top>
-      <width>218</width>
-      <height>132</height>
+      <left>720</left>
+      <top>10</top>
+      <width>240</width>
+      <height>145</height>
       <texture>monty-vision-official.jpg</texture>
       <aspectratio>keep</aspectratio>
-      <visible>!String.IsEqual(Window.Property(MontyView),full) + !String.IsEqual(Window.Property(MontyNewsTicker),true)</visible>
+      <visible>!String.IsEqual(Window.Property(MontyView),full)</visible>
     </control>
     <control type="label">
       <left>1490</left>
@@ -709,7 +709,7 @@
       <align>right</align>
     </control>
     <control type="label">
-      <left>1240</left>
+      <left>1490</left>
       <top>35</top>
       <width>400</width>
       <height>72</height>

@@ -25,6 +25,8 @@ MAX_BATCH = 50
 MAX_PLAYBACK_TESTS = 50
 CLEANUP_TESTS = 100
 CLEANUP_COOLDOWN = 86400
+FAILURE_EVIDENCE_AGE = 7 * 86400
+FIRST_FAILURE_STATES = frozenset(("failed", "timeout", "audio", "signal"))
 QUIET_TICKS = 2
 PLAYBACK_SECONDS = 10
 RETRY_SECONDS = 15
@@ -641,7 +643,8 @@ def check_playback(health, store, channel, progress, monitor, cancelled, seconds
             signal = stream_signal(health, probe, pid) if pid is not None else None
             if signal != stable:
                 stable, started = signal, tick if signal else None
-            if started is not None and tick - started >= SUSTAIN_SECONDS:
+            if (started is not None and tick - started >= SUSTAIN_SECONDS
+                    and (signal == "played" or tick >= seconds)):
                 state = stable
                 break
             # A signal beginning during the loading window gets its full
@@ -743,15 +746,17 @@ def auto_test(health, store, d, verified):
 def settle_pending(health, channel, progress, monitor):
     """Give a late native tune time to resolve; stop only the exact tested channel.
 
-    A quiet timeout is inconclusive, never dead-channel evidence. Abort on other
+    A settled timeout is unusable TV playback evidence. Abort on other
     playback or an unresolved busy state instead of launching overlapping tunes.
     """
     quiet = 0
+    late = False
     for _ in range(60):
         if progress.iscanceled() or monitor.abortRequested():
             return False
         pid = active_test_player(health, channel)
         if pid is not None:
+            late = True
             if health.rpc("Player.Stop", {"playerid": pid}) != "OK":
                 return False
             quiet = 0
@@ -761,7 +766,7 @@ def settle_pending(health, channel, progress, monitor):
         else:
             quiet += 1
             if quiet >= 30:
-                return True
+                return "late" if late else True
         if monitor.waitForAbort(1):
             return False
     return False
@@ -811,8 +816,9 @@ def run_queue(health, store, d, queue, skipped, cap, seconds, observer=None, sum
                 if unattended and outcome == "pending" and not safe:
                     progress.update(min(99, int(100 * i / cap)),
                                     "Waiting for slow channel to settle: " + row["name"])
-                    if settle_pending(health, row["channel"], progress, monitor):
-                        outcome, safe = "timeout", True
+                    settled = settle_pending(health, row["channel"], progress, monitor)
+                    if settled:
+                        outcome, safe = ("interrupted" if settled == "late" else "timeout"), True
                         store.save_duplicate_attempt(health.identity(row["channel"]), outcome)
                 if smart and outcome not in ("played","cancelled"):
                     smart.record_findings(store, health.identity(row["channel"]), outcome, marker)
@@ -1154,11 +1160,34 @@ def cleanup_source(row):
     return None
 
 
+def import_saved_failures(health, store, rows, now):
+    """Reuse old safe exact-source checkpoints; never infer safety from an attempt alone."""
+    attempts = store.duplicate_attempts()
+    checkpoints = store.ready_checkpoint()
+    records = store.records()
+    failures = store.cleanup_failures()
+    for row in rows:
+        c = row.get("channel")
+        source = cleanup_source(row)
+        if not c or not source:
+            continue
+        key = health.identity(c)
+        saved, attempt = checkpoints.get(key), attempts.get(key)
+        if (saved and saved[0] == source and saved[1] in ("failed","timeout")
+                and attempt and attempt[0] == saved[1]
+                and 0 <= now-attempt[1] < FAILURE_EVIDENCE_AGE
+                and health.status(records.get(key),now) not in ("played","confirmed")
+                and not (failures.get(key) and failures[key][0] == source
+                         and failures[key][2] >= attempt[1])):
+            store.record_cleanup_result(key, source, saved[1], True, now=attempt[1])
+
+
 def ready_queue(health, store, rows, channels, pairs, now, checkpoint=None):
     """One queue for all due visible channels; omit only proven redundant copies."""
     mapped={r["channel"]["channelid"]:r for r in rows if r.get("channel")}
     backups={b["channel"]["channelid"] for _,b in pairs}
     records, attempts = store.records(), store.duplicate_attempts()
+    failures = store.cleanup_failures()
     queue, skipped = [], 0
     for c in channels:
         cid=c["channelid"]
@@ -1166,10 +1195,18 @@ def ready_queue(health, store, rows, channels, pairs, now, checkpoint=None):
         old=attempts.get(key)
         source=cleanup_source(mapped.get(cid,{})) or ""
         saved=(checkpoint or {}).get(key)
+        failure=failures.get(key)
+        exact_failure=bool(source and failure and failure[0]==source and failure[3]>=1
+                           and 0<=now-failure[2]<FAILURE_EVIDENCE_AGE)
+        # Old attempts without safe exact-source evidence must be tested once,
+        # not skipped just because they timed out under the previous policy.
+        needs_recheck=bool(source and old and old[0] in FIRST_FAILURE_STATES and not exact_failure)
         cooldown=RETEST_COOLDOWN if old and old[0]=="failed" else CLEANUP_COOLDOWN
         if (cid in backups or health.status(records.get(key),now) in ("played","confirmed")
-                or (saved and saved[0]==source)
-                or (old and old[0] not in ("pending","interrupted","cancelled") and 0<=now-old[1]<cooldown)):
+                or exact_failure
+                or (not needs_recheck and saved and saved[0]==source)
+                or (not needs_recheck and old and old[0] not in ("pending","interrupted","cancelled")
+                    and 0<=now-old[1]<cooldown)):
             skipped+=1
             continue
         row=mapped.get(cid,{"name":c["channel"],"channel":c})
@@ -1199,8 +1236,8 @@ def failed_rows(health, store, rows, memberships, protected, names, now):
         source=cleanup_source(row)
         key=health.identity(c)
         f=failures.get(key)
-        if (not source or not f or f[0]!=source or f[3]<2 or f[2]-f[1]<RETEST_COOLDOWN
-                or not 0<=now-f[2]<CLEANUP_COOLDOWN
+        if (not source or not f or f[0]!=source or f[3]<1
+                or not 0<=now-f[2]<FAILURE_EVIDENCE_AGE
                 or health.status(records.get(key),now) in ("played","confirmed")):
             continue
         result.append(row)
@@ -1227,7 +1264,7 @@ def apply_failed(health, store, rows):
             raise RuntimeError("Source changed; rerun Prepare TV lineup.")
         if any(x[0]==row["slug"] for x in store.paused()):
             raise RuntimeError("Source already paused; rerun Prepare TV lineup.")
-        store.remember_pause(dict(row,source=row["source"]+" (repeated playback failure)"))
+        store.remember_pause(dict(row,source=row["source"]+" (first playback failure)"))
         health.toggle_merge(row,False)
         done+=1
     return done
@@ -1244,20 +1281,21 @@ def collect_ready(health,store,d):
     return rows,channels,plan(verified,memberships,protected,names),memberships,protected,names
 
 
-def ready_lineup(health, store, d):
+def ready_lineup(health, store, d, saved_only=False):
     """One opt-in workflow; resumable evidence and bounded safe mutations."""
     health.merge_idle()
     if health.xbmc.Player().isPlaying() or health.rpc("Player.GetActivePlayers"):
         d.ok(TITLE,"Stop playback first, then select Prepare TV lineup.")
         return False
     if not d.yesno("Prepare TV lineup",
-        "Automatically test due visible TV channels, keep safe working copies, and pause exact, repeatedly failed supported sources. A large list may take hours. Existing favourites, custom groups and protected racing feeds stay visible. Uncertain channels remain visible; tests never run simultaneously. Cancel anytime; progress is saved. One normal IPTV Merge will be requested after safe changes. Start now?"):
+        ("Apply saved exact-source failures and safe duplicate exclusions without opening any streams. " if saved_only else "Test due TV channels and pause supported sources after ONE safely completed test without usable TV video. ") + "Favourites, custom groups, protected racing feeds and uncertain identities stay visible. All pauses are reversible. Cancel anytime; progress is saved. A normal IPTV Merge is requested after changes. Start now?"):
         return False
     now=time.time()
     if any(state=="pending" and 0<=now-checked<RETRY_SECONDS for state,checked in store.duplicate_attempts().values()):
         d.ok(TITLE,"A tune may still be pending. Wait 15 seconds before resuming.")
         return False
     rows,channels,pairs,_,_,_=collect_ready(health,store,d)
+    import_saved_failures(health,store,rows,now)
     queue,skipped=ready_queue(health,store,rows,channels,pairs,now,store.ready_checkpoint())
     def remember(row,outcome,safe):
         source=cleanup_source(row)
@@ -1265,44 +1303,14 @@ def ready_lineup(health, store, d):
             store.record_cleanup_result(health.identity(row["channel"]),source,outcome,safe)
         if safe:
             store.save_ready_checkpoint(health.identity(row["channel"]),source,outcome)
-    if queue:
+    if queue and not saved_only:
         if not run_queue(health,store,d,queue,skipped,len(queue),PLAYBACK_SECONDS,observer=remember,summary=False,unattended=True):
             # Never mutate the lineup during pending, cancelled or unrelated playback.
             d.ok(TITLE,"Scan safely stopped. Progress saved; select Prepare TV lineup to resume. No new exclusions.")
             return False
-    # Automatically revisit exact sources with a first conclusive failure.
-    # Wait only until their existing 15-minute separation requirement is met.
-    # Never reclassify an inconclusive timeout as a failed channel.
-    failures = store.cleanup_failures()
-    retry = []
-    now = time.time()
-    for row in rows:
-        channel = row.get("channel")
-        source = cleanup_source(row)
-        if not channel or not source:
-            continue
-        f = failures.get(health.identity(channel))
-        if f and f[0] == source and f[3] == 1 and 0 <= now-f[2] < CLEANUP_COOLDOWN:
-            retry.append((f[2]+RETEST_COOLDOWN, channel["channelid"], row))
-    if retry:
-        retry.sort(key=lambda x: x[0])
-        wait = health.xbmcgui.DialogProgress()
-        monitor = health.xbmc.Monitor()
-        wait.create(TITLE, "Waiting for automatic failure recheck")
-        try:
-            while time.time() < retry[-1][0]:
-                if wait.iscanceled() or monitor.waitForAbort(1):
-                    return False
-                wait.update(0, "Automatic recheck in {} seconds".format(max(0,int(retry[-1][0]-time.time()))))
-        finally:
-            wait.close()
-        queue = [(cid,row) for _,cid,row in retry]
-        if not run_queue(health,store,d,queue,0,len(queue),RETRY_SECONDS,
-                         observer=remember,summary=False,unattended=True):
-            d.ok(TITLE,"Scan stopped safely. Progress saved; resume when ready.")
-            return False
     duplicates=dead=0
     applied_ids=set()
+    before=list(channels)
     max_changes=len(channels)
     # Re-derive rules and all protection data before every bounded mutation.
     # Never schedule another native merge until all safe batches are journalled.
@@ -1340,13 +1348,15 @@ def ready_lineup(health, store, d):
     working=sum(health.status(records.get(health.identity(c))) in ("played","confirmed") for c in remaining)
     unknown=len(remaining)-working
     d.ok("Prepare TV lineup",
-         "Working evidence: {} | Safe duplicate pauses: {} | Repeated failure pauses: {}. "
+         "Working evidence: {} | Safe duplicate pauses: {} | First-test failure pauses: {}. "
          "Remaining without fresh working evidence: {} ({} due now). Uncertain and unsupported sources remain visible. "
-         "Confirmed failures are automatically rechecked; inconclusive sources stay visible. "
+         "No automatic second test; interrupted and unverified sources stay visible. "
          "All pauses are reversible. {}".format(working,duplicates,dead,unknown,due,
          "Starting normal IPTV Merge; verify the refreshed guide afterwards." if duplicates+dead else "No new exclusions."))
-    store.clear_ready_checkpoint()
+    if not saved_only:
+        store.clear_ready_checkpoint()
     if duplicates+dead:
+        health.remember_lineup_merge(store,before,applied_ids)
         health.launch_merge()
         return True
     return False
