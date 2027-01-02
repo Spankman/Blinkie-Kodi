@@ -77,7 +77,7 @@
       <width>1120</width>
       <height>42</height>
       <font>font32</font>
-      <label>Smart Tipping Slip  |  Public Monty Selections</label>
+      <label>Smart Tipping Slip  |  Monty Selections</label>
       <textcolor>$INFO[Window.Property(AppearanceFFA8862C)]</textcolor>
       <aligny>center</aligny>
       <visible>!String.IsEqual(Window.Property(MontyView),full)</visible>
