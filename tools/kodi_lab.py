@@ -197,6 +197,9 @@ def inject_synthetic_monty():
     src=src.replace("request=pairing_request, clock=time.time", "request=_lab_pairing_request, clock=time.time",1)
     src=src.replace("self.archive = Archive(token)", "self.archive = _lab_archive()",1)
     src=src.replace("r=next_race(Archive(self.archive._token))", "r=next_race(_lab_archive())",1)
+    follow="            archive = Archive(self.archive._token)\n"
+    assert src.count(follow)==1
+    src=src.replace(follow,"            archive = _lab_archive()\n",1)
     auth='''def _lab_pairing_request(endpoint, fields):
     global _lab_pair_started
     if endpoint == DEVICE_ENDPOINT:
@@ -597,7 +600,7 @@ def run():
         live_shot=RESULTS/"monty-live-preview.png"
         subprocess.run(["import","-window","root",str(live_shot)],check=True,timeout=15)
         width,height=map(int,subprocess.check_output(["identify","-format","%w %h",str(live_shot)],text=True).split())
-        crop=f"{900*width//1920}x{480*height//1080}+{960*width//1920}+{200*height//1080}"
+        crop=f"{1140*width//1920}x{615*height//1080}+{720*width//1920}+{200*height//1080}"
         # The generated test clip is a moving colourful pattern, not white cards.
         raw=subprocess.check_output(["convert",str(live_shot),"-crop",crop,"+repage","-depth","8","rgb:-"],timeout=15)
         colorful=sum(1 for i in range(0,len(raw),3) if max(raw[i:i+3])-min(raw[i:i+3])>80)/(len(raw)//3)
@@ -622,11 +625,11 @@ def run():
         time.sleep(1)
         report_shot=RESULTS/"monty-report-preview.png"
         subprocess.run(["import","-window","root",str(report_shot)],check=True,timeout=15)
-        crop_left=f"{860*width//1920}x{680*height//1080}+{42*width//1920}+{251*height//1080}"
+        crop_left=f"{642*width//1920}x{600*height//1080}+{30*width//1920}+{251*height//1080}"
         raw=subprocess.check_output(["convert",str(report_shot),"-crop",crop_left,"+repage","-depth","8","rgb:-"],timeout=15)
         ink=sum(1 for i in range(0,len(raw),3) if max(raw[i:i+3])<90)
         check("monty_report_text_visible",ink>100,ink)
-        stripe=f"{800*width//1920}x{8*height//1080}+{60*width//1920}+{164*height//1080}"
+        stripe=f"{610*width//1920}x{8*height//1080}+{45*width//1920}+{164*height//1080}"
         rgb=subprocess.check_output(["convert",str(report_shot),"-crop",stripe,"+repage","-depth","8","rgb:-"],timeout=15)
         green=sum(1 for j in range(0,len(rgb),3) if all(abs(rgb[j+k]-(40,122,68)[k])<12 for k in range(3)))
         check("monty_adelaide_green_accent",green>len(rgb)//9,green)
@@ -635,7 +638,9 @@ def run():
         check("monty_report_retains_video",colorful>.25,round(colorful,3))
         rpc("Input.Right")
         eventually(focused,lambda value:value=="Sky Racing 1",seconds=10)
-        rpc("Input.Down")
+        rpc("Input.Right")
+        eventually(focused,lambda value:value=="Sky Racing 2",seconds=10)
+        rpc("Input.Right")
         eventually(focused,lambda value:value=="Enlarge video",seconds=10)
         rpc("Input.Select")
         time.sleep(2)
@@ -660,7 +665,7 @@ def run():
         slip_shot=RESULTS/"monty-single-race-slip.png"
         subprocess.run(["import","-window","root",str(slip_shot)],check=True,timeout=15)
         for i in range(4):
-            c=f"{810*width//1920}x{132*height//1080}+{65*width//1920}+{(296+i*162)*height//1080}"
+            c=f"{600*width//1920}x{132*height//1080}+{45*width//1920}+{(286+i*155)*height//1080}"
             pixels=subprocess.check_output(["convert",str(slip_shot),"-crop",c,"+repage","-depth","8","rgb:-"],timeout=15)
             ink=sum(1 for j in range(0,len(pixels),3) if max(pixels[j:j+3])<90)
             check("monty_single_race_card_"+str(i+1),ink>100,ink)
@@ -695,7 +700,7 @@ def run():
             ink=sum(1 for j in range(0,len(pix),3) if max(pix[j:j+3])<90)
             check("monty_native_"+name,ink>100,ink)
             expected={"place":(32,92,182),"black-book":(56,59,64)}.get(name,(128,0,32))
-            stripe=f"{800*width//1920}x{8*height//1080}+{60*width//1920}+{164*height//1080}"
+            stripe=f"{610*width//1920}x{8*height//1080}+{45*width//1920}+{164*height//1080}"
             rgb=subprocess.check_output(["convert",str(shot),"-crop",stripe,"+repage","-depth","8","rgb:-"],timeout=15)
             hit=sum(1 for j in range(0,len(rgb),3) if all(abs(rgb[j+k]-expected[k])<12 for k in range(3)))
             check("monty_accent_"+name,hit>len(rgb)//9,hit)

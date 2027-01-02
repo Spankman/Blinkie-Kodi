@@ -247,7 +247,7 @@ def validate_setup_package(package):
                 ("addon.xml", *modules, "resources/settings.xml", "resources/blinkie-live-tv-back.xml",
                  "resources/skins/default/1080i/MontyDashboard.xml",
                  "resources/skins/default/1080i/MontyPairing.xml", "resources/skins/default/1080i/Appearance.xml")}
-    media = ("appearance-shape.png", "monty-pairing-qr.png", "monty-card.png", "monty-card-focus.png", *(f"monty-icon-{i}.png" for i in range(10)))
+    media = ("appearance-shape.png", "monty-pairing-qr.png", "monty-card.png", "monty-card-focus.png", "monty-star.png", *(f"monty-icon-{i}.png" for i in range(10)))
     expected.update(f"{SETUP_ID}/resources/skins/default/media/{name}" for name in media)
     logo_path = f"{SETUP_ID}/resources/skins/default/media/monty-vision-official.jpg"
     expected.add(logo_path)
@@ -275,8 +275,8 @@ def validate_setup_package(package):
     require(package.read(logo_path) == (OUT.parent / "artwork/approved/Monty-Vision-Official-Master.jpeg").read_bytes(),
             "Monty dashboard logo differs from official master")
     previews = menu.findall("./controls/control[@type='videowindow']")
-    require(any(v.findtext("width") == "960" and v.findtext("height") == "540" for v in previews),
-            "Quarter-screen Monty live preview missing")
+    require(any(v.findtext("width") == "1200" and v.findtext("height") == "675" for v in previews),
+            "1200 x 675 Monty live preview missing")
     require(menu.find("./controls/control[@type='textbox'][@id='121']") is not None,
             "Monty result pane missing")
     require({str(i) for i in (125,126)} <= set(buttons), "Monty slip page controls missing")

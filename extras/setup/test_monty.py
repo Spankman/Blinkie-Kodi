@@ -25,7 +25,10 @@ class Opener:
         self.calls = []
     def open(self, request, timeout):
         self.calls.append(request)
-        return Response(self.mapping[request.full_url.split("/contents/")[1].split("?")[0]])
+        path = request.full_url.split("/contents/")[1].split("?")[0]
+        if path not in self.mapping and path.startswith("owner-system/"):
+            raise OSError("no such file")
+        return Response(self.mapping[path])
 
 def data(obj):
     return json.dumps(obj).encode()
@@ -145,7 +148,7 @@ class TestMonty(unittest.TestCase):
             "daily-roughies/"+DAY+".json":data({"schema":"monty.daily-roughies-ledger.v1","picks":[]}),
             "slips/"+DAY+".json":data({"schema":"monty.slip-runs.v1","runs":[{"run_no":2,"best_exotics":[exotic]}]})}))
         title, subtitle, cards=m.single_race_slip(ar,race,dt.datetime.fromisoformat(DAY+"T03:00:00+00:00"))
-        self.assertEqual(title,"Fixture Park  |  Race 3")
+        self.assertEqual(title,"Fixture Park Race 3")
         self.assertNotIn("V6",subtitle)
         self.assertNotIn("V7",subtitle)
         self.assertEqual([c[0] for c in cards],["→  #2  Newest  |  $3.50","↑  #4  Sweet horse  |  $6.50",
@@ -191,6 +194,38 @@ class TestMonty(unittest.TestCase):
         # A blocked race is never filled.
         a["status"]=b["status"]="BLOCKED"
         self.assertEqual(m.single_race_slip(empty,race)[2][1][0],"No Monty Sweet Spot")
+
+    def test_main_slip_picks_win_their_card_and_get_a_star(self):
+        race={"meeting":"Fixture","race":"1"}
+        def runner(n,odds,p): return dict(number=str(n),horse="Fixture "+str(n),odds=odds,probability=p)
+        a=dict(race,model="V6",status="SCORED",bet_type="WIN",run_id="same",captured_at=DAY+"T02:00:00Z",selections=[runner(5,6,.25)],roughies=[runner(8,12,.2)],
+               picks=dict(sweet=runner(4,4.5,.24),roughie=runner(8,12,.2),exotic=dict(kind="TRIFECTA",chance=.1,value=.1,legs=[dict(number="1",horse="A")]*3)))
+        race["assessments"]=[a]
+        key={k:race[k] for k in ("meeting","race")}
+        slip={"runs":[{"run_no":1,"best_exotics":[dict(key,kind="QUINELLA",chance=.3,value=.1,legs=[dict(number="1",horse="A"),dict(number="3",horse="B")])]}],
+              "owner_system":[dict(key,number="7",horse="Tagged",odds=23,main=True,tag="AT")]}
+        files={"sweet-spot":{"picks":[dict(key,model="V6",primary_number="5",selections=[runner(5,6,.25)])]},"daily-roug":{"picks":[]},"slips":slip,"owner-sys":{"picks":[]}}
+        ar=MagicMock(day=DAY)
+        ar.ledger.side_effect=lambda path,schema: next(v for k,v in files.items() if path.startswith(k))
+        def starred(r):
+            stars={}; m.single_race_slip(ar,r,stars=stars); return [stars[i] for i in range(4)]
+        cards=m.single_race_slip(ar,race)[2]
+        self.assertIn("#7  Tagged",cards[2][0])                 # the tagged slip pick beats a roughie named only for this race
+        self.assertEqual(starred(race),[["maroon"]]*4)
+        # Also on the Place Only and private slips: one star for each slip.
+        slip["runs"][0]["best_place"]=[dict(key,number=5,horse="Fixture 5")]
+        files["owner-sys"]={"picks":[dict(key,number="7",horse="Tagged",odds=23)]}
+        self.assertEqual(starred(race),[["maroon","blue"],["maroon","blue"],["maroon","green"],["maroon"]])
+        slip["owner_system"]=[]                                 # on the private slip only: it still takes the card
+        self.assertIn("#7  Tagged",m.single_race_slip(ar,race)[2][2][0])
+        self.assertEqual(starred(race)[2],["green"])
+        files["daily-roug"]={"picks":[dict(key,number="9",horse="Slip Roughie",odds=15,model_version="V7",probability=.05)]}
+        self.assertIn("#9  Slip Roughie",m.single_race_slip(ar,race)[2][2][0])
+        # Another race, or a day with no slip yet, is never starred.
+        other=dict(race,race="2",assessments=[dict(a,race="2")])
+        self.assertEqual(starred(other),[[]]*4)
+        files["slips"]={"runs":[]}
+        self.assertEqual(starred(race)[:2]+starred(race)[3:],[[]]*3)
 
     def test_category_accents(self):
         self.assertEqual([m.slip_accent(i) for i in range(10)],
@@ -427,7 +462,7 @@ class TestMonty(unittest.TestCase):
         images=root.findall("./controls/control[@type='image']")
         full=next(i for i in images if i.findtext("width")=="1920" and i.findtext("height")=="1080")
         self.assertIn("![PVR.IsPlayingTV + Player.HasVideo]",full.findtext("visible"))
-        card=next(i for i in images if i.findtext("left")=="930" and i.findtext("top")=="170")
+        card=next(i for i in images if i.findtext("left")=="690" and i.findtext("top")=="170")
         self.assertIn("![PVR.IsPlayingTV + Player.HasVideo]",card.findtext("visible"))
 
     def test_dashboard_all_tiles_and_focus(self):
@@ -441,7 +476,7 @@ class TestMonty(unittest.TestCase):
         self.assertEqual([b.findtext("label") for b in categories],[t[0] for t in m.TILES])
         ids.update(c.get("id") for c in root.findall(".//control") if c.get("id"))
         self.assertEqual(root.find("./controls/control[@type='image'][texture='monty-vision-official.jpg']").findtext("aspectratio"),"keep")
-        self.assertTrue(any(v.findtext("width")=="960" and v.findtext("height")=="540"
+        self.assertTrue(any(v.findtext("width")=="1200" and v.findtext("height")=="675"
                             for v in root.findall("./controls/control[@type='videowindow']")))
         for b in buttons:
             for d in ("onleft","onright","onup","ondown"):

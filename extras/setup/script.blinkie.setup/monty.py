@@ -567,12 +567,14 @@ def _assessment_pair(race):
 # Blinkie never picks a horse or builds an exotic itself.
 # Owner 2 Jan 2027: fill every card. Monty's slip comes first; otherwise the pick he saves for every rated race (`picks`).
 # He does not want those marked as fill-ins, but they always show the low confidence arrow.
-def single_race_slip(archive, race, now=None, identities=None):
+STAR_COLOURS = {"maroon": "AppearanceFF800020", "blue": "AppearanceFF205CB6", "green": "AppearanceFF287A44"}
+
+def single_race_slip(archive, race, now=None, identities=None, stars=None):
     """Monty's published picks for one race."""
     now = now or dt.datetime.now(dt.timezone.utc)
     assessments = _assessment_pair(race)
     active = [a for a in assessments if a.get("status")=="SCORED" and a.get("bet_type")=="WIN"]
-    title = clean(race.get("meeting")) + "  |  Race " + clean(race.get("race"))
+    title = race_title(race)
     subtitle = "Monty's own picks · check prices"
     unavailable = ("Unavailable", "Published ledger could not be read")
     cards = [("No Monty pick", "No current Monty assessment for this race"), ("No Monty Sweet Spot", "None published for this race"),
@@ -585,6 +587,17 @@ def single_race_slip(archive, race, now=None, identities=None):
             return archive.ledger(path.format(archive.day), schema)
         except Unavailable:
             return None
+
+    # Owner 2 Jan 2027: a pick on one of his slips wins its card and gets that slip's star: maroon main, blue Place Only,
+    # green for the private system's own slip. Two slips, two stars (`stars` maps card to colours). Before his first RMA of
+    # the day the Sweet Spot and roughie files hold only the early picks, so nothing gets a maroon star until a slip exists.
+    slips=optional("slips/{}.json","monty.slip-runs.v1")
+    runs=[g for g in (slips or {}).get("runs",[]) if isinstance(g,dict) and str(g.get("run_no")).isdigit()]
+    main=set()
+
+    def slip_pick(p):
+        if runs and p:
+            main.add(str(p.get("number")))
 
     def record(p, a, source=None):
         return (p,a,source or p) if valid_ranked({"ranked":[p]}) else None
@@ -649,22 +662,33 @@ def single_race_slip(archive, race, now=None, identities=None):
         if len(primary)==1:
             candidates.append(record(primary[0],p,p))
     pick=choose(candidates,True,4,10)
+    if pick:
+        slip_pick(pick[0])
     fallback=None if pick else choose([record(q,a) for a,q in every_race("sweet")],True,4,10)
-    if pick or fallback:
-        put(1,pick or fallback,"sweet",saved=not pick)
+    sweet_shown=pick or fallback
+    if sweet_shown:
+        put(1,sweet_shown,"sweet",saved=not pick)
 
     roughies=optional("daily-roughies/{}.json","monty.daily-roughies-ledger.v1")
     if roughies is None:
         cards[2]=unavailable
-    # Monty's slip comes first; otherwise a roughie his V6 or V7 assessment named for this race.
-    pick=(choose([record(p,p,p) for p in published(roughies or {})],True,10,9999)
-          or choose([record(q,a) for a in active for q in a.get("roughies",[])],True,10,9999))
+    # His main slip comes first, including its tagged pick; then a roughie his V6 or V7 assessment named for this race.
+    pick=choose([record(p,p,p) for p in published(roughies or {})],True,10,9999)
+    private=[p for p in (optional("owner-system/{}.json","monty.owner-system-ledger.v1") or {}).get("picks") or []
+             if isinstance(p,dict) and _race_matches(p,race)]
+    tagged=next((p for p in tagged_roughies(slips or {}) if _race_matches(p,race)),None)
+    if pick:
+        slip_pick(pick[0])
+    if tagged:
+        slip_pick(tagged)
+    tagged=tagged or next((p for p in private if roughie_odds(p)),None)
+    if not pick and not tagged:
+        pick=choose([record(q,a) for a in active for q in a.get("roughies",[])],True,10,9999)
 
-    slips=optional("slips/{}.json","monty.slip-runs.v1")
     if slips is None:
         cards[3]=unavailable
-    tagged=next((p for p in tagged_roughies(slips or {}) if _race_matches(p,race)),None)
     fallback=None if pick or tagged else choose([record(q,a) for a,q in every_race("roughie")],True,10,9999)
+    roughie_shown=(pick or fallback or (tagged,))[0]
     if pick or fallback:
         put(2,pick or fallback,"roughie",saved=not pick)
     elif tagged:
@@ -672,7 +696,6 @@ def single_race_slip(archive, race, now=None, identities=None):
         arrows[2]=confidence_arrow("roughie",tagged) if tagged.get("confidence_arrow") or tagged.get("arrow") else ""
         if identities is not None:
             identities[2]=[tagged]
-    runs=[g for g in (slips or {}).get("runs",[]) if isinstance(g,dict) and str(g.get("run_no")).isdigit()]
     def boxed(p):
         return p.get("kind") and isinstance(p.get("legs"),list) and p["legs"] and all(isinstance(q,dict) and q.get("number") is not None for q in p["legs"])
     p=next((p for p in day_exotics(runs) if _race_matches(p,race) and boxed(p)),None)
@@ -690,6 +713,17 @@ def single_race_slip(archive, race, now=None, identities=None):
         arrows[3]="↓" if saved else confidence_arrow("exotic",p)
         if not arrows[3]:
             cards[3]=(cards[3][0],cards[3][1]+" · Confidence not published")
+    for g in runs:
+        for q in g.get("black_book") or []:
+            if isinstance(q,dict) and _race_matches(q,race):
+                slip_pick(q)
+    shown={i:str(q.get("number")) for i,q in ((0,best and best[0]),(1,sweet_shown and sweet_shown[0]),(2,roughie_shown)) if q}
+    if stars is not None:
+        place={str(q.get("number")) for g in runs for q in g.get("best_place") or [] if isinstance(q,dict) and _race_matches(q,race)}
+        green={str(q.get("number")) for q in private}
+        for i in range(4):
+            stars[i]=[colour for colour,on in (("maroon",shown.get(i) in main or (i==3 and p and not saved)),
+                                               ("blue",shown.get(i) in place),("green",shown.get(i) in green)) if on]
     return title,subtitle,[(arrow_label(value,arrows[i]), note) for i,(value,note) in enumerate(cards)]
 
 # Owner-confirmed incorrect meeting in the published 1 January card.
@@ -719,6 +753,21 @@ def next_race(archive, now=None, after=None):
                 continue
             choices.append((*key, r))
     return min(choices, key=lambda x:x[:3])[3] if choices else None
+
+def race_title(r):
+    """Owner 2 Jan 2027: "Gawler Race 1" with its jump time (Brisbane) beside it."""
+    title = clean(r.get("meeting")) + " Race " + clean(r.get("race"))
+    start = _utc(r.get("scheduled_start"))
+    if not start:
+        return title
+    local = start.astimezone(BRISBANE)
+    return "{}  ·  {}:{:02d}{}".format(title, local.hour % 12 or 12, local.minute, "am" if local.hour < 12 else "pm")
+
+NEXT_RACE_DELAY = 30   # seconds after the official jump time (owner 2 Jan 2027)
+
+def race_jumped(r, now=None):
+    start = _utc((r or {}).get("scheduled_start"))
+    return bool(start and start + dt.timedelta(seconds=NEXT_RACE_DELAY) <= (now or dt.datetime.now(dt.timezone.utc)))
 
 def next_race_label(r, now=None):
     if not r:
@@ -1016,6 +1065,9 @@ def launch():
         page = 0
         stop_poll = None
         ticker = None
+        race_lock = threading.RLock()
+        race_checked = float("-inf")
+        race_finished = False
 
         def silk_image(self, archive, meeting, race, p):
             # Private data stays in memory; only colour-rendered PNGs on disk.
@@ -1102,9 +1154,41 @@ def launch():
                         if label != displayed:
                             self.getControl(139).setLabel(label)
                             displayed=label
+                    self.follow_race()
                 except Exception:
                     pass
                 self.stop_poll.wait(5)
+
+        def on_race_screen(self):
+            return (self.last_tile == 103 and self.current_race is not None
+                    and (self.mode == "result" or self.mode == "full" and self.previous_mode == "result"))
+
+        def follow_race(self):
+            """Owner 2 Jan 2027: 30 seconds after the official jump time the race screen moves to the next race by itself. Until then the
+            race on screen picks up Monty's newest picks once a minute. Focus never moves, and a failed read changes nothing."""
+            shown = self.current_race
+            if not self.archive or not self.on_race_screen():
+                return
+            jumped = race_jumped(shown)
+            wait = 10 if jumped and not self.race_finished else 60
+            if time.monotonic() - self.race_checked < wait:
+                return
+            self.race_checked = time.monotonic()
+            archive = Archive(self.archive._token)
+            race = next_race(archive) if jumped else self.same_race(archive, shown)
+            view = self.read_race(archive, race) if race else None
+            with self.race_lock:
+                if self.current_race is not shown or not self.on_race_screen():
+                    return                     # the remote got there first
+                if view:
+                    self.paint_race(archive, race, view)
+                elif jumped:
+                    self.race_finished = True
+                    self.getControl(130).setLabel("This race has jumped · no more races today")
+
+        def same_race(self, archive, shown):
+            races = archive.ledger("index/{}.json".format(archive.day), "monty.race_index.v1").get("races", {}).values()
+            return next((r for r in races if isinstance(r, dict) and _race_matches(r, shown)), None)
 
         def change_view(self, mode, focus):
             self.mode = mode
@@ -1205,9 +1289,18 @@ def launch():
             race=next_race(self.archive, after=after)
             if not race:
                 raise Unavailable("No upcoming race in today's published Monty index")
-            identities={}
-            title, subtitle, cards = single_race_slip(self.archive, race, identities=identities)
-            self.set_silks([(race["meeting"],race["race"],identities.get(i,[])) for i in range(4)],self.archive)
+            view=self.read_race(self.archive, race)
+            with self.race_lock:
+                self.paint_race(self.archive, race, view)
+            self.change_view("result", focus)
+
+        def read_race(self, archive, race):
+            identities,stars={},{}
+            return single_race_slip(archive, race, identities=identities, stars=stars)+(identities,stars)
+
+        def paint_race(self, archive, race, view):
+            title, subtitle, cards, identities, stars = view
+            self.set_silks([(race["meeting"],race["race"],identities.get(i,[])) for i in range(4)],archive)
             self.getControl(120).setLabel(title)
             self.clearProperty("MontySheet")
             self.setProperty("MontySingle", "true")
@@ -1216,8 +1309,12 @@ def launch():
             for i, (value, note) in enumerate(cards):
                 self.getControl(131 + i * 2).setLabel(value)
                 self.getControl(132 + i * 2).setLabel(note)
+                for slot in range(3):
+                    colours = stars.get(i, [])
+                    self.setProperty("MontyStar{}{}".format(i, slot), self.getProperty(STAR_COLOURS[colours[slot]]) if slot < len(colours) else "")
             self.current_race = race
-            self.change_view("result", focus)
+            self.race_finished = False
+            self.race_checked = time.monotonic()
 
         def onClick(self, control):
             if control in (110, 111):
