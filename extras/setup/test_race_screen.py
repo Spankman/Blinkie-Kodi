@@ -156,6 +156,11 @@ class Layout(unittest.TestCase):
             inside = x < 1890 and x + w > 690 and y < 845 and y + h > 170
             self.assertFalse(inside, (c.get("type"), c.get("id"), x, y, w, h))
 
+    def test_every_box_is_drawn_like_the_race_boxes(self):
+        textures = [c.findtext("texture") or "" for c in self.controls]
+        self.assertFalse([t for t in textures if "appearance-shape" in t])
+        self.assertEqual(sum("AppearanceCardFocus" in t for t in textures), 19)
+
     def test_the_whole_bottom_row_lines_up(self):
         boxes = [self.box(c) for c in self.controls if c.get("id") in ("110", "111", "112", "113", "122", "127", "129")]
         self.assertEqual({(y, h) for _, y, _, h in boxes}, {(914, 66)})

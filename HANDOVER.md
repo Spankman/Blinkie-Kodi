@@ -1,3 +1,10 @@
+## 2 January 2027: every box matches the race boxes (Claude)
+
+- **Version:** skin 0.9.5, setup add-on 0.1.39. 0.9.4 / 0.1.38 stays as a rollback.
+- Ferg did not like the thicker outlines in 0.9.4. He uses a colour theme, where the race boxes were one theme picture but every other box was two stacked shapes with an uneven gap. That gap was the outline that looked broken.
+- Every box on the Monty screen now uses the same theme picture as the race boxes (`AppearanceCard`, `AppearanceCardFocus`). The standard grey outlines are back to what they were. **Do not stack `appearance-shape.png` for outlines on this screen again.**
+- The bottom row stays lined up.
+
 ## 2 January 2027: bottom row lined up, thicker outlines (Claude)
 
 - **Version:** skin 0.9.4, setup add-on 0.1.38. 0.9.3 / 0.1.37 stays as a rollback.
