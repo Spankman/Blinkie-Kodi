@@ -219,7 +219,17 @@ class TickerTests(unittest.TestCase):
         self.assertEqual(ticker[0].findtext("scrollout"),"true")
         self.assertEqual(ticker[0].findtext("pauseatend"),"0")
         self.assertEqual(ticker[0].findtext("scrollspeed"),str(n.SPEED))
-        self.assertTrue(any(c.findtext("label")=="Smart Tipping Slip  |  Public Monty Selections" for c in ctrls))
+        self.assertTrue(any(c.findtext("label")=="Smart Tipping Slip  |  Monty Selections" for c in ctrls))
+        # The clock's glyphs have no descenders; the small optical offset
+        # centres their visible ink against the title in both ticker states.
+        title=next(c for c in ctrls if c.findtext("label")=="Monty Racing")
+        clocks=[c for c in ctrls if c.findtext("label")=="$INFO[System.Time(h:mm xx)]"]
+        self.assertEqual(len(clocks),2)
+        for clock in clocks:
+            self.assertEqual(clock.findtext("font"),title.findtext("font"))
+            self.assertEqual(clock.findtext("height"),title.findtext("height"))
+            self.assertEqual(int(clock.findtext("top"))-int(title.findtext("top")),7)
+            self.assertEqual(clock.findtext("aligny"),title.findtext("aligny"))
         strip=[c for c in ctrls if "MontyNewsTicker" in c.findtext("visible","") and c.findtext("top")=="998"]
         self.assertEqual(len(strip),2)
         for c in ctrls:
