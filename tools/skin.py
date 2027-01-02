@@ -75,6 +75,12 @@ COLUMNS = 2
 TILE_W, TILE_H, STEP_X, STEP_Y = 430, 75, 450, 84
 GRID_LEFT, GRID_TOP = 72, 306
 NATIVE_ART_SETTING = "BlinkieUseKodiFanart"
+NAMED_STYLE = "[String.IsEqual(Skin.String(BlinkieAppearanceStyle),signature) | String.IsEqual(Skin.String(BlinkieAppearanceStyle),coastal) | String.IsEqual(Skin.String(BlinkieAppearanceStyle),grandstand) | String.IsEqual(Skin.String(BlinkieAppearanceStyle),trackside)]"
+COASTAL_STYLE = "String.IsEqual(Skin.String(BlinkieAppearanceStyle),coastal)"
+def style_slide(control, dx):
+    """Move a single live control, never duplicate focus IDs or actions."""
+    element(control,"animation",{"effect":"slide","start":"0,0","end":f"{dx},0","time":"0","condition":COASTAL_STYLE}).text="Conditional"
+
 PAPER_PLAYBACK = ("[!Player.HasMedia | [Skin.HasSetting(BlinkieLiveTVPreview) + PVR.IsPlayingTV + Player.HasVideo + "
                   "[Window.IsActive(TVChannels) | Window.IsActive(TVGuide)]]]")
 PAPER = ("!Skin.HasSetting(BlinkieUseKodiFanart) + " + PAPER_PLAYBACK + " + !Slideshow.IsActive + "
@@ -111,11 +117,15 @@ def label(parent, text, left, top, width, height, font, align="left", color="$VA
 
 def button(parent, cid, text, actions, left, top, width, height, navigation, icon=None):
     for focused in (False,True):
-        condition="Skin.HasSetting(BlinkieAppearanceCustom) + "+("" if focused else "!")+f"Control.HasFocus({cid})"
+        condition="Skin.HasSetting(BlinkieAppearanceCustom) + !"+NAMED_STYLE+" + "+("" if focused else "!")+f"Control.HasFocus({cid})"
         for inset,role in ((0,"Gold" if focused else "Rule"),(3,"Focus" if focused else "Surface")):
             bg=image(parent,"blinkie/appearance-shape.png",left+inset,top+inset,width-2*inset,height-2*inset,visible=condition)
             bg.find("texture").set("border","26")
             bg.find("texture").set("colordiffuse","$VAR[BlinkieUi"+role+"]")
+    for focused in (False,True):
+        condition=NAMED_STYLE+" + "+("" if focused else "!")+f"Control.HasFocus({cid})"
+        bg=image(parent,"$VAR[BlinkieUi"+("FocusTile" if focused else "Tile")+"]",left,top,width,height,visible=condition)
+        bg.find("texture").set("border","26")
     node = element(parent, "control", {"type": "button", "id": str(cid)},
                    left=left, top=top, width=width, height=height, label=text,
                    font="font32_title", align="left", aligny="center", textoffsetx=82 if icon else 25,
@@ -215,7 +225,17 @@ def home(xml):
     controls = element(root, "controls")
     cinematic(controls, "BlinkieHomeArtwork")
     home_tint(controls)
+    # Named styles use a dedicated light canvas and the original, unedited dog
+    # master as a separate hero, rather than replacing any approved image.
+    canvas=image(controls,"colors/white.png",0,0,1920,1080,visible=NAMED_STYLE)
+    canvas.find("texture").set("colordiffuse","$VAR[BlinkieUiBackground]")
+    hero=image(controls,"blinkie/"+WALLPAPER,980,234,920,517,aspectratio="keep",visible=NAMED_STYLE)
+    style_slide(hero,-950)
+    start=len(controls)
     home_focus_card(controls)
+    for child in list(controls)[start:]:
+        style_slide(child,-980)
+
     image(controls, f"blinkie/{LOGO_BADGE}", 72, 36, 300, 169, aspectratio="keep")
     # Three independently moving portraits from the exact approved illustration,
     # with low-amplitude, staggered movement and a single reduce-motion setting.
@@ -227,21 +247,27 @@ def home(xml):
     label(controls, "Blinkie Media Centre", 400, 52, 570, 90, "font52_title")
     label(controls, "Scooter  •  Blinkie  •  Chilli", 403, 134, 570, 56, "font32",
           color="$VAR[BlinkieUiGold]")
-    image(controls, f"blinkie/{SHARED_LOGO}", 1672, 910, 174, 108, aspectratio="keep")
-    label(controls, "$INFO[System.Time]", 1450, 934, 185, 56, "font32", align="right")
+    brand=image(controls, f"blinkie/{SHARED_LOGO}", 1672, 910, 174, 108, aspectratio="keep")
+    clock=label(controls, "$INFO[System.Time]", 1450, 934, 185, 56, "font32", align="right")
+    style_slide(brand,-980)
+    style_slide(clock,-980)
     count = len(HOME_ENTRIES) - 1
     rows = (count + COLUMNS - 1) // COLUMNS
     title, _, icon, action = HOME_ENTRIES[-1]
+    start=len(controls)
     button(controls, HOME_TILE, title, [(action, None)], GRID_LEFT, 218, TILE_W, 76,
            {"onup": HOME_BASE + (rows - 1) * COLUMNS, "ondown": HOME_BASE, "onright": MONTY_TILE}, icon)
     button(controls, MONTY_TILE, "Monty Racing", [("RunScript(script.blinkie.setup,monty)", None)],
            GRID_LEFT + STEP_X, 218, TILE_W, 76,
            {"onleft": HOME_TILE, "onup": HOME_BASE + count - 1, "ondown": HOME_BASE + 1},
            "blinkie/icons/monty")
+    for child in list(controls)[start:]:
+        style_slide(child,950)
     grid=element(controls,"control",{"type":"grouplist","id":"9190"},left=GRID_LEFT,top=GRID_TOP,
                  width=2*STEP_X,height=8*STEP_Y-9,itemgap=STEP_Y-TILE_H,
                  orientation="vertical",usecontrolcoords="false",scrolltime=180,
                  onup=HOME_TILE,ondown=HOME_TILE,onleft=HOME_TILE,onright=MONTY_TILE)
+    style_slide(grid,950)
     items=[(HOME_BASE+i,*v) for i,v in enumerate(HOME_ENTRIES[:-1])]
     items.extend((BACKUP_TILE+i,*v) for i,v in enumerate(TRANSFER_ENTRIES))
     for index,(cid,title,_,icon,action) in enumerate(items):
@@ -659,4 +685,5 @@ def apply_skin(skin: Path, artwork: Path):
     library_hub(skin)
     edit_destinations(xml)
     apply_live_preview(xml)
+
 
