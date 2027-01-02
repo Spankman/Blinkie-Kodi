@@ -161,6 +161,36 @@ class TestMonty(unittest.TestCase):
         self.assertEqual(cards[0],("No Monty pick","No current Monty assessment for this race"))
         self.assertEqual([x[0] for x in cards[1:]],["Unavailable"]*3)
 
+    def test_every_rated_race_fills_every_card_from_montys_saved_picks(self):
+        race={"meeting":"Fixture","race":"1"}
+        def runner(n,odds,p): return dict(number=str(n),horse="Fixture "+str(n),odds=odds,probability=p)
+        def box(*legs): return dict(kind="TRIFECTA",chance=.13,value=-.2,legs=[dict(number=str(n),horse="Fixture "+str(n),odds=3) for n in legs])
+        a=dict(race,model="V6",status="SCORED",bet_type="WIN",run_id="same",captured_at=DAY+"T02:00:00Z",selections=[runner(2,3.5,.23)],roughies=[],
+               picks=dict(sweet=runner(14,4.2,.19),roughie=runner(12,11,.08),exotic=box(2,5,14)))
+        b=dict(a,model="V7",picks=dict(sweet=runner(14,4.2,.17),roughie=runner(12,11,.12),exotic=box(2,14,5)))
+        race["assessments"]=[a,b]
+        empty=MagicMock(day=DAY); empty.ledger.return_value={"picks":[],"runs":[]}
+        missing=MagicMock(day=DAY); missing.ledger.side_effect=m.Unavailable("no slip yet")
+        for archive in (empty,missing):
+            identities={}
+            _,_,cards=m.single_race_slip(archive,race,identities=identities)
+            self.assertIn("#14",cards[1][0]); self.assertIn("#12",cards[2][0])
+            self.assertEqual(cards[3][0],"↓  Trifecta  |  2 – 5 – 14")
+            self.assertTrue(cards[1][1].startswith("V6") and cards[2][1].startswith("V7") and cards[3][1].startswith("V6  |  13% chance · value -20%"))
+            self.assertNotIn("fill",str(cards).lower())
+            self.assertEqual(sorted(identities),[0,1,2,3])
+        # Monty's slip still comes first.
+        slip={"runs":[{"run_no":1,"best_exotics":[dict(race,kind="QUINELLA",chance=.3,value=.1,legs=[dict(number="1",horse="A"),dict(number="3",horse="B")])]}],
+              "owner_system":[dict(race,number="7",horse="Tagged",odds=23,main=True,tag="AT")]}
+        sweet={"picks":[dict(race,model="V6",primary_number="5",selections=[runner(5,6,.15)])]}
+        full=MagicMock(day=DAY)
+        full.ledger.side_effect=lambda path,schema: sweet if path.startswith("sweet-spot") else slip if path.startswith("slips") else {"picks":[]}
+        _,_,cards=m.single_race_slip(full,race)
+        self.assertIn("#5",cards[1][0]); self.assertIn("#7",cards[2][0]); self.assertIn("Quinella  |  1 – 3",cards[3][0])
+        # A blocked race is never filled.
+        a["status"]=b["status"]="BLOCKED"
+        self.assertEqual(m.single_race_slip(empty,race)[2][1][0],"No Monty Sweet Spot")
+
     def test_category_accents(self):
         self.assertEqual([m.slip_accent(i) for i in range(10)],
             ["maroon","green","blue","maroon","maroon","maroon","maroon","maroon","charcoal","maroon"])
